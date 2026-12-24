@@ -1,5 +1,11 @@
 {
   "fill": "automatic",
+  "fill-specializations": [
+    {
+      "appearance": "dark",
+      "value": "system-dark"
+    }
+  ],
   "groups": [
     {
       "name": "King",
@@ -42,6 +48,16 @@
           "image-name": "bg-itanhaem.png",
           "name": "Itanhaem",
           "glass": false
+        }
+      ],
+      "hidden-specializations": [
+        {
+          "appearance": "dark",
+          "value": true
+        },
+        {
+          "appearance": "tinted",
+          "value": true
         }
       ],
       "shadow": {
