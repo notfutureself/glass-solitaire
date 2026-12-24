@@ -388,8 +388,10 @@ struct FriscoTuningTests {
             return (Double(bytes[o + 2]) / 255, Double(bytes[o + 1]) / 255, Double(bytes[o]) / 255)
         }
         // Sample glass in the lower-left body of the 2-card top card, away from pips.
-        let two = px(w2.x - 40, w2.y + 40)
-        let single = px(810 - 40, 190 + 40)
+        // Sample points follow the face artwork, which is centered at FriscoDeck.faceContentScale.
+        let probe = Float(40 * FriscoDeck.faceContentScale)
+        let two = px(w2.x - probe, w2.y + probe)
+        let single = px(810 - probe, 190 + probe)
         let lumTwo = 0.2126 * two.r + 0.7152 * two.g + 0.0722 * two.b
         #expect(lumTwo < 0.93, "2-card waste went milky white: \(two)")
         // The Q♥ beneath should tint the glass: redder relative to green than a single card on green felt.

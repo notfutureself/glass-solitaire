@@ -165,10 +165,12 @@ final class CardTextureAtlas {
                 drawInFlippedContext { ctx in
                     if isFrisco, let sfVariation, let friscoDeckURL,
                        let image = art.image(at: FriscoDeck.faceURL(rank: rank, suit: suit, variation: sfVariation, in: friscoDeckURL)) {
-                        drawTransparentLayer(image: image, in: size)
+                        // Centered and slightly smaller so the margins match the Classic deck.
+                        let faceRect = FriscoDeck.faceContentRect(in: size)
+                        drawTransparentLayer(image: image, in: faceRect)
                         // Corner ranks in Apple New York Bold, drawn at runtime (no font files bundled).
                         FriscoCornerIndices.replaceCornerRanks(
-                            in: ctx, rank: rank, suit: suit, deckURL: friscoDeckURL
+                            in: ctx, rank: rank, suit: suit, deckURL: friscoDeckURL, contentRect: faceRect
                         )
                     } else if isClassic, let classicDeckURL,
                               let image = art.image(at: ClassicDeck.faceURL(rank: rank, suit: suit, in: classicDeckURL)) {
@@ -188,7 +190,7 @@ final class CardTextureAtlas {
         drawInFlippedContext { ctx in
             if isFrisco, let friscoDeckURL,
                let back = art.image(at: FriscoDeck.backURL(in: friscoDeckURL)) {
-                drawTransparentLayer(image: back, in: size)
+                drawTransparentLayer(image: back, in: CGRect(origin: .zero, size: size))
             } else if isExternal, let cardset, let back = art.image(at: cardset.backURL) {
                 drawBitmapCard(image: back, in: size)
             } else {
@@ -283,7 +285,7 @@ final class CardTextureAtlas {
         NSGraphicsContext.current = nsCtx
         if isFrisco, let friscoDeckURL,
            let back = art.image(at: FriscoDeck.backURL(in: friscoDeckURL)) {
-            Self.drawTransparentLayer(image: back, in: size)
+            Self.drawTransparentLayer(image: back, in: CGRect(origin: .zero, size: size))
         } else if isExternal, let cardset, let back = art.image(at: cardset.backURL) {
             Self.drawBitmapCard(image: back, in: size)
         } else {
@@ -330,9 +332,9 @@ final class CardTextureAtlas {
             : NSColor(srgbRed: 0.10, green: 0.11, blue: 0.14, alpha: 1)
     }
 
-    private static func drawTransparentLayer(image: NSImage, in size: CGSize) {
+    private static func drawTransparentLayer(image: NSImage, in rect: CGRect) {
         image.draw(
-            in: CGRect(origin: .zero, size: size),
+            in: rect,
             from: .zero,
             operation: .copy,
             fraction: 1.0,

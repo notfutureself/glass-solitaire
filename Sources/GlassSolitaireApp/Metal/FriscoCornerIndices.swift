@@ -33,14 +33,17 @@ enum FriscoCornerIndices {
         in ctx: CGContext,
         rank: Rank,
         suit: Suit,
-        deckURL: URL
+        deckURL: URL,
+        contentRect: CGRect? = nil
     ) {
         guard let data = ctx.data else { return }
         let width = ctx.width
         let height = ctx.height
         guard width > 0, height > 0, ctx.bitsPerPixel == 32 else { return }
         let maskURL = FriscoDeck.rankMaskURL(rank: rank, suit: suit, in: deckURL)
-        guard let mask = grayscaleMask(at: maskURL, width: width, height: height) else { return }
+        // The mask follows the face artwork, which may be drawn centered and scaled down.
+        let maskRect = contentRect ?? CGRect(x: 0, y: 0, width: width, height: height)
+        guard let mask = grayscaleMask(at: maskURL, width: width, height: height, in: maskRect) else { return }
 
         let bytesPerRow = ctx.bytesPerRow
         let pixels = data.assumingMemoryBound(to: UInt8.self)
@@ -147,7 +150,7 @@ enum FriscoCornerIndices {
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
     }
 
-    private static func grayscaleMask(at url: URL, width: Int, height: Int) -> [UInt8]? {
+    private static func grayscaleMask(at url: URL, width: Int, height: Int, in rect: CGRect) -> [UInt8]? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateImageAtIndex(src, 0, nil) else { return nil }
         var out = [UInt8](repeating: 0, count: width * height)
@@ -162,7 +165,9 @@ enum FriscoCornerIndices {
                 bitmapInfo: CGImageAlphaInfo.none.rawValue
             ) else { return false }
             ctx.interpolationQuality = .high
-            ctx.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            // The mask bitmap stores rows top first, like the flipped atlas context, so the
+            // rect maps directly (no vertical flip needed).
+            ctx.draw(image, in: rect)
             return true
         }
         return ok ? out : nil

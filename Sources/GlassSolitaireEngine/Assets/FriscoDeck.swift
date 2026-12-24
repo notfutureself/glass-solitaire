@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Locates the bundled Frisco Liquid Glass deck (`Resources/FriscoDeck`).
@@ -37,6 +38,18 @@ public enum FriscoVariation: String, CaseIterable, Sendable, Equatable {
 
 public enum FriscoDeck {
     public static let directoryName = "FriscoDeck"
+
+    /// Frisco faces are drawn centered at this fraction of the card slice, so the corner
+    /// indices, pips and court art keep the same breathing room from the card edge as the
+    /// Classic deck (whose faces are fitted inside a paper margin). The card back is unchanged.
+    public static let faceContentScale: CGFloat = 0.936
+
+    /// Destination rectangle for a Frisco face inside a card slice of `size`, centered.
+    public static func faceContentRect(in size: CGSize) -> CGRect {
+        let w = size.width * faceContentScale
+        let h = size.height * faceContentScale
+        return CGRect(x: (size.width - w) / 2, y: (size.height - h) / 2, width: w, height: h)
+    }
     public static let expectedFileCount = 129
 
     /// Searches the app bundle first, then paths beside the executable, then the source tree in debug builds.
