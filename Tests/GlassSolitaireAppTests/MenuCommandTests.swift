@@ -7,6 +7,7 @@ import GlassSolitaireEngine
 @Test func menuShortcutsMatchTheMacList() {
     let expected: [MenuAction: String] = [
         .newDeal: "cmd-n",
+        .newDealImmediate: "ctrl-cmd-n",
         .newSolvableDeal: "opt-cmd-n",
         .previousDeal: "opt-cmd-[",
         .nextDeal: "opt-cmd-]",

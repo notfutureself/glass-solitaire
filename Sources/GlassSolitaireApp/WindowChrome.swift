@@ -38,6 +38,17 @@ enum GameWindowActions {
     static func newDealOrShow(model: AppModel) {
         switch GameWindowPolicy.action(for: .commandN, gameWindowVisible: GameWindows.hasVisibleGameWindow) {
         case .newDeal:
+            model.requestNewDeal()
+        case .reopen:
+            GameWindows.reopen()
+        case .none:
+            break
+        }
+    }
+
+    static func newDealImmediateOrShow(model: AppModel) {
+        switch GameWindowPolicy.action(for: .commandN, gameWindowVisible: GameWindows.hasVisibleGameWindow) {
+        case .newDeal:
             model.newDeal()
         case .reopen:
             GameWindows.reopen()

@@ -44,7 +44,7 @@ struct CardMetrics: Equatable, Sendable {
     )
 
     /// Cards stay readable. Below this, the table scrolls instead of shrinking further.
-    static let minimumWidth: CGFloat = 54
+    static let minimumWidth: CGFloat = 41
     /// Keeps a tiny endgame from turning into a poster on a very large display.
     static let maximumWidth: CGFloat = 360
 
@@ -284,20 +284,98 @@ struct TableGeometry: Equatable {
         left.append(contentsOf: layout.freeCells)
         left.append(contentsOf: layout.reserves)
         let right = layout.foundations
-        let rowSlots = max(layout.tableau.count, left.count + right.count, 1)
-        let top = metrics.margin
-        for (offset, pile) in left.enumerated() {
-            builder.placeSingle(pile: pile, column: offset, y: top, z: 2)
+
+        // Wrap ultra-wide tableaus (> 13 columns, e.g. 18-pile Fans, 16-column Trefoil/Carnation/
+        // Quadruple Yukon, 14-column Express, or 26-column Baker's Dozen 2 Decks) into balanced rows
+        // so cards stay legible and every pile fits cleanly inside the viewport.
+        let maxTableauPerRow = 13
+        let tableauRows: [[Int]]
+        if layout.tableau.count > maxTableauPerRow {
+            let rowCount = (layout.tableau.count + 9) / 10
+            let perRow = (layout.tableau.count + rowCount - 1) / rowCount
+            tableauRows = stride(from: 0, to: layout.tableau.count, by: perRow).map { start in
+                Array(layout.tableau[start..<min(start + perRow, layout.tableau.count)])
+            }
+        } else {
+            tableauRows = layout.tableau.isEmpty ? [] : [layout.tableau]
         }
-        let rightStart = rowSlots - right.count
-        for (offset, pile) in right.enumerated() {
-            builder.placeSingle(pile: pile, column: rightStart + offset, y: top, z: 2)
+
+        let maxTopPerRow = 10
+        let tableauWidthSlots = tableauRows.map(\.count).max() ?? 0
+        let topFitsSingleRow = (left.count + right.count) <= max(tableauWidthSlots, maxTopPerRow)
+
+        let topRowSlots: Int
+        if topFitsSingleRow {
+            topRowSlots = left.count + right.count
+        } else {
+            let leftRowCount = left.isEmpty ? 0 : (left.count + maxTopPerRow - 1) / maxTopPerRow
+            let leftPerRow = leftRowCount > 0 ? (left.count + leftRowCount - 1) / leftRowCount : 0
+            let rightRowCount = right.isEmpty ? 0 : (right.count + maxTopPerRow - 1) / maxTopPerRow
+            let rightPerRow = rightRowCount > 0 ? (right.count + rightRowCount - 1) / rightRowCount : 0
+            topRowSlots = max(leftPerRow, rightPerRow)
         }
-        let columnY = top + metrics.height + metrics.rowGap
-        let columnOffset = max(0, (rowSlots - layout.tableau.count) / 2)
-        for (offset, pile) in layout.tableau.enumerated() {
-            builder.placeColumn(pile: pile, column: columnOffset + offset, y: columnY)
+
+        let rowSlots = max(tableauWidthSlots, topRowSlots, 1)
+        var cursorY = metrics.margin
+
+        if topFitsSingleRow {
+            if !left.isEmpty || !right.isEmpty {
+                for (offset, pile) in left.enumerated() {
+                    builder.placeSingle(pile: pile, column: offset, y: cursorY, z: 2)
+                }
+                let rightStart = rowSlots - right.count
+                for (offset, pile) in right.enumerated() {
+                    builder.placeSingle(pile: pile, column: rightStart + offset, y: cursorY, z: 2)
+                }
+                cursorY += metrics.height + metrics.rowGap
+            }
+        } else {
+            if !left.isEmpty {
+                let leftRowCount = (left.count + maxTopPerRow - 1) / maxTopPerRow
+                let perRow = (left.count + leftRowCount - 1) / leftRowCount
+                var idx = 0
+                while idx < left.count {
+                    let end = min(idx + perRow, left.count)
+                    for offset in 0..<(end - idx) {
+                        builder.placeSingle(pile: left[idx + offset], column: offset, y: cursorY, z: 2)
+                    }
+                    cursorY += metrics.height + metrics.gap
+                    idx = end
+                }
+            }
+            if !right.isEmpty {
+                let rightRowCount = (right.count + maxTopPerRow - 1) / maxTopPerRow
+                let perRow = (right.count + rightRowCount - 1) / rightRowCount
+                var idx = 0
+                while idx < right.count {
+                    let end = min(idx + perRow, right.count)
+                    let count = end - idx
+                    let rightStart = rowSlots - count
+                    for offset in 0..<count {
+                        builder.placeSingle(pile: right[idx + offset], column: rightStart + offset, y: cursorY, z: 2)
+                    }
+                    cursorY += metrics.height + (end < right.count ? metrics.gap : metrics.rowGap)
+                    idx = end
+                }
+            } else {
+                cursorY += max(0, metrics.rowGap - metrics.gap)
+            }
         }
+
+        for (rowIndex, rowPiles) in tableauRows.enumerated() {
+            let columnOffset = max(0, (rowSlots - rowPiles.count) / 2)
+            var rowMaxY = cursorY + metrics.height
+            for (offset, pile) in rowPiles.enumerated() {
+                builder.placeColumn(pile: pile, column: columnOffset + offset, y: cursorY)
+                if let placed = builder.slots.last, placed.pile == pile {
+                    rowMaxY = max(rowMaxY, placed.rect.maxY)
+                }
+            }
+            if rowIndex < tableauRows.count - 1 {
+                cursorY = rowMaxY + metrics.rowGap
+            }
+        }
+
         return builder.finish(minWidth: metrics.margin * 2 + CGFloat(rowSlots) * metrics.step - metrics.gap)
     }
 
@@ -446,8 +524,11 @@ struct TableGeometry: Equatable {
         for (offset, pile) in left.enumerated() {
             builder.placeSingle(pile: pile, column: offset, y: top, z: 2)
         }
-        for (offset, pile) in layout.foundations.enumerated() {
-            builder.placeSingle(pile: pile, column: columns + 1 + offset, y: top, z: 2)
+        let topRight = layout.foundations
+        let rowSlots = max(columns, left.count + topRight.count)
+        let rightStart = rowSlots - topRight.count
+        for (offset, pile) in topRight.enumerated() {
+            builder.placeSingle(pile: pile, column: rightStart + offset, y: top, z: 2)
         }
         let originY = top + metrics.height + metrics.gridGap
         for (offset, pile) in layout.tableau.enumerated() {
@@ -459,7 +540,7 @@ struct TableGeometry: Equatable {
                 y: originY + CGFloat(row) * (metrics.height + metrics.gridRowGap)
             )
         }
-        return builder.finish(minWidth: metrics.margin * 2 + CGFloat(columns + 2) * metrics.step)
+        return builder.finish(minWidth: metrics.margin * 2 + CGFloat(rowSlots) * metrics.step - metrics.gap)
     }
 
     /// Royal Marriage keeps one card in each place and closes gaps, so only the filled prefix is dealt across.

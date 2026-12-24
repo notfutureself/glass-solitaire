@@ -190,6 +190,7 @@ enum HelpContent {
         HelpSection(id: "keys.deals", titleKey: "help.keys.deals.title", blocks: [
             .shortcuts([
                 HelpShortcut(keys: ["⌘", "N"], labelKey: "toolbar.newDeal"),
+                HelpShortcut(keys: ["⌃", "⌘", "N"], labelKey: "menu.newDealImmediate"),
                 HelpShortcut(keys: ["⌥", "⌘", "N"], labelKey: "solvable.newDeal"),
                 HelpShortcut(keys: ["⌘", "R"], labelKey: "toolbar.restartDeal"),
                 HelpShortcut(keys: ["⌥", "⌘", "["], labelKey: "deal.previous"),

@@ -119,6 +119,20 @@ struct ContentView: View {
                     model.solverDialogDismissed()
                 }
             }
+            .alert(
+                model.dealConfirmationTitle,
+                isPresented: $model.confirmDealAction
+            ) {
+                Button(model.dealConfirmationConfirmLabel) {
+                    model.confirmPendingDealAction()
+                }
+                .keyboardShortcut(.defaultAction)
+                Button(model.text("deal.confirm.cancel"), role: .cancel) {
+                    model.cancelPendingDealAction()
+                }
+            } message: {
+                Text(model.dealConfirmationMessage)
+            }
     }
 }
 
@@ -153,12 +167,15 @@ struct GameCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(model.text("toolbar.newDeal")) { GameWindowActions.newDealOrShow(model: model) }
                 .modifier(MenuKey(action: .newDeal))
+            Button(model.text("menu.newDealImmediate")) { GameWindowActions.newDealImmediateOrShow(model: model) }
+                .modifier(MenuKey(action: .newDealImmediate))
+                .disabled(model.isReplaying)
             if model.solvableDealsAvailable {
-                Button(model.text("solvable.newDeal")) { model.newSolvableDeal() }
+                Button(model.text("solvable.newDeal")) { model.requestNewSolvableDeal() }
                     .modifier(MenuKey(action: .newSolvableDeal))
                     .disabled(model.isReplaying)
             }
-            Button(model.text("toolbar.restartDeal")) { model.restartDeal() }
+            Button(model.text("toolbar.restartDeal")) { model.requestRestartDeal() }
                 .modifier(MenuKey(action: .restartDeal))
                 .disabled(model.isReplaying)
             Button(model.text("deal.previous")) { model.stepDeal(by: -1) }
@@ -168,7 +185,7 @@ struct GameCommands: Commands {
                 .modifier(MenuKey(action: .nextDeal))
                 .disabled(!model.canStepToNextDeal)
             Divider()
-            Button(model.text("toolbar.surprise")) { model.surpriseMe() }
+            Button(model.text("toolbar.surprise")) { model.requestSurpriseMe() }
                 .modifier(MenuKey(action: .surprise))
                 .disabled(model.isReplaying)
             Divider()

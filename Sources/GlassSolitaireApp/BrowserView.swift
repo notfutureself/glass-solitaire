@@ -136,7 +136,7 @@ private struct SidebarCommands: View {
     var body: some View {
         VStack(spacing: 8) {
             Button {
-                model.surpriseMe()
+                model.requestSurpriseMe()
             } label: {
                 Label(model.text("toolbar.surprise"), systemImage: "dice")
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -266,15 +266,15 @@ private struct CurrentGamePage: View {
             VStack(alignment: .leading, spacing: 8) {
                 SidebarGroupHeading(title: model.text("sidebar.dealGroup"))
                 TextCommand(title: model.text("toolbar.newDeal"), prominent: true, marker: "sidebar.newDeal") {
-                    model.newDeal()
+                    model.requestNewDeal()
                 }
                 if model.solvableDealsAvailable {
                     TextCommand(title: model.text("solvable.newDeal"), marker: "sidebar.solvableDeal") {
-                        model.newSolvableDeal()
+                        model.requestNewSolvableDeal()
                     }
                 }
                 TextCommand(title: model.text("toolbar.restartDeal"), marker: "sidebar.restart") {
-                    model.restartDeal()
+                    model.requestRestartDeal()
                 }
                 HStack(spacing: 6) {
                     Text(model.text("toolbar.deal"))

@@ -268,8 +268,18 @@ final class AppModel {
     var dealFocusID = 0
     /// Actions or the solver, inside the current-game page.
     var currentSection: CurrentSection = .actions
+    enum PendingDealConfirmation: Equatable, Sendable {
+        case newDeal
+        case newSolvableDeal
+        case restartDeal
+        case randomGame
+    }
+
     /// The sheet that asks before a new game or deal cancels a running solver.
     var confirmSolverCancel = false
+    /// Confirmation alert before replacing or restarting an in-progress deal.
+    var pendingDealConfirmation: PendingDealConfirmation?
+    var confirmDealAction = false
     var solverVerdict: SolverVerdict?
     var solverNodes = 0
     /// Winning moves for the position that was searched. Not offered as a rewind in this round.
@@ -1259,6 +1269,72 @@ final class AppModel {
         performNewDeal()
     }
 
+    /// True when the current deal has moves in progress and has not been won yet.
+    var shouldConfirmDealReplacement: Bool {
+        game.state.moveCount > 0 && !game.state.won
+    }
+
+    var dealConfirmationTitle: String {
+        switch pendingDealConfirmation {
+        case .newDeal, .none:
+            return text("deal.confirm.newDeal.title")
+        case .newSolvableDeal:
+            return text("deal.confirm.newSolvableDeal.title")
+        case .restartDeal:
+            return text("deal.confirm.restartDeal.title")
+        case .randomGame:
+            return text("deal.confirm.randomGame.title")
+        }
+    }
+
+    var dealConfirmationConfirmLabel: String {
+        switch pendingDealConfirmation {
+        case .newDeal, .none:
+            return text("deal.confirm.newDeal.confirm")
+        case .newSolvableDeal:
+            return text("deal.confirm.newSolvableDeal.confirm")
+        case .restartDeal:
+            return text("deal.confirm.restartDeal.confirm")
+        case .randomGame:
+            return text("deal.confirm.randomGame.confirm")
+        }
+    }
+
+    var dealConfirmationMessage: String {
+        text("deal.confirm.message")
+    }
+
+    func confirmPendingDealAction() {
+        guard let action = pendingDealConfirmation else { return }
+        pendingDealConfirmation = nil
+        confirmDealAction = false
+        switch action {
+        case .newDeal:
+            newDeal()
+        case .newSolvableDeal:
+            newSolvableDeal()
+        case .restartDeal:
+            restartDeal()
+        case .randomGame:
+            surpriseMe()
+        }
+    }
+
+    func cancelPendingDealAction() {
+        pendingDealConfirmation = nil
+        confirmDealAction = false
+    }
+
+    func requestNewDeal() {
+        guard !isReplaying else { return }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .newDeal
+            confirmDealAction = true
+            return
+        }
+        newDeal()
+    }
+
     func newDeal() {
         guard !isReplaying else { return }
         guard solverAllows(.newDeal) else { return }
@@ -1275,6 +1351,16 @@ final class AppModel {
         }
         profile.noteDeal(number, for: game.metadata.id)
         beginFreshDeal()
+    }
+
+    func requestRestartDeal() {
+        guard !isReplaying else { return }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .restartDeal
+            confirmDealAction = true
+            return
+        }
+        restartDeal()
     }
 
     func restartDeal() {
@@ -1332,6 +1418,16 @@ final class AppModel {
         }
         profile.noteDeal(number, for: game.metadata.id)
         beginFreshDeal()
+    }
+
+    func requestSurpriseMe() {
+        guard !isReplaying else { return }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .randomGame
+            confirmDealAction = true
+            return
+        }
+        surpriseMe()
     }
 
     func surpriseMe() {

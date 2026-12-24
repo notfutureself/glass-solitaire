@@ -77,6 +77,16 @@ extension AppModel {
         localSolvableDeals = local
     }
 
+    func requestNewSolvableDeal() {
+        guard !isReplaying, solvableDealsAvailable else { return }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .newSolvableDeal
+            confirmDealAction = true
+            return
+        }
+        newSolvableDeal()
+    }
+
     func newSolvableDeal() {
         guard !isReplaying, solvableDealsAvailable else { return }
         guard solverAllows(.solvableDeal) else { return }

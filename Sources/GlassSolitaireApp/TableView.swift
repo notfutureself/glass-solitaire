@@ -36,6 +36,7 @@ struct TableScreen: View {
                     TableCanvas(model: model, area: area, metalBridge: model.metalBridge, topSafeAreaInset: proxy.safeAreaInsets.top)
                         .id(model.game.metadata.id)
                 }
+                .id(model.game.metadata.id)
                 .scrollContentBackground(.hidden)
                 .frame(width: proposed.width, height: proposed.height, alignment: .topLeading)
                 .onChange(of: area, initial: true) { _, newValue in
@@ -1111,8 +1112,10 @@ struct TableCanvas: View {
                 return SIMD2(Float(card.rect.midX), Float(card.rect.midY))
             }
         }
-        // No stock: deal from just above the top-left of the canvas.
-        return SIMD2(Float(geometry.metrics.width / 2 + 8), Float(-geometry.metrics.height * 0.6))
+        // No stock: deal cleanly from the top-left margin inside the visible canvas.
+        let originX = geometry.metrics.margin + geometry.metrics.width / 2
+        let originY = geometry.metrics.margin + geometry.metrics.height / 2
+        return SIMD2(Float(originX), Float(originY))
     }
 
     /// Foundation (or fallback) piles and strict top-down round-robin launchers for the victory

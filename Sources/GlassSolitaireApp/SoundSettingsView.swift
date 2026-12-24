@@ -355,16 +355,22 @@ struct FriscoDeckOptions: View {
             }
 
             if !inSidebar && model.profile.friscoGlow == .custom {
-                LabeledContent(model.text("settings.friscoCustomGlow")) {
-                    HStack(spacing: 10) {
-                        ColorPicker("", selection: customColorBinding, supportsOpacity: false)
-                            .labelsHidden()
-                            .accessibilityLabel(model.text("settings.friscoCustomGlow"))
-                        TextField("#F5DF4D", text: $hexDraft)
-                            .font(.system(.body, design: .monospaced))
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: 96)
-                            .focused($hexFocused)
+                HStack(spacing: 10) {
+                    Text(model.text("settings.friscoCustomGlow"))
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 12)
+                    ColorPicker("", selection: customColorBinding, supportsOpacity: false)
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityLabel(model.text("settings.friscoCustomGlow"))
+                    TextField("", text: $hexDraft, prompt: Text("#F5DF4D"))
+                        .labelsHidden()
+                        .font(.system(.body, design: .monospaced))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 112)
+                        .fixedSize()
+                        .focused($hexFocused)
                             .accessibilityLabel(model.text("settings.friscoCustomGlowHex"))
                             .onAppear {
                                 hexDraft = model.profile.friscoCustomGlowHex
@@ -396,7 +402,6 @@ struct FriscoDeckOptions: View {
                                     hexDraft = model.profile.friscoCustomGlowHex
                                 }
                             }
-                    }
                 }
             }
 
