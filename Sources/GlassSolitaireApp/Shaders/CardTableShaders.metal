@@ -392,9 +392,11 @@ static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center
 
 
 // Soft satin reflection of the cards on an anodized / brushed metallic table.
-// Each card contributes a broad, low-contrast sheen: a faint pool under the translucent glass
-// card and a soft halo that spills past its edges. A lifted (dragged / flying) card spreads its
-// sheen wider and stretches it along the brush grain, so the metal reacts under the hand.
+// Each card leaves a faint satin sheen that follows its own rounded-rectangle glass
+// silhouette (never a radial ball), stretched slightly along the brush grain. A lifted
+// (dragged / flying) card sits farther from the metal, so its ambient reflection spreads
+// a little and fades: the lifted drop shadow carries the elevation cue, and no bright
+// halo is ever projected around a dragged card.
 // The summed energy is compressed (1 - exp) so stacked piles never bloom into a hot spot.
 static float3 applyMetallicCardReflection(float3 color, float2 point, constant FeltUniforms &u,
                                           constant MetallicReflectionUniforms &r,
@@ -411,16 +413,16 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
     float2 brushPerp = float2(-brushDir.y, brushDir.x);
     float2 canvasPoint = point - r.canvasOrigin;
 
-    // Gentle low-frequency spatial domain warp & organic brushed-metal modulation (purely spatial:
-    // strictly on-demand, 0% idle GPU) so reflections read as amorphous diffused light pools
-    // rather than sharp card rectangles.
+    // Gentle low-frequency spatial domain warp & brushed-metal modulation (purely spatial:
+    // strictly on-demand, 0% idle GPU) so the silhouette-hugging sheen reads as a softly
+    // diffused reflection rather than a sharp outline. Kept small so the reflection keeps
+    // the card's rectangular shape.
     float n1 = metalValueNoise(canvasPoint * 0.010 + float2(3.7, -2.1)) - 0.5;
     float n2 = metalValueNoise(canvasPoint * 0.021 + float2(-5.3, 4.9)) - 0.5;
     float2 organicWarp = float2(n1 * 20.0 + n2 * 8.0, n2 * 20.0 - n1 * 8.0);
-    float organicMod = 0.84 + 0.32 * metalValueNoise(canvasPoint * 0.014 + float2(11.2, 6.4));
+    float organicMod = 0.88 + 0.24 * metalValueNoise(canvasPoint * 0.014 + float2(11.2, 6.4));
 
     float sheenSum = 0.0;
-    float streakSum = 0.0;
     uint n = min(r.cardCount, 256u);
     for (uint i = 0; i < n; ++i) {
         CardInstance c = cards[i];
@@ -433,39 +435,39 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
         float lift = inHand ? elev : 0.0;
         float scale = max(c.cardScale, 0.4);
         float2 delta = canvasPoint - c.center;
-        float reach = length(c.size) * 0.55 + mix(36.0, 84.0, lift) * scale;
+        float reach = length(c.size) * 0.5 + mix(26.0, 44.0, lift) * scale;
         if (dot(delta, delta) > reach * reach) continue;
 
         float cs = cos(c.rotationZ);
         float sn = sin(c.rotationZ);
-        float2 warpedDelta = delta + organicWarp * (mix(0.32, 0.82, lift) * scale);
+        float2 warpedDelta = delta + organicWarp * (mix(0.22, 0.40, lift) * scale);
         float2 local = float2(warpedDelta.x * cs + warpedDelta.y * sn, -warpedDelta.x * sn + warpedDelta.y * cs);
         float2 halfSize = c.size * 0.5 * float2(max(c.scaleX, 0.05), max(c.scaleY, 0.05));
         // A flipping card narrows on screen; follow that projected width.
         halfSize.x *= max(abs(cos(c.flipAngle)), 0.10);
+        float radius = clamp(c.cornerRadius, 0.0, min(halfSize.x, halfSize.y));
+        float sd = sdRoundedBox(local, halfSize, radius);
 
-        // Amorphous elliptical Gaussian scatter: no hard rounded-box perimeter.
-        float2 radii = max(halfSize * float2(mix(0.86, 1.34, lift), mix(0.86, 1.28, lift)), float2(1.0));
-        float2 q = local / radii;
-        float r2 = dot(q, q);
-        float core = exp(-r2 * mix(1.38, 0.80, lift));
-        float diffuse = exp(-r2 * mix(0.50, 0.30, lift)) * 0.46;
-        float body = (core * 0.64 + diffuse) * organicMod;
+        // Silhouette-following satin sheen: tight and quiet under a resting card, a little
+        // softer but clearly dimmer under a lifted card.
+        float spread = mix(7.0, 11.0, lift) * scale;
+        float outside = max(sd, 0.0);
+        float rim = exp(-outside / spread);
+        float under = (sd < 0.0) ? 0.62 + 0.38 * exp(sd / (spread * 1.6)) : 0.0;
+        float body = ((sd >= 0.0) ? rim : under) * organicMod;
 
-        // Soft anisotropic satin streak stretched along the brushed metal grain.
+        // Faint anisotropic stretch along the brushed grain, confined to the silhouette's
+        // neighborhood so it never turns into a wide elliptical pool.
         float2 bd = float2(dot(warpedDelta, brushDir), dot(warpedDelta, brushPerp));
-        float streakLen = max(halfSize.y * (1.28 + 0.40 * lift), 1.0);
-        float streakWid = max(halfSize.x * (0.72 + 0.34 * lift), 1.0);
+        float streakLen = max(halfSize.y * 1.15, 1.0);
+        float streakWid = max(halfSize.x * 0.60, 1.0);
         float streak = exp(-(bd.x * bd.x) / (streakLen * streakLen) - (bd.y * bd.y) / (streakWid * streakWid));
+        streak *= exp(-outside / (spread * 1.6));
 
-        // Calm per-card energy so multi-card dragged cascades merge smoothly without blooming.
-        float energy = opacity * mix(0.82, 1.04, lift);
-        sheenSum += body * energy * 0.54;
-        streakSum += streak * energy * (0.08 + 0.24 * lift);
+        float energy = opacity * mix(1.0, 0.42, lift);
+        sheenSum += (body * 0.80 + streak * 0.14) * energy;
     }
-    // Smooth asymptotic saturation (no hard clipping plateau) so 7-card cascades form an
-    // elongated organic pool of light rather than a uniform clipped rectangle.
-    float sheen = 0.52 * (1.0 - exp(-(sheenSum + streakSum) * 1.15));
+    float sheen = 0.50 * (1.0 - exp(-sheenSum * 1.05));
 
     float3 lin = srgbToLinear3(color);
     // Gently tinted by the internal light, pulled toward the metal's own bright tone and a
@@ -1658,8 +1660,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
 }
 
 // Fullscreen ray-traced lighting for the felt: soft shadows and ambient occlusion cast by the
-// cards above the table, plus smooth center-out radial internal light projected onto the felt
-// (zero border ring — light radiates smoothly from the center of each card/stack outward).
+// cards above the table, plus the internal light of the glass cards transmitted onto the felt.
+// The transmitted light follows each card's rounded-rectangle glass silhouette (never a radial
+// ball): resting cards leave only a faint soft rim on the felt, while a lifted (dragged) card
+// lets its light spill past its edges as a soft, slightly amorphous card-shaped pool that
+// widens and dims with lift height and is partly blocked where resting cards lie beneath.
 fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
                                           constant GlassUniforms &glass [[buffer(0)]],
                                           instance_acceleration_structure rtScene [[buffer(1)]],
@@ -1677,40 +1682,67 @@ fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
         vis = rtVisibility(rtScene, rtInfos, P, 0xFFFFFFFFu, in.position.xy, scale);
     }
 
-    // Center-out radial light projection from every card onto the felt.
-    // Fast AABB reject skips >95% of cards in 2 float compares; no hollow border ring!
     uint count = min(uint(glass.instanceCount), 512u);
+
+    // Is this felt point covered by a resting card? Light from a lifted card then lands on
+    // that card (which shades it itself) instead of on the exposed metal.
+    float coveredBelow = 0.0;
+    for (uint j = 0; j < count; j++) {
+        RTCardInfo o = rtInfos[j];
+        if ((o.flags & ((1u << 30) | (1u << 29))) != 0u || o.alpha < 0.5) { continue; }
+        if (((o.flags & ((1u << 1) | (1u << 2))) != 0u) || o.height > 8.0) { continue; }
+        float2 od = abs(canvas - o.center);
+        if (od.x > o.halfSize.x + o.halfSize.y || od.y > o.halfSize.x + o.halfSize.y) { continue; }
+        float osd = rtRoundedBox(rtRotateNeg(canvas - o.center, o), o.halfSize, o.radius);
+        coveredBelow = max(coveredBelow, 1.0 - smoothstep(-1.5, 1.5, osd));
+        if (coveredBelow > 0.995) { break; }
+    }
+
+    // Low-frequency spatial warp so the transmitted pool has soft, slightly irregular edges.
+    float wn1 = metalValueNoise(canvas * 0.016 + float2(1.3, 7.9)) - 0.5;
+    float wn2 = metalValueNoise(canvas * 0.031 + float2(-4.1, 2.6)) - 0.5;
+    float2 lightWarp = float2(wn1 * 14.0 + wn2 * 5.0, wn2 * 14.0 - wn1 * 5.0);
+    float lightMod = 0.86 + 0.28 * metalValueNoise(canvas * 0.022 + float2(5.5, -8.2));
+
     float3 lightAccum = float3(0.0);
     float totalEnergy = 0.0;
     for (uint i = 0; i < count; i++) {
         RTCardInfo info = rtInfos[i];
         if ((info.flags & (1u << 30)) != 0u || info.alpha < 0.5) { continue; }
         float2 delta = canvas - info.center;
-        // Generous radial reject + smooth radial window so light ALWAYS fades smoothly to 0.0
-        // well inside the cutoff — zero visible rectangular clipping box around any pile!
-        float reach = max(info.halfSize.x, info.halfSize.y) * 4.2 + info.height * 1.1;
+        bool emitterLifted = ((info.flags & ((1u << 1) | (1u << 2))) != 0u) && info.height > 8.0;
+        float liftT = emitterLifted ? clamp((info.height - 5.0) / 33.0, 0.0, 1.0) : 0.0;
+        // Penumbra of the transmitted light grows with the emitter's height above the felt.
+        float spread = mix(5.0, 17.0, liftT);
+        float reach = length(info.halfSize) + spread * 3.0 + 6.0;
         float dist2 = dot(delta, delta);
         if (dist2 > reach * reach) { continue; }
-        float window = 1.0 - smoothstep(reach * 0.50, reach * 0.96, sqrt(dist2));
+        float window = 1.0 - smoothstep(reach * 0.55, reach * 0.98, sqrt(dist2));
 
-        float2 local = rtRotateNeg(delta, info);
-        float2 u = local / max(info.halfSize, float2(1.0));
-        float r2 = dot(u, u);
-        // Smooth radial Gaussian radiating from each physical card's center (0,0) outward onto the felt.
-        // ZERO artificial stackCount multiplier: each physical card in a pile emits its own steady unit of light.
-        float heightSpread = 1.0 + info.height * 0.014;
-        float heightAtten = 1.0 / (1.0 + info.height * 0.015);
-        float radial = exp(-r2 / (1.05 * heightSpread));
-        // Collapsed stacked emitters carry the count of physical cards they represent.
-        float contrib = radial * heightAtten * 0.115 * window * info.emitterWeight;
+        float2 local = rtRotateNeg(delta + lightWarp * mix(0.20, 0.55, liftT), info);
+        float sd = rtRoundedBox(local, info.halfSize, max(info.radius, 1.0));
+        float outside = max(sd, 0.0);
+        float profile;
+        float strength;
+        if (liftT > 0.001) {
+            // Lifted glass: light passes through the card and spills softly past its edges,
+            // shaped like the card, spreading and dimming as it rises.
+            float insideFill = (sd < 0.0) ? 0.55 + 0.25 * exp(sd / (spread * 1.5)) : 0.0;
+            profile = (sd < 0.0) ? insideFill : 0.55 * exp(-outside / spread);
+            strength = mix(0.0, 0.150, liftT) * mix(1.0, 0.45, coveredBelow);
+        } else {
+            // Resting glass: a faint rim hugging the card outline on the felt.
+            profile = (sd < 0.0) ? 0.0 : exp(-outside / 4.5);
+            strength = 0.050;
+        }
+        float contrib = profile * strength * window * info.emitterWeight * lightMod;
         totalEnergy += contrib;
 
-        // Subtle iridescent prismatic dispersion at the soft outer mixing fringe on the felt.
-        float3 cardLight = mix(glass.glowCore, glass.glowHighlight, clamp(0.45 + 0.35 * radial, 0.0, 1.0));
-        float rDist = sqrt(r2);
-        float fringe = exp(-pow(rDist - 1.18, 2.0) / 0.30) * heightAtten * window;
-        // The prismatic fringe is negligible away from the rim band: skip atan2 + cos there.
+        // Subtle iridescent prismatic dispersion at the soft outer fringe of the pool.
+        float3 cardLight = mix(glass.glowCore, glass.glowHighlight, clamp(0.45 + 0.35 * profile, 0.0, 1.0));
+        float fringe = exp(-pow((outside - spread * 0.9) / max(spread * 0.8, 1.0), 2.0)) * window * step(0.0, sd);
         if (fringe >= 0.004) {
+            float2 u = local / max(info.halfSize, float2(1.0));
             float prismPhase = atan2(u.y, u.x) * 0.15915 + (info.center.x + info.center.y) * 0.0018 + glass.time * 0.01;
             cardLight = mix(cardLight, lgPrismTint(prismPhase), 0.18 * fringe);
         }

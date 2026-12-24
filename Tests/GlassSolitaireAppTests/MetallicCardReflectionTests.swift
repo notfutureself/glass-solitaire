@@ -91,27 +91,34 @@ import GlassSolitaireEngine
         #expect(goldenBias > bayBias, "golden \(goldenBias) vs bay \(bayBias)")
     }
 
-    @Test func liftedDraggedCardSpreadsItsSheenWiderThanARestingCard() throws {
+    @Test func liftedDraggedCardNeverSpreadsABrightPoolWiderThanARestingCard() throws {
         let renderer = try MetalTableRenderer()
         let atlas = try friscoAtlas(renderer, theme: .obsidian)
         let glass = GlassAppearance(glow: .goldenGate, rayTracing: false)
         let empty = try render(renderer, theme: .obsidian, cards: [], atlas: atlas, glass: glass)
         let resting = try render(renderer, theme: .obsidian, cards: [card(x: 240, y: 150)], atlas: atlas, glass: glass)
         let lifted = try render(renderer, theme: .obsidian, cards: [card(x: 240, y: 150, elevation: 1, moving: true)], atlas: atlas, glass: glass)
-        // 30 pt past the card edge: the lifted card's wider pool still reaches here.
-        let restFar = lumaDelta(empty, resting, 313, 150)
+        // Just past the right edge (card spans x 197...283) and 30 pt past it.
+        let restNear = lumaDelta(empty, resting, 290, 150)
+        let liftNear = lumaDelta(empty, lifted, 290, 150)
         let liftFar = lumaDelta(empty, lifted, 313, 150)
-        #expect(liftFar > restFar + 3, "lifted \(liftFar) should exceed resting \(restFar)")
+        // A lifted card sits farther from the metal: its ambient reflection fades instead of
+        // blooming into the wide circular halo that used to follow dragged cards.
+        #expect(liftNear <= restNear, "lifted near \(liftNear) should not exceed resting near \(restNear)")
+        #expect(liftFar <= 3, "lifted card brightened the metal 30 pt away by \(liftFar)")
     }
 
     @Test func sheenFollowsTheMovingCardPosition() throws {
         let renderer = try MetalTableRenderer()
         let atlas = try friscoAtlas(renderer, theme: .obsidian)
-        let glass = GlassAppearance(glow: .goldenGate, rayTracing: false)
+        var glass = GlassAppearance(glow: .goldenGate, rayTracing: true)
+        glass.rayTracing = true
+        guard MTLCreateSystemDefaultDevice()?.supportsRaytracing == true else { return }
         let empty = try render(renderer, theme: .obsidian, cards: [], atlas: atlas, glass: glass)
         let left = try render(renderer, theme: .obsidian, cards: [card(x: 140, y: 150, elevation: 1, moving: true)], atlas: atlas, glass: glass)
         let right = try render(renderer, theme: .obsidian, cards: [card(x: 340, y: 150, elevation: 1, moving: true)], atlas: atlas, glass: glass)
-        // A point beside the left card brightens only when the card is on the left.
+        // With ray tracing, a point beside the left lifted card catches its soft transmitted
+        // light only when the card is on the left.
         let leftNear = lumaDelta(empty, left, 192, 150)
         let rightNear = lumaDelta(empty, right, 192, 150)
         #expect(leftNear > rightNear + 4, "left \(leftNear) right \(rightNear)")
@@ -158,12 +165,11 @@ import GlassSolitaireEngine
         #expect(!uniformsBody.contains("time"))
     }
 
-    @Test func multiCardDraggedCascadeElongatesOrganicReflectionAcrossStack() throws {
+    @Test func draggedCascadeNeverBloomsIntoAWideHalo() throws {
         let renderer = try MetalTableRenderer()
         let atlas = try friscoAtlas(renderer, theme: .obsidian)
         let glass = GlassAppearance(glow: .goldenGate, rayTracing: false)
         let empty = try render(renderer, theme: .obsidian, cards: [], atlas: atlas, glass: glass)
-        let single = try render(renderer, theme: .obsidian, cards: [card(x: 240, y: 75, elevation: 1, moving: true)], atlas: atlas, glass: glass)
         var stack: [CardInstance] = []
         for i in 0..<5 {
             var c = card(x: 240, y: 75 + Float(i) * 32, elevation: 1, moving: true)
@@ -171,9 +177,11 @@ import GlassSolitaireEngine
             stack.append(c)
         }
         let multi = try render(renderer, theme: .obsidian, cards: stack, atlas: atlas, glass: glass)
-        let singleLower = lumaDelta(empty, single, 298, 210)
-        let multiLower = lumaDelta(empty, multi, 298, 210)
-        #expect(multiLower > singleLower + 6, "5-card stack sheen at lower end ((multiLower)) should exceed single card ((singleLower))")
+        // Beside the cascade and well away from it, a dragged stack must not brighten the metal.
+        let beside = lumaDelta(empty, multi, 298, 140)
+        let lower = lumaDelta(empty, multi, 298, 210)
+        #expect(beside <= 3, "dragged cascade brightened the metal beside it by \(beside)")
+        #expect(lower <= 3, "dragged cascade brightened the metal at its lower end by \(lower)")
     }
 
     @Test func heldSevenCardCascadeDoesNotBlowOutFinalCardBrightness() throws {
