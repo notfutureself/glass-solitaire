@@ -37,7 +37,7 @@ enum TableMotion {
     static let flightDuration: TimeInterval = 0.52
     /// How long a completed Spider suit stays as one pile at the top of the column before it flies home.
     static let suitPileHold: TimeInterval = 0.55
-    /// A stock card turning face up on the stock before it slides to the waste.
+    /// A stock card turning face up.
     static let flipDuration: TimeInterval = 0.24
     /// The glide from the drop point into the slot.
     static let settleDuration: TimeInterval = 0.36
@@ -65,7 +65,7 @@ enum PlayClock {
     }
 }
 
-/// A card leaving the stock. It turns face up on the stock, then slides to the waste.
+/// A card leaving the stock. It waits face-down on the stock, then flies to the waste and flips in mid-air.
 struct StockDealCard: Identifiable, Equatable {
     var cardID: Int
     var card: Card
@@ -334,7 +334,7 @@ final class AppModel {
     /// Cards already in the air when a drag starts. Their flight layer stays put until the drag ends,
     /// even if the raise timer runs out while the hand is still down.
     private var flightPinnedForDrag: Set<Int> = []
-    /// Cards leaving the stock. Each one flips on the stock, then slides to the waste.
+    /// Cards leaving the stock. Each one leaves face-down and flips in mid-air on the way to the waste.
     private(set) var stockDeal: [StockDealCard] = []
     /// Every card in the current stock draw, including ones that have not started flipping.
     private(set) var stockDealIDs: Set<Int> = []
@@ -2716,7 +2716,9 @@ final class AppModel {
         )
     }
 
-    /// The deal is already on the waste. The table flips each card on the stock, then slides it across.
+    /// The deal is already on the waste. Every drawn card waits face-down on the stock; on its turn it
+    /// leaves the stock and the motion engine flies it to the waste while it flips in 3D mid-air.
+    /// Draw-three staggers the three departures so they peel off one after another and overlap in flight.
     private func startStockDeal(_ draw: WasteDraw) {
         clearStockDeal()
         stockDealGeneration += 1
@@ -2726,61 +2728,46 @@ final class AppModel {
         for card in draw.cards {
             settleOffsets[card.id] = nil
         }
-        if let first = draw.cards.first {
-            // Seed the first dealt card synchronously so Metal never sees a frame where the card
-            // disappears between geometry.cards exclusion and the async Task starting.
-            stockDeal = [StockDealCard(
-                cardID: first.id,
-                card: first,
+        // Seed every dealt card synchronously, face-down on the stock, so the motion engine knows each
+        // one at the stock before it departs and Metal never sees a gap. The first drawn card (the old
+        // stock top) sits above the others while they wait.
+        let count = draw.cards.count
+        stockDeal = draw.cards.enumerated().map { offset, card in
+            StockDealCard(
+                cardID: card.id,
+                card: card,
                 rect: draw.stockRect,
-                z: 1,
+                z: Double(count - offset) * 0.01,
                 showingFace: false,
                 flipScale: 1
-            )]
+            )
         }
         let pace = max(0.01, stockFlightPace)
-        let halfFlip = TableMotion.flipDuration / 2 * pace
-        let slide = TableMotion.flightDuration * pace
+        let stagger = Self.stockDrawStagger * pace
+        let flight = TableMotion.flightDuration * pace
         stockDealTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            // Let the engine record the face-down cards resting on the stock for a frame.
+            try? await Task.sleep(for: .milliseconds(max(8, Int(16 * pace))))
             for (offset, card) in draw.cards.enumerated() {
                 guard generation == self.stockDealGeneration else { return }
                 if offset > 0 {
-                    let item = StockDealCard(
-                        cardID: card.id,
-                        card: card,
-                        rect: draw.stockRect,
-                        z: Double(offset + 1),
-                        showingFace: false,
-                        flipScale: 1
-                    )
-                    self.stockDeal.append(item)
-                }
-                try? await Task.sleep(for: .milliseconds(16))
-                guard generation == self.stockDealGeneration else { return }
-                withAnimation(TableMotion.flip) {
+                    try? await Task.sleep(for: .seconds(stagger))
                     guard generation == self.stockDealGeneration else { return }
-                    self.updateStockDeal(card.id) { $0.flipScale = 0.02 }
                 }
-                try? await Task.sleep(for: .seconds(halfFlip))
-                guard generation == self.stockDealGeneration else { return }
-                var shown = Transaction()
-                shown.disablesAnimations = true
-                withTransaction(shown) {
-                    self.updateStockDeal(card.id) { $0.showingFace = true }
+                // Depart: the face and the destination change together, so the flight and the 3D flip
+                // start on the same frame. Later cards land on top of earlier ones.
+                var depart = Transaction()
+                depart.disablesAnimations = true
+                withTransaction(depart) {
+                    self.updateStockDeal(card.id) {
+                        $0.showingFace = true
+                        $0.rect = draw.wasteRect
+                        $0.z = Double(offset + 1)
+                    }
                 }
-                withAnimation(TableMotion.flip) {
-                    guard generation == self.stockDealGeneration else { return }
-                    self.updateStockDeal(card.id) { $0.flipScale = 1 }
-                }
-                try? await Task.sleep(for: .seconds(halfFlip))
-                guard generation == self.stockDealGeneration else { return }
-                withAnimation(TableMotion.flight) {
-                    guard generation == self.stockDealGeneration else { return }
-                    self.updateStockDeal(card.id) { $0.rect = draw.wasteRect }
-                }
-                try? await Task.sleep(for: .seconds(slide))
             }
+            try? await Task.sleep(for: .seconds(flight + 0.10 * pace))
             guard generation == self.stockDealGeneration else { return }
             self.stockDeal = []
             self.stockDealIDs = []
@@ -2789,6 +2776,9 @@ final class AppModel {
             self.completeDeferredVictoryIfReady()
         }
     }
+
+    /// Delay between consecutive departures of one multi-card stock draw (Draw 3).
+    static let stockDrawStagger: TimeInterval = 0.055
 
     private func updateStockDeal(_ cardID: Int, _ mutate: (inout StockDealCard) -> Void) {
         guard let index = stockDeal.firstIndex(where: { $0.cardID == cardID }) else { return }

@@ -554,9 +554,12 @@ struct TableCanvas: View {
                 && !dealingIDs.contains(frame.cardID)
         }
         let lingeringIDs = Set(lingering.map(\.cardID))
+        // A card still leaving the stock is drawn by the stock deal itself; never also reveal it
+        // under the waste top (Draw 3: the middle drawn card sits right beneath the last one).
         let revealed = home.filter { frame in
             !geometryCardIDs.contains(frame.cardID)
                 && !lingeringIDs.contains(frame.cardID)
+                && !dealingIDs.contains(frame.cardID)
         }
         let revealedIDs = Set(revealed.map(\.cardID))
         let gathering = model.suitGather
@@ -681,9 +684,12 @@ struct TableCanvas: View {
                 && !dealingIDs.contains(frame.cardID)
         }
         let lingeringIDs = Set(lingering.map(\.cardID))
+        // A card still leaving the stock is drawn by the stock deal itself; never also reveal it
+        // under the waste top (Draw 3: the middle drawn card sits right beneath the last one).
         let revealed = home.filter { frame in
             !geometryCardIDs.contains(frame.cardID)
                 && !lingeringIDs.contains(frame.cardID)
+                && !dealingIDs.contains(frame.cardID)
         }
         return canvas.buildMetalScene(
             geometry: geometry,

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import simd
 import Testing
 import GlassSolitaireEngine
 @testable import GlassSolitaireApp
@@ -121,16 +122,23 @@ import GlassSolitaireEngine
 
 @MainActor
 @Test func stockDrawFlipsOnTheStockThenSlidesToTheWaste() async throws {
-    try await expectStockDraw(gameID: "klondike", drawCount: 1)
+    try await expectStockDrawFliesAndFlipsMidAir(gameID: "klondike", drawCount: 1)
 }
 
 @MainActor
 @Test func drawThreeStockCardsEachFlipAndSlideToTheWaste() async throws {
-    try await expectStockDraw(gameID: "klondike-draw3", drawCount: 3)
+    try await expectStockDrawFliesAndFlipsMidAir(gameID: "klondike-draw3", drawCount: 3)
+}
+
+/// Regression for Klondike Draw 3: drawn cards leave the stock face-down, fly to the waste right away
+/// and flip in 3D mid-air. They never turn face-up (or fan out) while parked on top of the stock.
+@MainActor
+@Test func klondikeDrawThreeCardsLeaveStockFaceDownAndFlipMidAir() async throws {
+    try await expectStockDrawFliesAndFlipsMidAir(gameID: "klondike-draw3", drawCount: 3)
 }
 
 @MainActor
-private func expectStockDraw(gameID: String, drawCount: Int) async throws {
+private func expectStockDrawFliesAndFlipsMidAir(gameID: String, drawCount: Int) async throws {
     await AppKitTurnstile.enter()
     defer { AppKitTurnstile.leave() }
 
@@ -140,57 +148,139 @@ private func expectStockDraw(gameID: String, drawCount: Int) async throws {
     defer { try? FileManager.default.removeItem(at: directory) }
 
     let model = AppModel(storeDirectory: directory)
-    model.stockFlightPace = 0.45
     model.installGame(try #require(GameCatalog.make(id: gameID, dealNumber: 1)))
-    model.updateTableArea(CGSize(width: 1100, height: 800))
+    let area = CGSize(width: 1100, height: 800)
+    model.updateTableArea(area)
+
+    let engine = CardMotionEngine()
+    engine.setReduceMotionForTesting(false)
+    var t: CFTimeInterval = 0
+    engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+    model.performNewDeal()
+    for _ in 0..<900 {
+        t += 1.0 / 120
+        engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+        if !engine.hasActiveMotion { break }
+    }
+    try await Task.sleep(for: .milliseconds(400))
+    for _ in 0..<240 {
+        t += 1.0 / 120
+        engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+    }
 
     let talon = try #require(model.game.layout.talon.first)
     let waste = try #require(model.game.layout.waste.first)
-    let before = model.layout(in: model.tableArea)
+    let before = model.layout(in: area)
     let stockRect = try #require(before.slots.first { $0.pile == talon }?.rect)
     let wasteRect = try #require(before.slots.first { $0.pile == waste }?.rect)
+    let stockCenter = SIMD2<Float>(Float(stockRect.midX), Float(stockRect.midY))
+    let wasteCenter = SIMD2<Float>(Float(wasteRect.midX), Float(wasteRect.midY))
     let wasteBefore = model.game.state.piles[waste].cards.count
     let stockTop = try #require(model.game.state.piles[talon].cards.last)
+    func stockEdges(_ scene: MetalTableScene) -> Int {
+        scene.cards.filter { ($0.flags & CardInstance.flagStackEdge) != 0 && Int($0.stackIndex) == talon }.count
+    }
+    let settled = TableCanvas.buildMetalScene(model: model, area: area)
+    let edgesBefore = stockEdges(settled)
 
+    #expect(model.canDealStock)
     model.dealStock()
     #expect(model.game.state.piles[waste].cards.count == wasteBefore + drawCount)
     #expect(model.stockDealIDs.count == drawCount)
+    // Draw order: the old stock top is drawn first.
+    let drawnOrder = model.game.state.piles[waste].cards.suffix(drawCount).map { Int32($0.id) }
+    #expect(drawnOrder.first == Int32(stockTop.id))
+    let drawn = Set(drawnOrder)
 
-    var seenFlipOnStock = 0
-    var seenSlide = 0
-    var lastStarted = Set<Int>()
-    let deadline = Date().addingTimeInterval(4)
-    while Date() < deadline, !model.stockDealIDs.isEmpty || model.stockDeal.isEmpty && seenFlipOnStock == 0 {
-        if let current = model.stockDeal.last {
-            if !lastStarted.contains(current.cardID) {
-                #expect(current.showingFace == false)
-                #expect(near(current.rect, stockRect))
-                lastStarted.insert(current.cardID)
-            }
-            if current.showingFace, near(current.rect, stockRect) {
-                seenFlipOnStock += 1
-            }
-            let towardWaste = abs(current.rect.midX - wasteRect.midX) + 8 < abs(stockRect.midX - wasteRect.midX)
-            if current.showingFace, towardWaste {
-                seenSlide += 1
+    // Model level: a drawn card is never face-up while its target is still on the stock.
+    var modelFaceUpOnStock = 0
+    var departTime: [Int32: CFTimeInterval] = [:]
+    var faceVisibleAfterLeaving: [Int32: Bool] = [:]
+    var midAirFlip: Set<Int32> = []
+    var landedOrder: [Int32] = []
+    var wasLanded: Set<Int32> = []
+    var initialFaceDownOnStock: Set<Int32> = []
+    var faceUpParkedOnStock = 0
+    var maxSpreadOnStock: Float = 0
+    var minEdges = Int.max
+    var frames = 0
+    var duplicateFrames = 0
+    var last = Date()
+    let start = Date()
+    while Date().timeIntervalSince(start) < 3.0 {
+        try await Task.sleep(for: .milliseconds(6))
+        let now = Date()
+        t += now.timeIntervalSince(last)
+        last = now
+        for item in model.stockDeal where item.showingFace && near(item.rect, stockRect) {
+            modelFaceUpOnStock += 1
+        }
+        let scene = TableCanvas.buildMetalScene(model: model, area: area)
+        if !model.stockDealIDs.isEmpty { minEdges = min(minEdges, stockEdges(scene)) }
+        let shot = engine.step(scene: scene, at: t)
+        frames += 1
+        let cards = shot.filter { drawn.contains($0.cardID) }
+        // Each drawn card is drawn exactly once: no ghost copy revealed on the waste.
+        if !model.stockDealIDs.isEmpty, cards.count != drawn.count { duplicateFrames += 1 }
+        if frames <= 2 {
+            for c in cards where simd_distance(c.center, stockCenter) < 4 && cos(c.flipAngle) < 0 {
+                initialFaceDownOnStock.insert(c.cardID)
             }
         }
-        if seenFlipOnStock >= drawCount, seenSlide >= drawCount, model.stockDealIDs.isEmpty {
-            break
+        // Cards still parked on the stock that show their face, and how far apart they are spread there.
+        let parked = cards.filter { simd_distance(c0($0), stockCenter) < 2 }
+        for c in parked where cos(c.flipAngle) > 0.2 { faceUpParkedOnStock += 1 }
+        if parked.count >= 2 {
+            let xs = parked.map { $0.center.x }
+            let spread = (xs.max() ?? 0) - (xs.min() ?? 0)
+            maxSpreadOnStock = max(maxSpreadOnStock, spread)
         }
-        try await Task.sleep(for: .milliseconds(12))
-        if model.stockDealIDs.isEmpty, seenFlipOnStock > 0 {
-            break
+        for c in cards {
+            let dStock = simd_distance(c.center, stockCenter)
+            if departTime[c.cardID] == nil, dStock > 3 {
+                departTime[c.cardID] = t
+                // Still showing its back when it starts moving.
+                faceVisibleAfterLeaving[c.cardID] = cos(c.flipAngle) < 0
+            }
+            // Mid-air: clearly away from the stock, not yet on the waste, turning (edge or face).
+            if dStock > 20, simd_distance(c.center, wasteCenter) > 12, abs(cos(c.flipAngle)) < 0.9 {
+                midAirFlip.insert(c.cardID)
+            }
+            if departTime[c.cardID] != nil, simd_distance(c.center, wasteCenter) < 2, cos(c.flipAngle) > 0.9,
+               !wasLanded.contains(c.cardID) {
+                wasLanded.insert(c.cardID)
+                landedOrder.append(c.cardID)
+            }
         }
+        if model.stockDealIDs.isEmpty, frames > 10, wasLanded.count == drawCount { break }
     }
 
-    #expect(seenFlipOnStock >= 1)
-    #expect(seenSlide >= 1)
-    #expect(lastStarted.count == drawCount)
+    #expect(modelFaceUpOnStock == 0, "a drawn card was face-up while still targeted on the stock")
+    #expect(initialFaceDownOnStock == drawn, "drawn cards must start face-down on the stock")
+    #expect(faceUpParkedOnStock == 0, "a drawn card turned face-up while parked on the stock")
+    #expect(maxSpreadOnStock < 3, "drawn cards fanned out on top of the stock: \(maxSpreadOnStock)")
+    #expect(departTime.count == drawCount)
+    for id in drawn {
+        #expect(faceVisibleAfterLeaving[id] == true, "card \(id) had already turned before leaving the stock")
+    }
+    #expect(midAirFlip == drawn, "every drawn card must flip while flying")
+    #expect(duplicateFrames == 0, "a drawn card appeared twice in some frames")
+    #expect(landedOrder == drawnOrder, "drawn cards land on the waste in draw order")
+    if drawCount > 1 {
+        let times = drawnOrder.map { departTime[$0] ?? 0 }
+        for i in 1..<times.count {
+            let gap = times[i] - times[i - 1]
+            #expect(gap >= 0.03, "stagger too short: \(gap)")
+            #expect(gap <= 0.10, "stagger too long: \(gap)")
+        }
+    }
+    if edgesBefore > 0 {
+        #expect(minEdges >= edgesBefore, "stock depth dropped during the draw: before \(edgesBefore) min \(minEdges)")
+    }
     #expect(model.stockDeal.isEmpty)
     #expect(model.stockDealIDs.isEmpty)
 
-    let after = model.layout(in: model.tableArea)
+    let after = model.layout(in: area)
     let wasteCards = after.cards.filter { $0.pile == waste }
     #expect(wasteCards.count == 1)
     #expect(near(wasteCards[0].rect, wasteRect))
@@ -201,7 +291,7 @@ private func expectStockDraw(gameID: String, drawCount: Int) async throws {
     #expect(model.stockDeal.isEmpty)
     #expect(model.stockDealIDs.isEmpty)
     #expect(model.game.state.piles[talon].cards.last?.id == stockTop.id)
-    let undone = model.layout(in: model.tableArea).cards.filter { $0.cardID == stockTop.id }
+    let undone = model.layout(in: area).cards.filter { $0.cardID == stockTop.id }
     #expect(undone.count == 1)
     #expect(undone[0].pile == talon)
 
@@ -213,10 +303,12 @@ private func expectStockDraw(gameID: String, drawCount: Int) async throws {
     }
     #expect(model.stockDeal.isEmpty)
     #expect(model.stockDealIDs.isEmpty)
-    let redone = model.layout(in: model.tableArea).cards.filter { $0.pile == waste }
+    let redone = model.layout(in: area).cards.filter { $0.pile == waste }
     #expect(redone.count == 1)
     #expect(near(redone[0].rect, wasteRect))
 }
+
+private func c0(_ c: CardInstance) -> SIMD2<Float> { c.center }
 
 private struct PaperSample {
     var red: CGFloat
