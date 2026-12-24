@@ -91,8 +91,75 @@ done
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
-swiftc -target arm64-apple-macos14.0 -O "$root/scripts/draw-icon.swift" -o "$work/draw-icon"
-"$work/draw-icon" "$work/icon-1024.png" "$work/AppIcon.icon"
+# App icon: the approved layered Icon Composer document (Itanhaem background, Jack of Clubs,
+# King of Hearts) lives in Resources/AppIcon.icon, so every build compiles the same source.
+icon_src="$root/Resources/AppIcon.icon"
+if [[ ! -f "$icon_src/icon.json" ]]; then
+    echo "Missing the layered app icon at $icon_src" >&2
+    exit 1
+fi
+
+# actool compiles the .icon into Assets.car (default, dark, tinted, and clear Liquid Glass
+# appearances) and writes the CFBundleIconName / CFBundleIconFile keys to a partial plist.
+actool="/Applications/Xcode.app/Contents/Developer/usr/bin/actool"
+if [[ ! -x "$actool" ]]; then
+    echo "actool is not at $actool, so the app icon was not compiled." >&2
+    exit 1
+fi
+icon_out="$work/icon-compiled"
+mkdir -p "$icon_out"
+DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" "$actool" "$icon_src" \
+    --compile "$icon_out" \
+    --app-icon AppIcon \
+    --output-format human-readable-text \
+    --notices --warnings --errors \
+    --output-partial-info-plist "$icon_out/partial.plist" \
+    --include-all-app-icons \
+    --enable-on-demand-resources NO \
+    --development-region en \
+    --target-device mac \
+    --minimum-deployment-target 26.0 \
+    --platform macosx
+if [[ ! -f "$icon_out/Assets.car" ]]; then
+    echo "actool did not write Assets.car." >&2
+    exit 1
+fi
+cp "$icon_out/Assets.car" "$app/Contents/Resources/Assets.car"
+for key in CFBundleIconName CFBundleIconFile; do
+    value="$(/usr/libexec/PlistBuddy -c "Print :$key" "$icon_out/partial.plist" 2>/dev/null || true)"
+    bundled="$(/usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" 2>/dev/null || true)"
+    if [[ "$value" != "AppIcon" || "$bundled" != "AppIcon" ]]; then
+        echo "$key should be AppIcon (actool wrote '$value', Info.plist has '$bundled')." >&2
+        exit 1
+    fi
+done
+# Confirm the car actually holds the layered stack for light, dark, and tinted.
+assetutil="/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/usr/bin/assetutil"
+if [[ -x "$assetutil" ]]; then
+    if ! "$assetutil" --info "$app/Contents/Resources/Assets.car" | grep -q "IconImageStack"; then
+        echo "Assets.car has no icon stack. The layered icon did not compile." >&2
+        exit 1
+    fi
+fi
+
+# Fallback AppIcon.icns for CFBundleIconFile (Finder, older views, and the What's New sheet).
+# actool's own fallback icns stops at 256 pixels, so the full iconset is built with iconutil
+# from Icon Composer's Default rendition, placed on the same macOS icon grid actool uses.
+# CFBundleIconName selects the Liquid Glass stack; CFBundleIconFile selects this icns.
+ictool="/Applications/Xcode.app/Contents/Applications/Icon Composer.app/Contents/Executables/ictool"
+if [[ ! -x "$ictool" ]]; then
+    echo "ictool is not at $ictool, so the fallback AppIcon.icns was not rendered." >&2
+    exit 1
+fi
+"$ictool" "$icon_src" --export-image --output-file "$work/icon-default-1024.png" \
+    --platform macOS --rendition Default --width 1024 --height 1024 --scale 1 \
+    --design-generation 26 >/dev/null
+if [[ ! -s "$work/icon-default-1024.png" ]]; then
+    echo "ictool did not export the Default icon rendition." >&2
+    exit 1
+fi
+swiftc -O "$root/scripts/place-icon-fallback.swift" -o "$work/place-icon-fallback"
+"$work/place-icon-fallback" "$work/icon-default-1024.png" "$work/icon-1024.png"
 
 iconset="$work/AppIcon.iconset"
 mkdir -p "$iconset"
@@ -108,41 +175,9 @@ sips -z 512 512 "$work/icon-1024.png" --out "$iconset/icon_256x256@2x.png" >/dev
 sips -z 512 512 "$work/icon-1024.png" --out "$iconset/icon_512x512.png" >/dev/null
 cp "$work/icon-1024.png" "$iconset/icon_512x512@2x.png"
 iconutil --convert icns --output "$app/Contents/Resources/AppIcon.icns" "$iconset"
-
-# Layered icon for macOS 26 and later. actool writes Assets.car (default, dark, tinted, clear)
-# and a small fallback icns. The iconutil icns above stays, because it still has the 1024 image
-# older systems use. CFBundleIconName selects the stack; CFBundleIconFile selects this icns.
-actool="/Applications/Xcode.app/Contents/Developer/usr/bin/actool"
-if [[ ! -x "$actool" ]]; then
-    echo "actool is not at $actool, so the layered icon was not compiled. AppIcon.icns is unchanged." >&2
+if [[ ! -s "$app/Contents/Resources/AppIcon.icns" ]]; then
+    echo "AppIcon.icns was not produced." >&2
     exit 1
-fi
-icon_out="$work/icon-compiled"
-mkdir -p "$icon_out"
-DEVELOPER_DIR="/Applications/Xcode.app/Contents/Developer" "$actool" "$work/AppIcon.icon" \
-    --compile "$icon_out" \
-    --app-icon AppIcon \
-    --output-format human-readable-text \
-    --notices --warnings --errors \
-    --output-partial-info-plist "$icon_out/partial.plist" \
-    --include-all-app-icons \
-    --enable-on-demand-resources NO \
-    --development-region en \
-    --target-device mac \
-    --minimum-deployment-target 14.0 \
-    --platform macosx
-if [[ ! -f "$icon_out/Assets.car" ]]; then
-    echo "actool did not write Assets.car. AppIcon.icns is unchanged." >&2
-    exit 1
-fi
-cp "$icon_out/Assets.car" "$app/Contents/Resources/Assets.car"
-# Confirm the car actually holds the layered stack for light, dark, and tinted.
-assetutil="/Applications/Xcode.app/Contents/Developer/Platforms/iPhoneOS.platform/usr/bin/assetutil"
-if [[ -x "$assetutil" ]]; then
-    if ! "$assetutil" --info "$app/Contents/Resources/Assets.car" | grep -q "IconImageStack"; then
-        echo "Assets.car has no icon stack. The layered icon did not compile." >&2
-        exit 1
-    fi
 fi
 
 solvable_src="$root/Resources/SolvableDeals"
