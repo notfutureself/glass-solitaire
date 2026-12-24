@@ -44,8 +44,8 @@ struct MetallicReflectionUniforms: Equatable, Sendable {
     var cardCount: UInt32 = 0
     var pad0: UInt32 = 0
 
-    /// Peak sheen strength on the metallic surface.
-    static let strength: Float = 0.20
+    /// Peak sheen strength on the metallic surface (calibrated to stay subtle and organic).
+    static let strength: Float = 0.145
     /// Upper bound on cards evaluated per pixel (covers every variant, including Spider).
     static let maxCards = 256
 }

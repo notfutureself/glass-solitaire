@@ -14,6 +14,8 @@ enum MetallicPatternKind: UInt32, Sendable, Equatable {
     case forbiddenFruit = 4
     /// Dark brushed titanium/obsidian finish with a subtle geometric eclipse specular arc.
     case obsidian = 5
+    /// Coastal sunset anodized horizon with gentle brushed tide swells.
+    case itanhaem = 6
 }
 
 /// Complete, data-driven specification for one procedural metallic table collection.
@@ -52,6 +54,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
     case waves
     case forbiddenFruit
     case obsidian
+    case itanhaem
 
     var id: String { rawValue }
 
@@ -78,6 +81,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .waves: "Waves"
         case .forbiddenFruit: "Forbidden Fruit"
         case .obsidian: "Obsidian"
+        case .itanhaem: "Itanhaém"
         }
     }
 
@@ -88,6 +92,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .waves: "felt.waves"
         case .forbiddenFruit: "felt.forbiddenFruit"
         case .obsidian: "felt.obsidian"
+        case .itanhaem: "felt.itanhaem"
         }
     }
 
@@ -153,6 +158,18 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
                 sheenStrength: 0.52,
                 patternStrength: 0.48,
                 cardBack: SIMD3<Float>(0.05, 0.28, 0.34)
+            )
+        case .itanhaem:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x0089B8),
+                mid: MetallicCollectionSpec.srgb(0x604FA7),
+                highlight: MetallicCollectionSpec.srgb(0xD94539),
+                pattern: .itanhaem,
+                brushStrength: 0.42,
+                flakeStrength: 0.28,
+                sheenStrength: 0.44,
+                patternStrength: 0.42,
+                cardBack: SIMD3<Float>(0.16, 0.14, 0.36)
             )
         }
     }

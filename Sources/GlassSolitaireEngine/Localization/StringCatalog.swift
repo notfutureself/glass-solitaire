@@ -141,6 +141,7 @@ enum InterfaceCopy {
         LocalizedLine(key: "felt.waves", en: "Waves", ptBR: "Ondas"),
         LocalizedLine(key: "felt.forbiddenFruit", en: "Forbidden Fruit", ptBR: "Fruto Proibido"),
         LocalizedLine(key: "felt.obsidian", en: "Obsidian", ptBR: "Obsidiana"),
+        LocalizedLine(key: "felt.itanhaem", en: "Itanhaém", ptBR: "Itanhaém"),
         LocalizedLine(key: "toolbar.cardset", en: "Deck", ptBR: "Baralho"),
         LocalizedLine(key: "toolbar.table", en: "Table", ptBR: "Mesa"),
         LocalizedLine(key: "toolbar.sound", en: "Sound", ptBR: "Som"),

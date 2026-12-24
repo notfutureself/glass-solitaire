@@ -34,7 +34,7 @@ struct FeltUniforms {
     float gradientStart;
     float gradientEnd;
     uint tileMode;         // 0 none, 1 repeat, 2 stretch, 3 aspect-fill (cover)
-    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian
+    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian, 6 itanhaem
     float grainStrength;
     float vignetteStrength;
     float pixelsPerPoint;
@@ -250,7 +250,7 @@ static float2 rotate2D(float2 p, float angle) {
     return float2(p.x * c - p.y * s, p.x * s + p.y * c);
 }
 
-// Evaluates one of the 5 original procedural metallic relief fields in [0, 1].
+// Evaluates one of the 6 procedural metallic relief fields in [0, 1].
 static float metallicPatternField(float2 p, uint kind) {
     if (kind == 1u) {
         // Resonance: standing-wave / Chladni-inspired harmonic interference rings & contours.
@@ -290,7 +290,7 @@ static float metallicPatternField(float2 p, uint kind) {
         float ribbon = cos(q.x * 3.6 + 1.1 * sin(q.y * 2.8 + 0.5 * q.x));
         float petal = sin(r * 8.5 - ang * 1.0) * exp(-r * 0.65) * 0.35;
         return clamp(0.5 + 0.40 * (swirl * 0.48 + ribbon * 0.38 + petal), 0.0, 1.0);
-    } else {
+    } else if (kind == 5u) {
         // Obsidian: dark brushed titanium with a refined geometric eclipse specular arc.
         float2 ec = p - float2(0.04, -0.02);
         float r = length(ec);
@@ -300,6 +300,16 @@ static float metallicPatternField(float2 p, uint kind) {
         float outerHalo = exp(-pow((r - 0.54) * 1.85, 2.0)) * (0.25 + 0.75 * crescent) * 0.35;
         float chamfer = 0.5 + 0.5 * cos((p.x * 0.65 + p.y * 0.76) * 6.5);
         return clamp(0.28 + 0.56 * ring + 0.24 * outerHalo + 0.14 * chamfer, 0.0, 1.0);
+    } else {
+        // Itanhaem: coastal sunset anodized horizon & gentle brushed tide swells.
+        float coastalArc = p.y * 0.92 - 0.10 * p.x + 0.08 * sin(p.x * 2.2 + 0.4);
+        float horizonGlow = exp(-pow((coastalArc + 0.26) * 2.35, 2.0));
+        float tideWarp = 0.10 * sin(p.x * 3.1 + 0.5 * cos(p.y * 2.4));
+        float tidePrimary = sin((coastalArc + tideWarp) * 8.6);
+        float tideSecondary = cos((p.x * 1.6 - coastalArc * 4.4) + 0.4 * sin(p.y * 3.0)) * 0.34;
+        float tideWeight = smoothstep(-0.38, 0.45, coastalArc);
+        float raw = horizonGlow * 0.54 + (0.5 + 0.5 * (tidePrimary * 0.62 + tideSecondary)) * (0.34 + 0.22 * tideWeight);
+        return clamp(0.14 + 0.82 * raw, 0.0, 1.0);
     }
 }
 
@@ -323,7 +333,8 @@ static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center
     float brushAngle = (u.patternKind == 2u) ? -0.28 :
                        (u.patternKind == 3u) ?  0.14 :
                        (u.patternKind == 4u) ?  0.42 :
-                       (u.patternKind == 5u) ? -0.08 : 0.22;
+                       (u.patternKind == 5u) ? -0.08 :
+                       (u.patternKind == 6u) ? -0.12 : 0.22;
     float2 bp = rotate2D(point, brushAngle);
     float brushFine = metalValueNoise(float2(bp.x * 0.025, bp.y * 0.62)) - 0.5;
     float brushBroad = metalValueNoise(float2(bp.x * 0.009, bp.y * 0.18)) - 0.5;
@@ -339,7 +350,10 @@ static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center
     float3 cHi = srgbToLinear3(u.highlight.rgb);
 
     // Combine studio light dome + pattern relief + subtle brush modulation.
-    float toneT = clamp(0.18 + 0.52 * lightDome + (h - 0.5) * patternStrength * 1.35 + brush * 0.18, 0.0, 1.0);
+    // For Itanhaem (kind == 6), add a graceful coastal horizon gradient so deep ocean blue,
+    // twilight purple, and coral-orange sunset flow organically across the anodized metal.
+    float horizonBias = (u.patternKind == 6u) ? clamp(-p.y * 0.52 + p.x * 0.12, -0.34, 0.36) : 0.0;
+    float toneT = clamp(0.18 + 0.52 * lightDome + horizonBias + (h - 0.5) * patternStrength * 1.35 + brush * 0.18, 0.0, 1.0);
     float3 body = (toneT < 0.52)
         ? mix(cShadow, cMid, toneT / 0.52)
         : mix(cMid, cHi, (toneT - 0.52) / 0.48);
@@ -391,9 +405,20 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
     float brushAngle = (u.patternKind == 2u) ? -0.28 :
                        (u.patternKind == 3u) ?  0.14 :
                        (u.patternKind == 4u) ?  0.42 :
-                       (u.patternKind == 5u) ? -0.08 : 0.22;
+                       (u.patternKind == 5u) ? -0.08 :
+                       (u.patternKind == 6u) ? -0.12 : 0.22;
     float2 brushDir = float2(cos(brushAngle), sin(brushAngle));
+    float2 brushPerp = float2(-brushDir.y, brushDir.x);
     float2 canvasPoint = point - r.canvasOrigin;
+
+    // Gentle low-frequency spatial domain warp & organic brushed-metal modulation (purely spatial:
+    // strictly on-demand, 0% idle GPU) so reflections read as amorphous diffused light pools
+    // rather than sharp card rectangles.
+    float n1 = metalValueNoise(canvasPoint * 0.010 + float2(3.7, -2.1)) - 0.5;
+    float n2 = metalValueNoise(canvasPoint * 0.021 + float2(-5.3, 4.9)) - 0.5;
+    float2 organicWarp = float2(n1 * 20.0 + n2 * 8.0, n2 * 20.0 - n1 * 8.0);
+    float organicMod = 0.84 + 0.32 * metalValueNoise(canvasPoint * 0.014 + float2(11.2, 6.4));
+
     float sheenSum = 0.0;
     float streakSum = 0.0;
     uint n = min(r.cardCount, 256u);
@@ -408,37 +433,39 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
         float lift = inHand ? elev : 0.0;
         float scale = max(c.cardScale, 0.4);
         float2 delta = canvasPoint - c.center;
-        float reach = length(c.size) * 0.5 + mix(26.0, 64.0, lift) * scale;
+        float reach = length(c.size) * 0.55 + mix(36.0, 84.0, lift) * scale;
         if (dot(delta, delta) > reach * reach) continue;
 
         float cs = cos(c.rotationZ);
         float sn = sin(c.rotationZ);
-        float2 local = float2(delta.x * cs + delta.y * sn, -delta.x * sn + delta.y * cs);
+        float2 warpedDelta = delta + organicWarp * (mix(0.32, 0.82, lift) * scale);
+        float2 local = float2(warpedDelta.x * cs + warpedDelta.y * sn, -warpedDelta.x * sn + warpedDelta.y * cs);
         float2 halfSize = c.size * 0.5 * float2(max(c.scaleX, 0.05), max(c.scaleY, 0.05));
         // A flipping card narrows on screen; follow that projected width.
         halfSize.x *= max(abs(cos(c.flipAngle)), 0.10);
-        float radius = clamp(c.cornerRadius, 0.0, min(halfSize.x, halfSize.y));
-        float sd = sdRoundedBox(local, halfSize, radius);
 
-        // Resting: tight, quiet contact sheen. Lifted: wider, softer pool.
-        float spread = mix(6.5, 24.0, lift) * scale;
-        float outside = max(sd, 0.0);
-        float halo = exp(-outside / spread);
-        float under = (sd < 0.0) ? 0.62 + 0.38 * exp(sd / (spread * 1.6)) : 0.0;
-        float body = (sd >= 0.0) ? halo : under;
+        // Amorphous elliptical Gaussian scatter: no hard rounded-box perimeter.
+        float2 radii = max(halfSize * float2(mix(0.86, 1.34, lift), mix(0.86, 1.28, lift)), float2(1.0));
+        float2 q = local / radii;
+        float r2 = dot(q, q);
+        float core = exp(-r2 * mix(1.38, 0.80, lift));
+        float diffuse = exp(-r2 * mix(0.50, 0.30, lift)) * 0.46;
+        float body = (core * 0.64 + diffuse) * organicMod;
 
-        // Anisotropic satin streak along the brushed grain, stronger while the card is lifted.
-        float2 bd = float2(dot(delta, brushDir), dot(delta, float2(-brushDir.y, brushDir.x)));
-        float streakLen = max(halfSize.y * 1.15, 1.0);
-        float streakWid = max(halfSize.x * (0.55 + 0.35 * lift), 1.0);
+        // Soft anisotropic satin streak stretched along the brushed metal grain.
+        float2 bd = float2(dot(warpedDelta, brushDir), dot(warpedDelta, brushPerp));
+        float streakLen = max(halfSize.y * (1.28 + 0.40 * lift), 1.0);
+        float streakWid = max(halfSize.x * (0.72 + 0.34 * lift), 1.0);
         float streak = exp(-(bd.x * bd.x) / (streakLen * streakLen) - (bd.y * bd.y) / (streakWid * streakWid));
 
-        float energy = opacity * mix(1.0, 1.30, lift);
-        sheenSum += body * energy;
-        streakSum += streak * energy * (0.10 + 0.34 * lift);
+        // Calm per-card energy so multi-card dragged cascades merge smoothly without blooming.
+        float energy = opacity * mix(0.82, 1.04, lift);
+        sheenSum += body * energy * 0.54;
+        streakSum += streak * energy * (0.08 + 0.24 * lift);
     }
-    float sheen = 1.0 - exp(-(sheenSum * 0.85 + streakSum));
-    sheen = min(sheen, 0.60);
+    // Smooth asymptotic saturation (no hard clipping plateau) so 7-card cascades form an
+    // elongated organic pool of light rather than a uniform clipped rectangle.
+    float sheen = 0.52 * (1.0 - exp(-(sheenSum + streakSum) * 1.15));
 
     float3 lin = srgbToLinear3(color);
     // Gently tinted by the internal light, pulled toward the metal's own bright tone and a
@@ -448,7 +475,7 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
     sheenTint = mix(sheenTint, float3(1.0), 0.10);
     // Dark anodized surfaces (Obsidian) show the sheen a little more; bright ones stay calm.
     float luma = dot(lin, float3(0.2126, 0.7152, 0.0722));
-    float surfaceGain = mix(1.25, 0.85, smoothstep(0.05, 0.35, luma));
+    float surfaceGain = mix(1.22, 0.84, smoothstep(0.05, 0.35, luma));
     lin += sheenTint * sheen * r.tint.w * surfaceGain;
     return linearToSrgb3(clamp(lin, 0.0, 1.0));
 }
@@ -1199,13 +1226,16 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             // absorbing slightly on already-bright stacked cards so multi-card cascades NEVER
             // compound past 1.0 or pop to flat opaque white!
             float transLum = dot(transmitted, float3(0.2126, 0.7152, 0.0722));
-            float gain = mix(1.16, 0.86, smoothstep(0.14, 0.70, transLum));
+            // Smooth indicator of an already-luminous glass card behind this layer.
+            float brightBackdrop = smoothstep(0.22, 0.60, transLum);
+            float gain = mix(1.14, 0.72, smoothstep(0.14, 0.66, transLum));
             transmitted = lgSaturateLinear(transmitted, 1.36) * gain;
 
-            // 2. Milky frosted Liquid Glass body (thickens naturally as cards stack in a pile)
+            // 2. Milky frosted Liquid Glass body (thickens naturally as cards stack in a pile,
+            // while letting light pass cleanly through overlapping cascade cards without compounding).
             float3 milkLin = srgbToLinear3(float3(0.915, 0.938, 0.955));
-            // Low base milk keeps single, cascade, moving and 2-card stacks vividly translucent.
-            float milk = mix(0.26, 0.53, pow(stackFactor, 1.4));
+            float baseMilk = mix(0.26, 0.53, pow(stackFactor, 1.4));
+            float milk = baseMilk * mix(1.0, 0.44, brightBackdrop * (1.0 - stackFactor));
             float3 body = mix(transmitted, milkLin, milk);
             body *= (1.0 + 0.026 * undul);
 
@@ -1216,7 +1246,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             body *= (1.0 + 0.055 * diag);
             float sheenCenter = 0.42 + 0.08 * sin(in.flipAngle);
             float sheenBand = exp(-pow(((uv.x * 0.85 + uv.y * 0.65) - sheenCenter) / 0.26, 2.0));
-            body += (1.0 - body) * (0.062 * sheenBand);
+            body += (1.0 - body) * (0.062 * sheenBand * mix(1.0, 0.50, brightBackdrop));
 
             // 3. Center-out internal light radiating smoothly from the card core outward
             // (never a bright border ring — fades gently toward the translucent crystal edges).
@@ -1225,8 +1255,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             float coreGlow = exp(-rc * rc * 2.4);
             float spreadGlow = exp(-rc * rc * 0.85);
             float internalLight = (coreGlow * 0.62 + spreadGlow * 0.38) * (0.86 + 0.14 * undul);
+            // Energy-conserving emission attenuation on bright glass backdrops prevents 3-7 card
+            // cascades (resting or dragged) from compounding brightness onto the final card.
+            float cascadeEmitAtten = mix(1.0, 0.30, brightBackdrop * (1.0 - stackFactor * 0.6));
             // Smooth center-out tint of the frosted glass slab (-15% calmer center so luminous suits/numbers pop).
-            body = mix(body, body * mix(float3(1.0), goldWarm * 1.05, 0.74) + goldCore * 0.068, 0.72 * internalLight);
+            body = mix(body, body * mix(float3(1.0), goldWarm * 1.05, 0.74) + goldCore * (0.068 * cascadeEmitAtten), 0.72 * internalLight);
 
             // 4. Crisp crystal Apple Liquid Glass bevel rim (neutral clear glass specular so the
             // internal Golden Gate / The Bay / Fog City color unmistakably comes from the center, not borders).
@@ -1273,24 +1306,23 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // Gentle shadow on passive external light only, so revealed cards beneath a dragged card never go dark.
                 body *= mix(0.84, 1.0, vis);
 
-                // Natural upward light transmission through stacked glass from physical cards beneath P.z.
+                // Natural upward light transmission through squarely stacked resting piles ONLY.
+                // Held/moving cards stay at the same balanced brightness as resting cards (no lift boost).
                 uint totalInfo = uint(max(glass.instanceCount, 0.0));
-                // Early-out: a card lying flat on the bare felt (no stack thickness beneath it and
-                // no lift) sits on the lowest card plane, so nothing below it can bleed light up.
-                // Stacked cards (borderAlpha > 0) and lifted cards keep the full scan.
-                if (in.borderAlpha > 0.001 || in.cardElevation > 0.01) {
-                for (uint ei = 0u; ei < totalInfo; ei++) {
-                    RTCardInfo einfo = rtInfos[ei];
-                    if ((einfo.flags & (1u << 30)) != 0u || einfo.alpha < 0.5) { continue; }
-                    float dz = P.z - einfo.height;
-                    if (dz <= 0.12 * scale) { continue; }
-                    float2 dxy = abs(P.xy - einfo.center);
-                    if (dxy.x > einfo.halfSize.x * 1.15 || dxy.y > einfo.halfSize.y * 1.15) { continue; }
-                    float2 uSub = rtRotateNeg(P.xy - einfo.center, einfo) / max(einfo.halfSize, float2(1.0));
-                    float radSub = exp(-dot(uSub, uSub) * 1.35);
-                    float zAtten = exp(-dz / (14.0 * scale));
-                    underBleed += radSub * zAtten * einfo.emitterWeight;
-                }
+                bool isMovingCard = ((in.flags & ((1u << 1) | (1u << 2))) != 0u) || (in.cardElevation > 0.05);
+                if (!isMovingCard && in.borderAlpha > 0.001) {
+                    for (uint ei = 0u; ei < totalInfo; ei++) {
+                        RTCardInfo einfo = rtInfos[ei];
+                        if ((einfo.flags & (1u << 30)) != 0u || einfo.alpha < 0.5) { continue; }
+                        float dz = P.z - einfo.height;
+                        if (dz <= 0.12 * scale) { continue; }
+                        float2 dxy = abs(P.xy - einfo.center);
+                        if (dxy.x > einfo.halfSize.x * 1.15 || dxy.y > einfo.halfSize.y * 1.15) { continue; }
+                        float2 uSub = rtRotateNeg(P.xy - einfo.center, einfo) / max(einfo.halfSize, float2(1.0));
+                        float radSub = exp(-dot(uSub, uSub) * 1.35);
+                        float zAtten = exp(-dz / (14.0 * scale));
+                        underBleed += radSub * zAtten * einfo.emitterWeight;
+                    }
                 }
 
                 // Bevel normal: flat in the middle, tilting outward across the rim.
@@ -1332,14 +1364,43 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                         rtSurfaceAdd += causticTint * pool * (tableHit2 ? 0.07 : 0.12);
                     }
                 }
+
+                // Subtle reciprocal card-to-card light bounce: stationary glass cards beneath or
+                // adjacent to a dragged/passing glass card softly catch a gentle tinted sheen and
+                // bevel-rim reflection from the passing card's internal light without washing out faces.
+                if (!isMovingCard && totalInfo > 0u) {
+                    float bounceSum = 0.0;
+                    for (uint ei = 0u; ei < totalInfo; ei++) {
+                        RTCardInfo einfo = rtInfos[ei];
+                        if ((einfo.flags & (1u << 30)) != 0u || einfo.alpha < 0.5) { continue; }
+                        if ((einfo.flags & ((1u << 1) | (1u << 2))) == 0u) { continue; }
+                        float2 delta = P.xy - einfo.center;
+                        float2 reach = einfo.halfSize * 2.15 + float2(32.0 * scale);
+                        if (abs(delta.x) > reach.x || abs(delta.y) > reach.y) { continue; }
+                        float2 uMov = rtRotateNeg(delta, einfo) / max(einfo.halfSize * 1.35, float2(1.0));
+                        float r2 = dot(uMov, uMov);
+                        float dz = max(einfo.height - P.z, 0.0);
+                        float zNorm = dz / max(48.0 * scale, 1.0);
+                        float zFade = 1.0 / (1.0 + zNorm * zNorm);
+                        float prox = exp(-r2 * 0.72) * zFade;
+                        float2 toMover = -delta / max(length(delta), 1.0);
+                        float rimCatch = rimT2 * (0.35 + 0.65 * max(dot(edgeN, toMover), 0.0));
+                        bounceSum += prox * (0.28 + 0.92 * rimCatch);
+                    }
+                    if (bounceSum > 0.002) {
+                        float bounce = 1.0 - exp(-bounceSum * 0.65);
+                        float3 bounceTint = mix(goldWarm, goldCore, 0.42);
+                        rtSurfaceAdd += bounceTint * bounce * (0.09 + 0.14 * rimT2);
+                    }
+                }
             }
 
             // Continuous self-emitted center-out internal light (-15% calmer center):
-            // every physical card emits its own steady unit of light; in RT mode, light from lower
-            // cards bleeds naturally upward through the translucent glass via Beer-Lambert saturation.
+            // every physical card emits its own steady unit of light, attenuated cleanly over
+            // already-bright glass backdrops so stacked cascades stay rich and never wash out.
             float emitStrength = rtOn ? 1.0 : 0.65;
-            body += goldCore * coreGlow * 0.102 * emitStrength * stackEnergy;
-            body += goldWarm * spreadGlow * 0.051 * emitStrength * stackEnergy;
+            body += goldCore * coreGlow * 0.102 * emitStrength * stackEnergy * cascadeEmitAtten;
+            body += goldWarm * spreadGlow * 0.051 * emitStrength * stackEnergy * cascadeEmitAtten;
             if (rtOn && underBleed > 0.001) {
                 float bleedFactor = 1.0 - exp(-underBleed * 0.075);
                 body += (goldCore * 0.125 + goldWarm * 0.055) * bleedFactor;

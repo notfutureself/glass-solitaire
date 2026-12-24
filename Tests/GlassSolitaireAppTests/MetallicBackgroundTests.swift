@@ -11,11 +11,11 @@ import GlassSolitaireEngine
 @MainActor
 @Suite struct MetallicBackgroundTests {
 
-    @Test func allFiveMetallicCollectionsHaveDistinctPatternsAndValidSpecs() throws {
+    @Test func allSixMetallicCollectionsHaveDistinctPatternsAndValidSpecs() throws {
         let themes = FeltTheme.allCases
-        #expect(themes.count == 5)
+        #expect(themes.count == 6)
         let patterns = Set(themes.map { $0.spec.pattern })
-        #expect(patterns.count == 5)
+        #expect(patterns.count == 6)
         for theme in themes {
             let s = theme.spec
             #expect(s.brushStrength > 0 && s.brushStrength <= 1)
@@ -32,7 +32,26 @@ import GlassSolitaireEngine
         #expect(FeltTheme(persistedRawValue: "slate") == .obsidian)
         #expect(FeltTheme(persistedRawValue: "waves") == .waves)
         #expect(FeltTheme(persistedRawValue: "obsidian") == .obsidian)
+        #expect(FeltTheme(persistedRawValue: "itanhaem") == .itanhaem)
         #expect(FeltTheme(persistedRawValue: "unknown") == nil)
+    }
+
+    @Test func itanhaemCollectionKeepsExactAccentedNameInEnglishAndPortuguese() {
+        #expect(FeltTheme.itanhaem.label == "Itanhaém")
+        #expect(FeltTheme.itanhaem.localizationKey == "felt.itanhaem")
+        #expect(StringCatalog.text("felt.itanhaem", .en) == "Itanhaém")
+        #expect(StringCatalog.text("felt.itanhaem", .ptBR) == "Itanhaém")
+        let s = FeltTheme.itanhaem.spec
+        #expect(s.pattern == .itanhaem)
+        #expect(abs(s.shadow.x - 0.0 / 255.0) < 0.005)
+        #expect(abs(s.shadow.y - 137.0 / 255.0) < 0.005)
+        #expect(abs(s.shadow.z - 184.0 / 255.0) < 0.005)
+        #expect(abs(s.mid.x - 96.0 / 255.0) < 0.005)
+        #expect(abs(s.mid.y - 79.0 / 255.0) < 0.005)
+        #expect(abs(s.mid.z - 167.0 / 255.0) < 0.005)
+        #expect(abs(s.highlight.x - 217.0 / 255.0) < 0.005)
+        #expect(abs(s.highlight.y - 69.0 / 255.0) < 0.005)
+        #expect(abs(s.highlight.z - 57.0 / 255.0) < 0.005)
     }
 
     @Test func metallicCollectionsRenderDistinctNonFlatSurfaces() throws {
@@ -75,6 +94,8 @@ import GlassSolitaireEngine
         #expect(fruit.0 > fruit.1 + 50 && fruit.0 > fruit.2 + 40, "Forbidden Fruit should be crimson-dominant: (fruit)")
         let obs = try #require(meanColors[.obsidian])
         #expect(obs.0 < 85 && obs.1 < 85 && obs.2 < 85, "Obsidian should stay dark titanium/graphite: (obs)")
+        let ita = try #require(meanColors[.itanhaem])
+        #expect(ita.0 > 45 && ita.2 > 60, "Itanhaem should blend warm coastal sunset & deep ocean blue: (ita)")
     }
 
     @Test func sourcesContainNoColorTrademarkStrings() throws {
@@ -136,6 +157,7 @@ import GlassSolitaireEngine
             ("03-lawn.png", .lawn),
             ("04-forbidden-fruit.png", .forbiddenFruit),
             ("05-obsidian.png", .obsidian),
+            ("06-itanhaem.png", .itanhaem),
         ]
 
         let scene = model.metalBridge.scene
@@ -173,6 +195,79 @@ import GlassSolitaireEngine
                 glass: scene.glassAppearance
             ))
             let outURL = URL(fileURLWithPath: outDir).appendingPathComponent(filename)
+            let dest = try #require(CGImageDestinationCreateWithURL(outURL as CFURL, "public.png" as CFString, 1, nil))
+            CGImageDestinationAddImage(dest, cg, nil)
+            #expect(CGImageDestinationFinalize(dest))
+        }
+
+        // Also render drag-stack-check.png: a dragged 6-card cascade hovering over stationary
+        // cards on Obsidian with Frisco Classic Golden Gate + Ray Tracing ON, verifying
+        // organic sheen, zero final-card blowout, card-to-card light bounce, and live RT refraction.
+        do {
+            let theme: FeltTheme = .obsidian
+            let atlas = try #require(renderer.cardAtlas(
+                cardsetID: AppearanceID.friscoClassic,
+                cardset: nil,
+                classicDeckURL: nil,
+                friscoDeckURL: model.friscoDeckURL,
+                art: CardArt(),
+                theme: theme,
+                backingScale: 2.0
+            ))
+            let uniforms = FeltUniforms.make(
+                theme: theme,
+                tile: nil,
+                tileTexture: nil,
+                scale: .tile,
+                viewportPoints: viewport,
+                pixelsPerPoint: scale
+            )
+            var cards = scene.cards
+            let cardSize = cards.first?.size ?? SIMD2<Float>(86, 120)
+            let cardScale = cards.first?.cardScale ?? 1.0
+            let cornerR = cards.first?.cornerRadius ?? 8.0
+            let cascadeSpecs: [(Suit, Rank)] = [
+                (.spades, .eight), (.hearts, .seven), (.clubs, .six),
+                (.diamonds, .five), (.spades, .four), (.hearts, .three),
+            ]
+            for (i, (suit, rank)) in cascadeSpecs.enumerated() {
+                var c = CardInstance(
+                    center: SIMD2<Float>(520 + Float(i) * 1.5, 250 + Float(i) * 32.0),
+                    size: cardSize,
+                    elevation: 1.0,
+                    rotationZ: Float(1.8 * .pi / 180.0),
+                    scaleX: 1.04,
+                    scaleY: 1.04,
+                    cornerRadius: cornerR,
+                    sliceIndex: CardSliceLayout.faceSlice(suit: suit, rank: rank),
+                    overlaySlice: CardInstance.noOverlay,
+                    ringWidth: 0,
+                    highlightColor: .zero,
+                    opacity: 1,
+                    borderAlpha: 0,
+                    cardScale: cardScale,
+                    flags: CardInstance.flagMoving | CardInstance.flagHeld
+                )
+                c.cardID = Int32(9000 + i)
+                c.faceSlice = c.sliceIndex
+                c.stackIndex = Int32(i)
+                cards.append(c)
+            }
+            let cg = try #require(renderer.renderCGImage(
+                uniforms: uniforms,
+                tile: nil,
+                slots: scene.slots,
+                slotGlyphs: scene.slotGlyphs,
+                cards: cards,
+                pileBadges: scene.pileBadges,
+                cardAtlas: atlas,
+                canvasOrigin: .zero,
+                contentClipPixels: nil,
+                pixelWidth: pixelW,
+                pixelHeight: pixelH,
+                glass: GlassAppearance(glow: .goldenGate, rayTracing: true)
+            ))
+            let outURL = URL(fileURLWithPath: outDir).appendingPathComponent("drag-stack-check.png")
             let dest = try #require(CGImageDestinationCreateWithURL(outURL as CFURL, "public.png" as CFString, 1, nil))
             CGImageDestinationAddImage(dest, cg, nil)
             #expect(CGImageDestinationFinalize(dest))

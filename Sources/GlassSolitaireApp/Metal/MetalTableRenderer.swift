@@ -940,9 +940,11 @@ final class MetalTableRenderer {
             stationaryCacheBlurValid = false
         }
 
-        // Always preserve full stationary depth layers so dragging 3+ cards never shifts
-        // refraction or backdrop layering on stationary cards anywhere on the table.
+        // Always preserve full depth layers for both stationary and moving cards so every card
+        // in a resting OR dragged cascade refracts the actual card beneath it live on every frame,
+        // with zero post-drop transparency snap or settle delay.
         let layers = reuseStationary ? [] : Self.partitionDepthLayers(stationaryScratch, maxLayers: 14)
+        let movingLayers = Self.partitionDepthLayers(movingScratch, maxLayers: 14)
         let stride = MemoryLayout<CardInstance>.stride
         let totalCount = stationaryScratch.count + movingScratch.count
         guard let frameBuffer = acquireCardInstanceBuffer(bytes: totalCount * stride) else { return }
@@ -959,13 +961,16 @@ final class MetalTableRenderer {
             layerRanges.append((offset: cursor, count: layer.count))
             cursor += bytes
         }
-        let movingOffset = cursor
-        if !movingScratch.isEmpty {
-            movingScratch.withUnsafeBytes { raw in
+        var movingLayerRanges: [(offset: Int, count: Int)] = []
+        for layer in movingLayers {
+            let bytes = layer.count * stride
+            layer.withUnsafeBytes { raw in
                 if let src = raw.baseAddress {
-                    memcpy(base.advanced(by: movingOffset), src, movingScratch.count * stride)
+                    memcpy(base.advanced(by: cursor), src, bytes)
                 }
             }
+            movingLayerRanges.append((offset: cursor, count: layer.count))
+            cursor += bytes
         }
 
         if reuseStationary, let cachedScene = stationaryCacheScene {
@@ -1028,22 +1033,28 @@ final class MetalTableRenderer {
             stationaryCacheKey = nil
         }
 
-        // Moving (dragged / flying) cards refract the complete stationary board live!
-        if !movingScratch.isEmpty {
-            let reuseBlur = reuseStationary && stationaryCacheBlurValid && stationaryCacheBlur != nil
-            if reuseBlur, let cachedBlur = stationaryCacheBlur {
-                copyTexture(cachedBlur, to: tex.half, commandBuffer: commandBuffer)
-            } else {
-                // A blur that will be cached must be complete everywhere, because the moving
-                // cards can travel anywhere on later frames; otherwise scissor to their region.
-                let willCache = cacheEligible && stationaryCacheKey != nil && stationaryCacheBlur != nil
-                let region = willCache ? nil : Self.layerRegion(movingScratch, canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height)
-                encodeBackdropBlur(scene: tex.scene, half: tex.half, quarter: tex.quarter, eighth: tex.eighth, commandBuffer: commandBuffer, region: region)
-                if cacheEligible, stationaryCacheKey != nil, let cachedBlur = stationaryCacheBlur,
-                   cachedBlur.width == tex.half.width, cachedBlur.height == tex.half.height {
-                    copyTexture(tex.half, to: cachedBlur, commandBuffer: commandBuffer)
-                    stationaryCacheBlurValid = true
+        // Moving (dragged / flying) cards refract both the stationary board AND any lower cards
+        // in the same dragged cascade live on every frame (scissored per depth layer for speed).
+        for (layerIndex, range) in movingLayerRanges.enumerated() where range.count > 0 {
+            if layerIndex == 0 {
+                let reuseBlur = reuseStationary && stationaryCacheBlurValid && stationaryCacheBlur != nil
+                if reuseBlur, let cachedBlur = stationaryCacheBlur {
+                    copyTexture(cachedBlur, to: tex.half, commandBuffer: commandBuffer)
+                } else {
+                    // A blur that will be cached must be complete everywhere, because the moving
+                    // cards can travel anywhere on later frames; otherwise scissor to this layer's region.
+                    let willCache = cacheEligible && stationaryCacheKey != nil && stationaryCacheBlur != nil
+                    let region = willCache ? nil : Self.layerRegion(movingLayers[0], canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height)
+                    encodeBackdropBlur(scene: tex.scene, half: tex.half, quarter: tex.quarter, eighth: tex.eighth, commandBuffer: commandBuffer, region: region)
+                    if cacheEligible, stationaryCacheKey != nil, let cachedBlur = stationaryCacheBlur,
+                       cachedBlur.width == tex.half.width, cachedBlur.height == tex.half.height {
+                        copyTexture(tex.half, to: cachedBlur, commandBuffer: commandBuffer)
+                        stationaryCacheBlurValid = true
+                    }
                 }
+            } else {
+                let region = Self.layerRegion(movingLayers[layerIndex], canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height)
+                encodeBackdropBlur(scene: tex.scene, half: tex.half, quarter: tex.quarter, eighth: tex.eighth, commandBuffer: commandBuffer, region: region)
             }
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = tex.scene
@@ -1052,15 +1063,15 @@ final class MetalTableRenderer {
             if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
                 if let scissor { encoder.setScissorRect(scissor) }
                 encoder.setRenderPipelineState(liquidGlassCardPipeline)
-                encoder.setVertexBuffer(frameBuffer, offset: movingOffset, index: 0)
+                encoder.setVertexBuffer(frameBuffer, offset: range.offset, index: 0)
                 encoder.setVertexBytes(&xform, length: MemoryLayout<TableTransform>.stride, index: 1)
                 encoder.setFragmentTexture(cardAtlas.texture, index: 0)
                 encoder.setFragmentTexture(tex.half, index: 1)
                 encoder.setFragmentSamplerState(cardSampler, index: 0)
                 encoder.setFragmentSamplerState(clampSampler, index: 1)
                 encoder.setFragmentBytes(&viewportPixels, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
-            bindGlassRayTracing(encoder)
-                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: movingScratch.count)
+                bindGlassRayTracing(encoder)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: range.count)
                 encoder.endEncoding()
             }
         }

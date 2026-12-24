@@ -158,6 +158,110 @@ import GlassSolitaireEngine
         #expect(!uniformsBody.contains("time"))
     }
 
+    @Test func multiCardDraggedCascadeElongatesOrganicReflectionAcrossStack() throws {
+        let renderer = try MetalTableRenderer()
+        let atlas = try friscoAtlas(renderer, theme: .obsidian)
+        let glass = GlassAppearance(glow: .goldenGate, rayTracing: false)
+        let empty = try render(renderer, theme: .obsidian, cards: [], atlas: atlas, glass: glass)
+        let single = try render(renderer, theme: .obsidian, cards: [card(x: 240, y: 75, elevation: 1, moving: true)], atlas: atlas, glass: glass)
+        var stack: [CardInstance] = []
+        for i in 0..<5 {
+            var c = card(x: 240, y: 75 + Float(i) * 32, elevation: 1, moving: true)
+            c.stackIndex = Int32(i)
+            stack.append(c)
+        }
+        let multi = try render(renderer, theme: .obsidian, cards: stack, atlas: atlas, glass: glass)
+        let singleLower = lumaDelta(empty, single, 298, 210)
+        let multiLower = lumaDelta(empty, multi, 298, 210)
+        #expect(multiLower > singleLower + 6, "5-card stack sheen at lower end ((multiLower)) should exceed single card ((singleLower))")
+    }
+
+    @Test func heldSevenCardCascadeDoesNotBlowOutFinalCardBrightness() throws {
+        let renderer = try MetalTableRenderer()
+        let atlas = try friscoAtlas(renderer, theme: .obsidian)
+        let glass = GlassAppearance(glow: .goldenGate, rayTracing: true)
+
+        var refCard = card(x: 240, y: 210, elevation: 0, moving: false)
+        refCard.sliceIndex = CardSliceLayout.faceSlice(suit: .hearts, rank: .three)
+        let resting = try render(renderer, theme: .obsidian, cards: [refCard], atlas: atlas, glass: glass)
+
+        let ranks: [Rank] = [.nine, .eight, .seven, .six, .five, .four, .three]
+        let suits: [Suit] = [.hearts, .spades, .diamonds, .clubs, .hearts, .spades, .hearts]
+        var cascade: [CardInstance] = []
+        for i in 0..<7 {
+            var c = card(x: 240, y: 90 + Float(i) * 20, elevation: 1, moving: true)
+            c.sliceIndex = CardSliceLayout.faceSlice(suit: suits[i], rank: ranks[i])
+            c.stackIndex = Int32(i)
+            cascade.append(c)
+        }
+        let dragged = try render(renderer, theme: .obsidian, cards: cascade, atlas: atlas, glass: glass)
+
+        func meanLuma(_ b: [UInt8]) -> Double {
+            var sum = 0.0
+            var count = 0
+            for y in stride(from: 222, through: 252, by: 3) {
+                for x in stride(from: 216, through: 264, by: 3) {
+                    let p = rgb(b, x, y)
+                    sum += (Double(p.0) + Double(p.1) + Double(p.2)) / 3.0
+                    count += 1
+                }
+            }
+            return sum / Double(count)
+        }
+        let restLuma = meanLuma(resting)
+        let dragLuma = meanLuma(dragged)
+        #expect(dragLuma < 230, "7-card dragged cascade final card washed out (mean luma (dragLuma))")
+        #expect(dragLuma - restLuma < 36, "7-card dragged cascade brightened too much vs resting: (dragLuma) vs (restLuma)")
+    }
+
+    @Test func liveRTTransparencyUpdatesDuringDragFramesNotDeferredToPostDrop() throws {
+        let renderer = try MetalTableRenderer()
+        let atlas = try friscoAtlas(renderer, theme: .obsidian)
+        let glass = GlassAppearance(glow: .goldenGate, rayTracing: true)
+
+        var lower = card(x: 240, y: 120, elevation: 1, moving: true)
+        lower.sliceIndex = CardSliceLayout.faceSlice(suit: .spades, rank: .ace)
+        lower.stackIndex = 0
+        var upper = card(x: 240, y: 155, elevation: 1, moving: true)
+        upper.sliceIndex = CardSliceLayout.faceSlice(suit: .hearts, rank: .two)
+        upper.stackIndex = 1
+
+        let soloUpper = try render(renderer, theme: .obsidian, cards: [upper], atlas: atlas, glass: glass)
+        let pairDragged = try render(renderer, theme: .obsidian, cards: [lower, upper], atlas: atlas, glass: glass)
+
+        var totalDiff = 0
+        var samples = 0
+        for y in stride(from: 118, through: 170, by: 4) {
+            for x in stride(from: 215, through: 265, by: 4) {
+                let a = rgb(soloUpper, x, y)
+                let b = rgb(pairDragged, x, y)
+                totalDiff += abs(a.0 - b.0) + abs(a.1 - b.1) + abs(a.2 - b.2)
+                samples += 1
+            }
+        }
+        let meanDiff = Double(totalDiff) / Double(samples)
+        #expect(meanDiff > 8.0, "dragged upper card must refract lower dragged card live (mean channel diff (meanDiff))")
+    }
+
+    @Test func passingDraggedGlassCardSubtlyBouncesLightOntoAdjacentStationaryCard() throws {
+        let renderer = try MetalTableRenderer()
+        guard renderer.supportsRayTracing else { return }
+        let atlas = try friscoAtlas(renderer, theme: .obsidian)
+        let glass = GlassAppearance(glow: .goldenGate, rayTracing: true)
+
+        var stationary = card(x: 180, y: 150, elevation: 0, moving: false)
+        stationary.sliceIndex = CardSliceLayout.faceSlice(suit: .clubs, rank: .four)
+        var passer = card(x: 292, y: 150, elevation: 1, moving: true)
+        passer.sliceIndex = CardSliceLayout.faceSlice(suit: .diamonds, rank: .queen)
+
+        let alone = try render(renderer, theme: .obsidian, cards: [stationary], atlas: atlas, glass: glass)
+        let withPasser = try render(renderer, theme: .obsidian, cards: [stationary, passer], atlas: atlas, glass: glass)
+
+        let edgeDelta = lumaDelta(alone, withPasser, 220, 150)
+        #expect(edgeDelta > 2, "stationary card rim facing passing card should catch subtle light bounce (delta (edgeDelta))")
+        #expect(edgeDelta < 95, "card-to-card light bounce must stay tasteful, never washing out the card (delta (edgeDelta))")
+    }
+
     @Test func aboutTabsEachOwnTheirScrollView() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
