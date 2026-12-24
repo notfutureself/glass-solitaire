@@ -33,7 +33,7 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: CardArt(),
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: backingScale
         ))
     }
@@ -68,7 +68,7 @@ import Testing
         let renderer = try MetalTableRenderer()
         let cards = try atlas(renderer, backingScale: CGFloat(scale))
         let w = 420 * scale, h = 260 * scale
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: 420, height: 260), pixelsPerPoint: CGFloat(scale))
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: 420, height: 260), pixelsPerPoint: CGFloat(scale))
         u.grainStrength = 0
 
         let slot = SlotInstance(center: SIMD2(110, 120), size: SIMD2(86, 120), cornerRadius: 8)

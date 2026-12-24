@@ -153,10 +153,10 @@ struct RenderingSafetyRegressionTests {
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.friscoClassic, cardset: nil, classicDeckURL: nil,
-            friscoDeckURL: dir, art: CardArt(), theme: .classicGreen, backingScale: 1
+            friscoDeckURL: dir, art: CardArt(), theme: .lawn, backingScale: 1
         ))
         let area = CGSize(width: 400, height: 300)
-        let uniforms = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 1)
+        let uniforms = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 1)
         let size = SIMD2<Float>(72, 100)
 
         func makeCard(_ suit: Suit, _ rank: Rank, _ center: SIMD2<Float>, moving: Bool) -> CardInstance {

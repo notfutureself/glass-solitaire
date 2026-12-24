@@ -224,9 +224,9 @@ import GlassSolitaireEngine
     }
     let size = CGSize(width: 950, height: 700)
 
-    let felt = try render(FeltBackground(theme: .classicGreen, tile: nil, scale: .tile), size: size)
-    let covered = try render(FeltBackground(theme: .classicGreen, tile: forestImage, scale: .aspect), size: size)
-    let tiled = try render(FeltBackground(theme: .classicGreen, tile: woodImage, scale: .tile), size: size)
+    let felt = try render(FeltBackground(theme: .lawn, tile: nil, scale: .tile), size: size)
+    let covered = try render(FeltBackground(theme: .lawn, tile: forestImage, scale: .aspect), size: size)
+    let tiled = try render(FeltBackground(theme: .lawn, tile: woodImage, scale: .tile), size: size)
 
     let feltTop = sample(felt, x: felt.width / 2, y: 8)
     let top = sample(covered, x: covered.width / 2, y: 8)

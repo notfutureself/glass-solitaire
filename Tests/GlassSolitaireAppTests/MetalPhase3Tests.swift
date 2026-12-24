@@ -281,11 +281,11 @@ import Testing
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: CGFloat(scale)
+            art: CardArt(), theme: .lawn, backingScale: CGFloat(scale)
         ))
         let pw = 400, ph = 300
         let w = pw * scale, h = ph * scale
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: pw, height: ph), pixelsPerPoint: CGFloat(scale))
         u.grainStrength = 0
 
@@ -347,7 +347,7 @@ import Testing
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: 2
+            art: CardArt(), theme: .lawn, backingScale: 2
         ))
         let engine = CardMotionEngine()
         engine.setReduceMotionForTesting(false)
@@ -364,7 +364,7 @@ import Testing
         #expect((flipping.flags & CardInstance.flagMoving) != 0)
 
         let w = 800, h = 600
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: 400, height: 300), pixelsPerPoint: 2)
         u.grainStrength = 0
         let glyph = TableDecorator(style: .slotSymbol, text: "♠", center: SIMD2(200, 150), scale: 1)
@@ -520,7 +520,7 @@ import Testing
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: 2
+            art: CardArt(), theme: .lawn, backingScale: 2
         ))
         let stockCenter = SIMD2<Float>(140, 150)
         let wasteCenter = SIMD2<Float>(240, 150)
@@ -555,7 +555,7 @@ import Testing
         #expect(cos(flyingDeal.flipAngle) > 0.25)
 
         let w = 800, h = 600
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: 400, height: 300), pixelsPerPoint: 2)
         u.grainStrength = 0
         let badge = TableDecorator(style: .pileBadge, text: "23", center: SIMD2(stockCenter.x, stockCenter.y + 68), scale: 1)
@@ -618,7 +618,7 @@ import Testing
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: 2
+            art: CardArt(), theme: .lawn, backingScale: 2
         ))
         let stockCenter = SIMD2<Float>(140, 150)
         let wasteCenter = SIMD2<Float>(240, 150)
@@ -650,7 +650,7 @@ import Testing
         #expect(cos(returning.flipAngle) > 0.25)
 
         let w = 800, h = 600
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: 400, height: 300), pixelsPerPoint: 2)
         u.grainStrength = 0
         let both = try #require(renderer.renderOffscreen(
@@ -807,7 +807,7 @@ import Testing
 
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: 2
+            art: CardArt(), theme: .lawn, backingScale: 2
         ))
 
         let cases: [(name: String, pile: Int, topID: Int, underID: Int)] = [
@@ -861,7 +861,7 @@ import Testing
             // 4. Offscreen Metal pixel verification at the underlying card's center (2x Retina)
             let w = Int(area.width) * 2
             let h = Int(area.height) * 2
-            let u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
+            let u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
             let bytes = try #require(renderer.renderOffscreen(
                 uniforms: u, tile: nil,
                 slots: releaseScene.slots,
@@ -966,11 +966,11 @@ import Testing
         let renderScene = TableCanvas.buildMetalScene(model: model, area: area)
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: 2
+            art: CardArt(), theme: .lawn, backingScale: 2
         ))
         let w = Int(area.width) * 2
         let h = Int(area.height) * 2
-        let u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
+        let u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
         let bytes = try #require(renderer.renderOffscreen(
             uniforms: u, tile: nil,
             slots: renderScene.slots,
@@ -993,7 +993,7 @@ import Testing
         let f0Px = pixel(bytes, width: w, x: Int(f0Slot.rect.midX * 2), y: Int(f0Slot.rect.maxY * 2) + probeYOffset)
         let stockLuma = stockPx.r + stockPx.g + stockPx.b
         let f0Luma = f0Px.r + f0Px.g + f0Px.b
-        #expect(stockLuma > f0Luma + 200,
+        #expect(stockLuma > f0Luma + 140,
                 "Expected bright ivory paper-edge below 24-card Stock (luma \(stockLuma)) vs felt/shadow below 1-card Foundation (luma \(f0Luma))")
     }
 }

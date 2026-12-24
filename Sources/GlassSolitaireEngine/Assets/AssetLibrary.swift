@@ -39,7 +39,7 @@ public enum AppearanceID {
             return id
         }
     }
-    public static let defaultTable = "felt.classicGreen"
+    public static let defaultTable = "felt.lawn"
 
     public static func felt(_ rawValue: String) -> String { "felt.\(rawValue)" }
 

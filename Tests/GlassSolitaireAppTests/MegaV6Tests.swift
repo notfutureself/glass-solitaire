@@ -142,7 +142,7 @@ extension MegaV6Tests {
         #expect(reloaded.profile.customTableBackground == "custom-table-background.jpg")
 
         // Choosing a felt clears it.
-        reloaded.selectFelt(.royalBlue)
+        reloaded.selectFelt(.resonance)
         #expect(!reloaded.hasCustomTableBackground)
         #expect(reloaded.profile.customTableBackground == nil)
         let again = AppModel(storeDirectory: store)
@@ -164,8 +164,8 @@ extension MegaV6Tests {
     }
 
     @Test func legacyBuiltinDeckMigratesToFriscoClassic() throws {
-        let decoded = try JSONDecoder().decode(PlayerProfile.self, from: Data(#"{"cardsetID":"builtin","tableID":"felt.royalBlue"}"#.utf8))
+        let decoded = try JSONDecoder().decode(PlayerProfile.self, from: Data(#"{"cardsetID":"builtin","tableID":"felt.resonance"}"#.utf8))
         #expect(decoded.cardsetID == AppearanceID.friscoClassic)
-        #expect(decoded.tableID == "felt.royalBlue")
+        #expect(decoded.tableID == "felt.resonance")
     }
 }

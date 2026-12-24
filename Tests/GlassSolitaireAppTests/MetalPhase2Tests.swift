@@ -45,7 +45,7 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
         #expect(builtin.texture.textureType == .type2DArray)
@@ -63,7 +63,7 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 1
         ))
         #expect(builtin1x.sliceWidth == 258)
@@ -77,7 +77,7 @@ import Testing
                 cardset: nil,
                 classicDeckURL: classicURL,
                 art: art,
-                theme: .burgundy,
+                theme: .forbiddenFruit,
                 backingScale: 2
             ))
             #expect(classic.texture.textureType == .type2DArray)
@@ -112,7 +112,7 @@ import Testing
             cardset: cardset,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
         #expect(bitmapAtlas.texture.textureType == .type2DArray)
@@ -123,7 +123,7 @@ import Testing
 
         // Render Ace of Spades and Card Back from bitmap cardset and verify their custom colors.
         let w = 320, h = 240
-        var u = FeltUniforms.make(theme: .slate, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+        var u = FeltUniforms.make(theme: .obsidian, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
         u.grainStrength = 0
         let cards = [
             CardInstance(center: SIMD2(90, 120), size: SIMD2(86, 120), cornerRadius: 8, sliceIndex: CardSliceLayout.faceSlice(suit: .spades, rank: .ace), cardScale: 1),
@@ -144,12 +144,12 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
 
         let w = 400, h = 300
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
         u.grainStrength = 0
         let plain = try #require(renderer.renderOffscreen(uniforms: u, tile: nil, pixelWidth: w, pixelHeight: h))
 
@@ -214,12 +214,12 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
 
         let w = 360, h = 240
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
         u.grainStrength = 0
 
         let slot = SlotInstance(
@@ -268,12 +268,12 @@ import Testing
             cardset: nil,
             classicDeckURL: nil,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
 
         let w = 260, h = 220
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
         u.grainStrength = 0
 
         let backCard = CardInstance(

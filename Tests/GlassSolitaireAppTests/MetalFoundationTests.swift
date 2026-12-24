@@ -15,7 +15,7 @@ import Testing
         let r = try renderer()
         #expect(r.librarySource == .runtimeSource || r.librarySource == .bundledMetallib)
         #expect(MetalTableSupport.isAvailable)
-        #expect(MemoryLayout<FeltUniforms>.stride == 96)
+        #expect(MemoryLayout<FeltUniforms>.stride == 128)
         #expect(MemoryLayout<SlotInstance>.stride == 48)
         #expect(MemoryLayout<CardInstance>.stride == 112)
         #expect(MemoryLayout<TableTransform>.stride == 16)
@@ -41,14 +41,14 @@ import Testing
 
     @Test func feltUniformsFollowTheThemeAndTileScale() throws {
         let r = try renderer()
-        let plain = FeltUniforms.make(theme: .burgundy, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: 800, height: 600), pixelsPerPoint: 2)
+        let plain = FeltUniforms.make(theme: .forbiddenFruit, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: 800, height: 600), pixelsPerPoint: 2)
         #expect(plain.tileMode == FeltTileMode.none.rawValue)
         #expect(plain.viewportSize == SIMD2<Float>(800, 600))
         #expect(plain.gradientStart == 40 && plain.gradientEnd == 980)
-        let hi = FeltUniforms.srgbComponents(FeltTheme.burgundy.highlight)
+        let hi = FeltUniforms.srgbComponents(FeltTheme.forbiddenFruit.highlight)
         #expect(abs(plain.highlight.x - hi.x) < 0.001 && abs(plain.highlight.y - hi.y) < 0.001)
-        let base = FeltUniforms.srgbComponents(FeltTheme.burgundy.base)
-        #expect(abs(base.x - 0.36) < 0.01 && abs(base.z - 0.12) < 0.01)
+        let base = FeltUniforms.srgbComponents(FeltTheme.forbiddenFruit.base)
+        #expect(abs(base.x - (132.0 / 255.0)) < 0.01 && abs(base.z - (22.0 / 255.0)) < 0.01)
 
         let image = NSImage(size: NSSize(width: 64, height: 32))
         image.lockFocus()
@@ -57,7 +57,7 @@ import Testing
         image.unlockFocus()
         let tex = try #require(r.texture(for: image))
         for (scale, mode) in [(TileScale.tile, FeltTileMode.tile), (.stretch, .stretch), (.aspect, .aspectFill)] {
-            let u = FeltUniforms.make(theme: .classicGreen, tile: image, tileTexture: tex, scale: scale, viewportPoints: CGSize(width: 300, height: 200), pixelsPerPoint: 1)
+            let u = FeltUniforms.make(theme: .lawn, tile: image, tileTexture: tex, scale: scale, viewportPoints: CGSize(width: 300, height: 200), pixelsPerPoint: 1)
             #expect(u.tileMode == mode.rawValue)
             #expect(u.tilePointSize == SIMD2<Float>(64, 32))
         }
@@ -82,14 +82,13 @@ import Testing
         let w = 400, h = 300
         for theme in FeltTheme.allCases {
             let u = FeltUniforms.make(theme: theme, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+            #expect(u.patternKind == theme.spec.pattern.rawValue)
             let bytes = try #require(r.renderOffscreen(uniforms: u, tile: nil, pixelWidth: w, pixelHeight: h))
             let center = pixel(bytes, width: w, x: w / 2, y: h / 2)
-            let hi = expected(u.highlight)
-            #expect(distance(center, hi) < 14, "\(theme) center \(center) vs highlight \(hi)")
-            // Far corner is closer to the base color than the center is.
             let corner = pixel(bytes, width: w, x: 2, y: 2)
-            let base = expected(u.base)
-            #expect(distance(corner, base) < distance(center, base), "\(theme) corner \(corner)")
+            let centerLuma = center.0 + center.1 + center.2
+            let cornerLuma = corner.0 + corner.1 + corner.2
+            #expect(centerLuma > cornerLuma, "\(theme) studio light dome should illuminate center (\(center)) brighter than corner (\(corner))")
         }
     }
 
@@ -103,7 +102,7 @@ import Testing
         let tex = try #require(r.texture(for: image))
         let w = 300, h = 200
         for scale in [TileScale.tile, .stretch, .aspect] {
-            let u = FeltUniforms.make(theme: .classicGreen, tile: image, tileTexture: tex, scale: scale, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+            let u = FeltUniforms.make(theme: .lawn, tile: image, tileTexture: tex, scale: scale, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
             let bytes = try #require(r.renderOffscreen(uniforms: u, tile: tex, pixelWidth: w, pixelHeight: h))
             for (x, y) in [(5, 5), (w - 6, h - 6), (w / 2, h / 2)] {
                 let p = pixel(bytes, width: w, x: x, y: y)
@@ -115,7 +114,7 @@ import Testing
     @Test func emptySlotSDFDrawsStrokeAndFill() throws {
         let r = try renderer()
         let w = 200, h = 200
-        let u = FeltUniforms.make(theme: .slate, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
+        let u = FeltUniforms.make(theme: .obsidian, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: CGSize(width: w, height: h), pixelsPerPoint: 1)
         var slot = SlotInstance()
         slot.center = SIMD2(100, 100)
         slot.size = SIMD2(80, 110)

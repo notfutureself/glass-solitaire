@@ -237,14 +237,14 @@ struct FriscoRayTracingSettingsTests {
         let area = CGSize(width: 600, height: 460)
         let scale: CGFloat = 2.0
         let pw = Int(area.width * scale), ph = Int(area.height * scale)
-        let uniforms = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: scale)
+        let uniforms = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: scale)
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.friscoClassic,
             cardset: nil,
             classicDeckURL: nil,
             friscoDeckURL: dir,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: scale
         ))
         renderer.glassAppearance = GlassAppearance(glow: .goldenGate, variation: .classic, rayTracing: renderer.supportsRayTracing)

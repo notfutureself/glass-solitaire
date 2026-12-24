@@ -21,21 +21,24 @@ using namespace metal;
 using namespace metal::raytracing;
 using namespace metal;
 
-// Mirror of FeltUniforms in MetalRenderTypes.swift. Keep both in sync.
+// Mirror of FeltUniforms in MetalRenderTypes.swift. Keep both in sync (128 bytes).
 struct FeltUniforms {
     float2 viewportSize;   // points
     float2 tilePixelSize;  // image pixels
     float2 tilePointSize;  // image points (the size SwiftUI tiles at)
-    float4 highlight;      // sRGB-encoded, straight alpha
-    float4 base;           // sRGB-encoded, straight alpha
+    float2 pad0;
+    float4 highlight;      // sRGB-encoded, straight alpha (bright metallic specular accent)
+    float4 base;           // sRGB-encoded, straight alpha (deep metallic shadow tone)
+    float4 midColor;       // sRGB-encoded, straight alpha (mid metallic satin body)
+    float4 metallicParams; // (brushStrength, flakeStrength, sheenStrength, patternStrength)
     float gradientStart;
     float gradientEnd;
     uint tileMode;         // 0 none, 1 repeat, 2 stretch, 3 aspect-fill (cover)
+    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian
     float grainStrength;
     float vignetteStrength;
     float pixelsPerPoint;
-    float _pad1;
-    float _pad2;
+    float maxCardZ;
 };
 
 // Mirror of TableTransform in MetalRenderTypes.swift.
@@ -217,6 +220,150 @@ vertex FeltVaryings feltVertex(uint vid [[vertex_id]]) {
     return out;
 }
 
+// Smooth 2D value noise for directional brushed metal grain & organic flow.
+static float metalValueNoise(float2 p) {
+    float2 i = floor(p);
+    float2 f = fract(p);
+    float2 u = f * f * (3.0 - 2.0 * f);
+    float a = hash21(i);
+    float b = hash21(i + float2(1.0, 0.0));
+    float c = hash21(i + float2(0.0, 1.0));
+    float d = hash21(i + float2(1.0, 1.0));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+static float2 rotate2D(float2 p, float angle) {
+    float c = cos(angle);
+    float s = sin(angle);
+    return float2(p.x * c - p.y * s, p.x * s + p.y * c);
+}
+
+// Evaluates one of the 5 original procedural metallic relief fields in [0, 1].
+static float metallicPatternField(float2 p, uint kind) {
+    if (kind == 1u) {
+        // Resonance: standing-wave / Chladni-inspired harmonic interference rings & contours.
+        float r = length(p);
+        float theta = atan2(p.y, p.x);
+        float ring1 = cos(r * 13.5 - 0.55 * cos(theta * 2.0));
+        float mode = cos(3.0 * theta + 0.4) * cos(r * 7.2);
+        float nodal = sin(p.x * 5.0) * sin(p.y * 5.0);
+        float envelope = exp(-r * 0.55);
+        float raw = 0.50 * ring1 * (0.45 + 0.55 * envelope)
+                  + 0.30 * mode * (0.35 + 0.65 * envelope)
+                  + 0.20 * nodal;
+        return clamp(0.5 + 0.46 * raw, 0.0, 1.0);
+    } else if (kind == 2u) {
+        // Waves: flowing parallel metallic ripples & gentle fluid wave swells.
+        float warp = 0.14 * sin(p.x * 2.8 + 0.5 * cos(p.y * 2.1))
+                   + 0.06 * cos(p.x * 5.4 - p.y * 1.9);
+        float yFlow = p.y * 0.88 + p.x * 0.28 + warp;
+        float primary = sin(yFlow * 10.5);
+        float secondary = sin(yFlow * 21.0 + p.x * 1.8) * 0.32;
+        float crossSwell = cos(p.x * 2.4 - p.y * 1.6) * 0.22;
+        return clamp(0.5 + 0.38 * (primary * 0.68 + secondary + crossSwell), 0.0, 1.0);
+    } else if (kind == 3u) {
+        // Lawn: refined fine-brushed satin metallic weave with subtle organic contour flow.
+        float contour = sin(p.x * 2.5 + 0.7 * sin(p.y * 2.0)) * cos(p.y * 2.3 - 0.45 * p.x);
+        float drift = sin((p.x + p.y) * 4.2 + 0.6 * cos(p.x * 3.1 - p.y * 2.7)) * 0.30;
+        float2 wA = rotate2D(p, 0.30);
+        float2 wB = rotate2D(p, -0.30);
+        float weave = (sin(wA.x * 36.0) * 0.5 + sin(wB.x * 36.0) * 0.5) * 0.10;
+        return clamp(0.5 + 0.42 * (contour * 0.65 + drift) + weave, 0.0, 1.0);
+    } else if (kind == 4u) {
+        // Forbidden Fruit: deep satin metallic silk swirls & subtle botanical curves.
+        float2 q = p - float2(-0.08, 0.05);
+        float r = length(q);
+        float ang = atan2(q.y, q.x);
+        float swirl = sin(ang * 2.0 + r * 5.2 + 0.45 * sin(q.x * 3.2 - q.y * 2.6));
+        float ribbon = cos(q.x * 3.6 + 1.1 * sin(q.y * 2.8 + 0.5 * q.x));
+        float petal = sin(r * 8.5 - ang * 1.0) * exp(-r * 0.65) * 0.35;
+        return clamp(0.5 + 0.40 * (swirl * 0.48 + ribbon * 0.38 + petal), 0.0, 1.0);
+    } else {
+        // Obsidian: dark brushed titanium with a refined geometric eclipse specular arc.
+        float2 ec = p - float2(0.04, -0.02);
+        float r = length(ec);
+        float2 dir = ec / max(r, 1e-4);
+        float crescent = smoothstep(-0.35, 0.85, dot(dir, normalize(float2(0.58, -0.81))));
+        float ring = exp(-pow((r - 0.54) * 5.2, 2.0)) * crescent;
+        float outerHalo = exp(-pow((r - 0.54) * 1.85, 2.0)) * (0.25 + 0.75 * crescent) * 0.35;
+        float chamfer = 0.5 + 0.5 * cos((p.x * 0.65 + p.y * 0.76) * 6.5);
+        return clamp(0.28 + 0.56 * ring + 0.24 * outerHalo + 0.14 * chamfer, 0.0, 1.0);
+    }
+}
+
+static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center, constant FeltUniforms &u) {
+    float minDim = max(min(u.viewportSize.x, u.viewportSize.y), 1.0);
+    float2 p = (point - center) / minDim;
+
+    float brushStrength = u.metallicParams.x;
+    float flakeStrength = u.metallicParams.y;
+    float sheenStrength = u.metallicParams.z;
+    float patternStrength = u.metallicParams.w;
+
+    // Evaluate pattern height & finite-difference gradient for micro-normal specular reflection.
+    float eps = 0.0045;
+    float h = metallicPatternField(p, u.patternKind);
+    float hx = metallicPatternField(p + float2(eps, 0.0), u.patternKind);
+    float hy = metallicPatternField(p + float2(0.0, eps), u.patternKind);
+    float2 grad = float2(hx - h, hy - h) / eps;
+
+    // Directional anisotropic brushed-metal grain (resolution-stable in points).
+    float brushAngle = (u.patternKind == 2u) ? -0.28 :
+                       (u.patternKind == 3u) ?  0.14 :
+                       (u.patternKind == 4u) ?  0.42 :
+                       (u.patternKind == 5u) ? -0.08 : 0.22;
+    float2 bp = rotate2D(point, brushAngle);
+    float brushFine = metalValueNoise(float2(bp.x * 0.025, bp.y * 0.62)) - 0.5;
+    float brushBroad = metalValueNoise(float2(bp.x * 0.009, bp.y * 0.18)) - 0.5;
+    float brush = (brushFine * 0.68 + brushBroad * 0.32) * brushStrength;
+
+    // Soft overhead studio light dome (gentle falloff from slightly above center).
+    float2 lightOffset = p - float2(0.0, -0.14);
+    float lightDome = exp(-dot(lightOffset, lightOffset) * 1.10);
+
+    // Anodized 3-tone metallic body in linear space.
+    float3 cShadow = srgbToLinear3(u.base.rgb);
+    float3 cMid = srgbToLinear3(u.midColor.rgb);
+    float3 cHi = srgbToLinear3(u.highlight.rgb);
+
+    // Combine studio light dome + pattern relief + subtle brush modulation.
+    float toneT = clamp(0.18 + 0.52 * lightDome + (h - 0.5) * patternStrength * 1.35 + brush * 0.18, 0.0, 1.0);
+    float3 body = (toneT < 0.52)
+        ? mix(cShadow, cMid, toneT / 0.52)
+        : mix(cMid, cHi, (toneT - 0.52) / 0.48);
+
+    // Calibrated studio exposure: keeps saturated anodized colors refined and calm under glass cards,
+    // while keeping dark Obsidian rich and dimensional rather than crushed.
+    float isObsidian = (u.patternKind == 5u) ? 1.0 : 0.0;
+    float shadeMin = mix(0.36, 0.70, isObsidian);
+    float shadeMax = mix(0.84, 1.04, isObsidian);
+    float studioExposure = mix(shadeMin, shadeMax, lightDome);
+    float3 lit = body * studioExposure;
+
+    // Micro-normal metallic grazing specular (tinted by the collection's own highlight tone).
+    float3 N = normalize(float3(-grad.x * 0.16 * patternStrength, -grad.y * 0.16 * patternStrength, 1.0));
+    float3 L = normalize(float3(0.22 - p.x * 0.55, -0.34 - p.y * 0.55, 0.88));
+    float3 V = float3(0.0, 0.0, 1.0);
+    float3 H = normalize(L + V);
+    float ndoth = max(dot(N, H), 0.0);
+    float specBroad = pow(ndoth, 10.0) * 0.24;
+    float specCrisp = pow(ndoth, 36.0) * 0.34;
+    float3 specTint = mix(cHi, float3(1.0), 0.18);
+    lit += specTint * (specBroad + specCrisp) * sheenStrength * (0.45 + 0.55 * h);
+
+    // Subtle anodized brush glint along the grazing studio highlight.
+    lit += specTint * max(brush, 0.0) * lightDome * 0.16;
+
+    // Micro-metallic flake shimmer (pixel-locked, very fine satin sparkle modulated by lightDome).
+    float2 flakeCell = floor(pixel * 0.5);
+    float f1 = hash21(flakeCell);
+    float f2 = hash21(flakeCell + float2(37.0, 113.0));
+    float flake = smoothstep(0.82, 0.99, f1 * f2) * flakeStrength * (0.35 + 0.65 * lightDome);
+    lit += mix(cHi, float3(1.0), 0.35) * flake * 0.22;
+
+    return linearToSrgb3(clamp(lit, 0.0, 1.0));
+}
+
 fragment float4 feltFragment(FeltVaryings in [[stage_in]],
                              constant FeltUniforms &u [[buffer(0)]],
                              texture2d<float> tile [[texture(0)]],
@@ -226,11 +373,15 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     float2 point = pixel / ppp;                     // same point coordinates SwiftUI uses
     float2 center = u.viewportSize * 0.5;
 
-    // Radial gradient, same geometry as the SwiftUI RadialGradient it replaces:
-    // highlight at the center, base at gradientEnd, measured in points.
-    float dist = length(point - center);
-    float t = clamp((dist - u.gradientStart) / max(u.gradientEnd - u.gradientStart, 0.001), 0.0, 1.0);
-    float3 color = mix(u.highlight.rgb, u.base.rgb, t);
+    float3 color;
+    if (u.patternKind != 0u) {
+        color = renderMetallicBackground(point, pixel, center, u);
+    } else {
+        // Legacy radial gradient fallback when patternKind == 0.
+        float dist = length(point - center);
+        float t = clamp((dist - u.gradientStart) / max(u.gradientEnd - u.gradientStart, 0.001), 0.0, 1.0);
+        color = mix(u.highlight.rgb, u.base.rgb, t);
+    }
 
     if (u.tileMode != 0 && tile.get_width() > 0) {
         float4 texel = float4(0.0);
@@ -243,10 +394,11 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
             float2 uv = point / max(u.viewportSize, float2(0.001));
             texel = tile.sample(tileSampler, uv);
         } else {
-            // Aspect-fill, centered (TableTileFrame.cover).
+            // Aspect-fill (cover), centered, matching TableTileFrame.cover.
             float2 img = max(u.tilePixelSize, float2(1.0));
-            float s = max(u.viewportSize.x / img.x, u.viewportSize.y / img.y);
-            float2 drawn = img * s;
+            float2 view = max(u.viewportSize, float2(1.0));
+            float scale = max(view.x / img.x, view.y / img.y);
+            float2 drawn = img * scale;
             float2 origin = (u.viewportSize - drawn) * 0.5;
             float2 uv = (point - origin) / max(drawn, float2(0.001));
             inside = all(uv >= 0.0) && all(uv <= 1.0);
@@ -265,9 +417,10 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     float v = smoothstep(0.55, 1.25, length(n));
     color *= 1.0 - u.vignetteStrength * v;
 
-    // Fine felt grain, fixed to pixels so it does not swim when the window resizes.
+    // Fine grain, fixed to pixels so it does not swim when the window resizes.
     float g = hash21(floor(pixel)) - 0.5;
-    color += g * u.grainStrength;
+    float grainScale = (u.patternKind != 0u) ? (u.grainStrength * 0.45) : u.grainStrength;
+    color += g * grainScale;
 
     // Triangular-PDF dither of about +/- 1 LSB to hide banding in dark gradients.
     float d1 = hash21(pixel + float2(17.0, 59.0));

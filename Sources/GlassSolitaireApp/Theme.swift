@@ -1,56 +1,180 @@
 import SwiftUI
+import simd
+
+/// Procedural metallic surface pattern rendered in `feltFragment` (`CardTableShaders.metal`).
+/// Raw values mirror the `patternKind` switch in Metal.
+enum MetallicPatternKind: UInt32, Sendable, Equatable {
+    /// Standing-wave / Chladni-inspired harmonic interference rings & smooth harmonic contours.
+    case resonance = 1
+    /// Flowing parallel metallic ripples & gentle fluid wave swells with directional sheen.
+    case waves = 2
+    /// Fine-brushed satin metallic weave with subtle organic contour flow.
+    case lawn = 3
+    /// Deep satin metallic silk swirls & subtle botanical curves with rich specular depth.
+    case forbiddenFruit = 4
+    /// Dark brushed titanium/obsidian finish with a subtle geometric eclipse specular arc.
+    case obsidian = 5
+}
+
+/// Complete, data-driven specification for one procedural metallic table collection.
+/// Adding a future collection is a single entry in `FeltTheme.spec`.
+struct MetallicCollectionSpec: Sendable, Equatable {
+    /// Deepest shadow / trough metallic tone (sRGB 0...1).
+    var shadow: SIMD3<Float>
+    /// Mid-tone satin metallic body (sRGB 0...1).
+    var mid: SIMD3<Float>
+    /// Brightest grazing specular accent tone (sRGB 0...1).
+    var highlight: SIMD3<Float>
+    /// Procedural pattern family evaluated in `CardTableShaders.metal`.
+    var pattern: MetallicPatternKind
+    /// Anisotropic brushed-grain intensity (0...1).
+    var brushStrength: Float
+    /// Fine micro-metallic flake shimmer intensity (0...1).
+    var flakeStrength: Float
+    /// Grazing studio specular sheen intensity (0...1).
+    var sheenStrength: Float
+    /// Pattern relief contrast (kept calm so cards remain effortlessly legible).
+    var patternStrength: Float
+    /// Complementary card-back color for classic vector backs (sRGB 0...1).
+    var cardBack: SIMD3<Float>
+
+    static func srgb(_ hex: UInt32) -> SIMD3<Float> {
+        let r = Float((hex >> 16) & 0xFF) / 255.0
+        let g = Float((hex >> 8) & 0xFF) / 255.0
+        let b = Float(hex & 0xFF) / 255.0
+        return SIMD3<Float>(r, g, b)
+    }
+}
 
 enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
-    case classicGreen
-    case royalBlue
-    case burgundy
-    case slate
+    case lawn
+    case resonance
+    case waves
+    case forbiddenFruit
+    case obsidian
 
     var id: String { rawValue }
 
+    /// Decodes both current metallic collection raw values and legacy felt raw values
+    /// so saved player profiles upgrade seamlessly.
+    init?(persistedRawValue raw: String) {
+        if let direct = FeltTheme(rawValue: raw) {
+            self = direct
+            return
+        }
+        switch raw {
+        case "classicGreen": self = .lawn
+        case "royalBlue": self = .resonance
+        case "burgundy": self = .forbiddenFruit
+        case "slate": self = .obsidian
+        default: return nil
+        }
+    }
+
     var label: String {
         switch self {
-        case .classicGreen: "Classic Green"
-        case .royalBlue: "Royal Blue"
-        case .burgundy: "Burgundy"
-        case .slate: "Slate"
+        case .lawn: "Lawn"
+        case .resonance: "Resonance"
+        case .waves: "Waves"
+        case .forbiddenFruit: "Forbidden Fruit"
+        case .obsidian: "Obsidian"
         }
     }
 
     var localizationKey: String {
         switch self {
-        case .classicGreen: "felt.classicGreen"
-        case .royalBlue: "felt.royalBlue"
-        case .burgundy: "felt.burgundy"
-        case .slate: "felt.slate"
+        case .lawn: "felt.lawn"
+        case .resonance: "felt.resonance"
+        case .waves: "felt.waves"
+        case .forbiddenFruit: "felt.forbiddenFruit"
+        case .obsidian: "felt.obsidian"
+        }
+    }
+
+    /// Data-driven metallic specification for each collection.
+    var spec: MetallicCollectionSpec {
+        switch self {
+        case .lawn:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x288040),
+                mid: MetallicCollectionSpec.srgb(0x009562),
+                highlight: MetallicCollectionSpec.srgb(0x588317),
+                pattern: .lawn,
+                brushStrength: 0.44,
+                flakeStrength: 0.24,
+                sheenStrength: 0.36,
+                patternStrength: 0.34,
+                cardBack: SIMD3<Float>(0.08, 0.20, 0.40)
+            )
+        case .resonance:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x05308C),
+                mid: MetallicCollectionSpec.srgb(0x005289),
+                highlight: MetallicCollectionSpec.srgb(0x0A7497),
+                pattern: .resonance,
+                brushStrength: 0.34,
+                flakeStrength: 0.30,
+                sheenStrength: 0.46,
+                patternStrength: 0.46,
+                cardBack: SIMD3<Float>(0.42, 0.08, 0.14)
+            )
+        case .waves:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x00918A),
+                mid: MetallicCollectionSpec.srgb(0x0099A6),
+                highlight: MetallicCollectionSpec.srgb(0x00A282),
+                pattern: .waves,
+                brushStrength: 0.40,
+                flakeStrength: 0.28,
+                sheenStrength: 0.44,
+                patternStrength: 0.44,
+                cardBack: SIMD3<Float>(0.06, 0.18, 0.34)
+            )
+        case .forbiddenFruit:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x840016),
+                mid: MetallicCollectionSpec.srgb(0x990011),
+                highlight: MetallicCollectionSpec.srgb(0xB60017),
+                pattern: .forbiddenFruit,
+                brushStrength: 0.36,
+                flakeStrength: 0.26,
+                sheenStrength: 0.48,
+                patternStrength: 0.44,
+                cardBack: SIMD3<Float>(0.08, 0.22, 0.18)
+            )
+        case .obsidian:
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x18181A),
+                mid: MetallicCollectionSpec.srgb(0x262A2B),
+                highlight: MetallicCollectionSpec.srgb(0x838681),
+                pattern: .obsidian,
+                brushStrength: 0.50,
+                flakeStrength: 0.22,
+                sheenStrength: 0.52,
+                patternStrength: 0.48,
+                cardBack: SIMD3<Float>(0.05, 0.28, 0.34)
+            )
         }
     }
 
     var base: Color {
-        switch self {
-        case .classicGreen: Color(red: 0.04, green: 0.33, blue: 0.22)
-        case .royalBlue: Color(red: 0.06, green: 0.16, blue: 0.36)
-        case .burgundy: Color(red: 0.36, green: 0.07, blue: 0.12)
-        case .slate: Color(red: 0.16, green: 0.18, blue: 0.22)
-        }
+        let c = spec.shadow
+        return Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
+    }
+
+    var mid: Color {
+        let c = spec.mid
+        return Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
     }
 
     var highlight: Color {
-        switch self {
-        case .classicGreen: Color(red: 0.13, green: 0.48, blue: 0.32)
-        case .royalBlue: Color(red: 0.16, green: 0.34, blue: 0.60)
-        case .burgundy: Color(red: 0.52, green: 0.14, blue: 0.20)
-        case .slate: Color(red: 0.30, green: 0.34, blue: 0.40)
-        }
+        let c = spec.highlight
+        return Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
     }
 
     var cardBack: Color {
-        switch self {
-        case .classicGreen: Color(red: 0.08, green: 0.20, blue: 0.40)
-        case .royalBlue: Color(red: 0.42, green: 0.08, blue: 0.14)
-        case .burgundy: Color(red: 0.08, green: 0.22, blue: 0.18)
-        case .slate: Color(red: 0.05, green: 0.28, blue: 0.34)
-        }
+        let c = spec.cardBack
+        return Color(red: Double(c.x), green: Double(c.y), blue: Double(c.z))
     }
 
     var cardBackInk: Color {

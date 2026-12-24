@@ -82,7 +82,7 @@ struct FriscoDeckTests {
         let pw = Int(area.width * scale)
         let ph = Int(area.height * scale)
         let uniforms = FeltUniforms.make(
-            theme: .classicGreen,
+            theme: .lawn,
             tile: nil,
             tileTexture: nil,
             scale: .tile,
@@ -123,7 +123,7 @@ struct FriscoDeckTests {
                 classicDeckURL: nil,
                 friscoDeckURL: dir,
                 art: art,
-                theme: .classicGreen,
+                theme: .lawn,
                 backingScale: scale
             ))
             #expect(atlas.usesLiquidGlass)
@@ -137,7 +137,7 @@ struct FriscoDeckTests {
             classicDeckURL: nil,
             friscoDeckURL: dir,
             art: art,
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: scale
         ))
 
@@ -238,7 +238,7 @@ struct FriscoDeckTests {
             // Second close-up: 14-card waste stack vs single card + Ace of Clubs
             let closeArea = CGSize(width: 720, height: 420)
             let closeUniforms = FeltUniforms.make(
-                theme: .classicGreen,
+                theme: .lawn,
                 tile: nil,
                 tileTexture: nil,
                 scale: .tile,
@@ -332,12 +332,12 @@ struct FriscoTuningTests {
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.friscoClassic, cardset: nil, classicDeckURL: nil,
-            friscoDeckURL: dir, art: CardArt(), theme: .classicGreen, backingScale: 2
+            friscoDeckURL: dir, art: CardArt(), theme: .lawn, backingScale: 2
         ))
         let area = CGSize(width: 900, height: 380)
         let scale: CGFloat = 2
         let pw = Int(area.width * scale), ph = Int(area.height * scale)
-        let uniforms = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: scale)
+        let uniforms = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: scale)
         let cs: Float = 1.75
         let size = SIMD2(Float(CardMetrics.design.width) * cs, Float(CardMetrics.design.height) * cs)
         let radius: Float = 8 * cs
@@ -434,7 +434,7 @@ struct FriscoTuningTests {
             classicDeckURL: nil,
             friscoDeckURL: deckURL,
             art: CardArt(),
-            theme: .classicGreen,
+            theme: .lawn,
             backingScale: 2
         ))
         #expect(atlas.usesLiquidGlass == true)

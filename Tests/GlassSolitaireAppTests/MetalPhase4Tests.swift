@@ -66,9 +66,9 @@ import Testing
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
             cardsetID: AppearanceID.builtinCardset, cardset: nil, classicDeckURL: nil,
-            art: CardArt(), theme: .classicGreen, backingScale: CGFloat(scale)
+            art: CardArt(), theme: .lawn, backingScale: CGFloat(scale)
         ))
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: 400, height: 300), pixelsPerPoint: CGFloat(scale))
         u.grainStrength = 0
         return (renderer, atlas, u)
@@ -462,7 +462,7 @@ import Testing
         #expect(built.cards.allSatisfy { $0.opacity == 1 })
 
         let (renderer, atlas, _) = try makeRendererAndAtlas(scale: 2)
-        var u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+        var u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
                                   viewportPoints: CGSize(width: 1100, height: 800), pixelsPerPoint: 2)
         u.grainStrength = 0
         let bytes = try #require(renderer.renderOffscreen(
@@ -609,7 +609,7 @@ import Testing
         engine.setReduceMotionForTesting(false)
         let (renderer, atlas, _) = try makeRendererAndAtlas(scale: 2)
         var uniforms = FeltUniforms.make(
-            theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile,
+            theme: .lawn, tile: nil, tileTexture: nil, scale: .tile,
             viewportPoints: area, pixelsPerPoint: 2
         )
         uniforms.grainStrength = 0
@@ -909,7 +909,7 @@ import Testing
 
         let pixelW = Int(area.width * 2)
         let pixelH = Int(area.height * 2)
-        let u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
+        let u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
 
         let stage1Ordered = dealScene.dealPlan.filter { $0.value.stage == 1 }.sorted { $0.value.order < $1.value.order }.map(\.key)
         // Pick the Stage 2 face-up card destined for column 6 (index 5) so it flies right across columns 1..5.
@@ -1126,7 +1126,7 @@ import Testing
 
         let pixelW = Int(area.width * 2)
         let pixelH = Int(area.height * 2)
-        let u = FeltUniforms.make(theme: .classicGreen, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
+        let u = FeltUniforms.make(theme: .lawn, tile: nil, tileTexture: nil, scale: .tile, viewportPoints: area, pixelsPerPoint: 2)
         let bytes1 = try #require(renderer.renderOffscreen(
             uniforms: u, tile: nil, slots: dealScene.slots, slotGlyphs: dealScene.slotGlyphs,
             cards: stage1PeelShot, pileBadges: dealScene.pileBadges, cardAtlas: atlas,

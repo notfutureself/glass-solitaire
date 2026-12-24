@@ -77,7 +77,7 @@ final class CardTextureAtlas {
             || cardset == nil)
         return CardAtlasKey(
             cardsetID: cardsetID,
-            backTheme: usesThemedBack ? theme : .classicGreen,
+            backTheme: usesThemedBack ? theme : .lawn,
             backingScale: scale
         )
     }

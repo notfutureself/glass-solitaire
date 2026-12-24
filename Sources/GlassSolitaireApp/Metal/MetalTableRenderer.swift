@@ -1286,8 +1286,12 @@ extension FeltUniforms {
     static func make(theme: FeltTheme, tile: NSImage?, tileTexture: MTLTexture?, scale: TileScale, viewportPoints: CGSize, pixelsPerPoint: CGFloat) -> FeltUniforms {
         var u = FeltUniforms()
         u.viewportSize = SIMD2(Float(viewportPoints.width), Float(viewportPoints.height))
-        u.highlight = srgbComponents(theme.highlight)
-        u.base = srgbComponents(theme.base)
+        let spec = theme.spec
+        u.highlight = SIMD4<Float>(spec.highlight.x, spec.highlight.y, spec.highlight.z, 1)
+        u.base = SIMD4<Float>(spec.shadow.x, spec.shadow.y, spec.shadow.z, 1)
+        u.midColor = SIMD4<Float>(spec.mid.x, spec.mid.y, spec.mid.z, 1)
+        u.metallicParams = SIMD4<Float>(spec.brushStrength, spec.flakeStrength, spec.sheenStrength, spec.patternStrength)
+        u.patternKind = spec.pattern.rawValue
         u.pixelsPerPoint = Float(pixelsPerPoint)
         if let tile, let tileTexture {
             u.tilePixelSize = SIMD2(Float(tileTexture.width), Float(tileTexture.height))

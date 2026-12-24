@@ -13,21 +13,25 @@ enum FeltTileMode: UInt32, Sendable, Equatable {
     case aspectFill = 3
 }
 
-/// Mirror of FeltUniforms in Shaders/CardTableShaders.metal. Size 96, 16-byte aligned.
+/// Mirror of FeltUniforms in Shaders/CardTableShaders.metal. Size 128, 16-byte aligned.
 struct FeltUniforms: Equatable, Sendable {
     var viewportSize: SIMD2<Float> = .zero
     var tilePixelSize: SIMD2<Float> = .zero
     var tilePointSize: SIMD2<Float> = .zero
+    var pad0: SIMD2<Float> = .zero
     var highlight: SIMD4<Float> = SIMD4(0, 0, 0, 1)
     var base: SIMD4<Float> = SIMD4(0, 0, 0, 1)
+    var midColor: SIMD4<Float> = SIMD4(0, 0, 0, 1)
+    /// (brushStrength, flakeStrength, sheenStrength, patternStrength)
+    var metallicParams: SIMD4<Float> = .zero
     var gradientStart: Float = 40
     var gradientEnd: Float = 980
     var tileMode: UInt32 = 0
+    var patternKind: UInt32 = 0
     var grainStrength: Float = 0.018
     var vignetteStrength: Float = 0.10
     var pixelsPerPoint: Float = 2
     var maxCardZ: Float = 0
-    var pad2: Float = 0
 }
 
 /// Mirror of TableTransform in Shaders/CardTableShaders.metal. Size 16, 16-byte aligned.

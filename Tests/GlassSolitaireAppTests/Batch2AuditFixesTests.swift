@@ -15,7 +15,7 @@ import GlassSolitaireEngine
         cardset: nil,
         classicDeckURL: nil,
         art: art,
-        theme: .classicGreen,
+        theme: .lawn,
         backingScale: 2
     ))
 
@@ -45,7 +45,7 @@ import GlassSolitaireEngine
     }
 
     var uniforms = FeltUniforms.make(
-        theme: .classicGreen,
+        theme: .lawn,
         tile: nil,
         tileTexture: nil,
         scale: .tile,
@@ -81,7 +81,7 @@ import GlassSolitaireEngine
         cardset: nil,
         classicDeckURL: nil,
         art: art,
-        theme: .classicGreen,
+        theme: .lawn,
         backingScale: 2
     ))
     #expect(renderer.fullAtlasBuildCount == 1)
@@ -92,12 +92,12 @@ import GlassSolitaireEngine
         cardset: nil,
         classicDeckURL: nil,
         art: art,
-        theme: .royalBlue,
+        theme: .resonance,
         backingScale: 2
     ))
     // Reuses the exact same 57-slice MTLTexture, updating only slice 52.
     #expect(green.texture === blue.texture)
-    #expect(blue.key.backTheme == .royalBlue)
+    #expect(blue.key.backTheme == .resonance)
     #expect(renderer.fullAtlasBuildCount == 1)
     #expect(renderer.backOnlyAtlasUpdateCount == 1)
 }
@@ -111,7 +111,7 @@ import GlassSolitaireEngine
         cardset: nil,
         classicDeckURL: nil,
         art: art,
-        theme: .classicGreen,
+        theme: .lawn,
         backingScale: 2
     ))
 
@@ -135,7 +135,7 @@ import GlassSolitaireEngine
     card.cardID = 1
 
     var uniforms = FeltUniforms.make(
-        theme: .classicGreen,
+        theme: .lawn,
         tile: nil,
         tileTexture: nil,
         scale: .tile,

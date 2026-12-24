@@ -409,8 +409,8 @@ final class AppModel {
         }
         loaded.clampDealNumbers()
         let savedThemeRaw = UserDefaults.standard.string(forKey: Self.themeKey) ?? UserDefaults.standard.string(forKey: Self.legacyThemeKey) ?? ""
-        let savedTheme = FeltTheme(rawValue: savedThemeRaw) ?? .classicGreen
-        if loaded.tableID == AppearanceID.defaultTable, savedTheme != .classicGreen {
+        let savedTheme = FeltTheme(persistedRawValue: savedThemeRaw) ?? .lawn
+        if loaded.tableID == AppearanceID.defaultTable, savedTheme != .lawn {
             loaded.tableID = AppearanceID.felt(savedTheme.rawValue)
         }
         if loaded.cardsetID == AppearanceID.builtinCardset {
@@ -1188,7 +1188,7 @@ final class AppModel {
 
     private static func felt(in tableID: String) -> FeltTheme? {
         guard let raw = AppearanceID.feltRawValue(in: tableID) else { return nil }
-        return FeltTheme(rawValue: raw)
+        return FeltTheme(persistedRawValue: raw)
     }
 
     func movesLabel(_ count: Int) -> String {
