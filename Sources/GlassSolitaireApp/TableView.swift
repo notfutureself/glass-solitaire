@@ -1009,6 +1009,40 @@ struct TableCanvas: View {
             }
         }
 
+        // Buried cards of squarely stacked reserve piles (Canfield-style reserves draw only the top
+        // card). They join the scene so the opening deal flies every reserve card in one by one
+        // instead of popping the whole stack in at the end; at rest they sit exactly under the top card.
+        var stackedReserveCards: [Int: [Int32]] = [:]
+        let reservePiles = Set(model.game.layout.reserves)
+        if !reservePiles.isEmpty {
+            var presentIDs = Set(entries.compactMap { $0.instance.cardID == CardInstance.noCardID ? nil : Int($0.instance.cardID) })
+            for slot in geometry.slots where reservePiles.contains(slot.pile) && piles.indices.contains(slot.pile) {
+                guard (drawnCountsByPile[slot.pile] ?? 0) <= 1 else { continue }
+                let pile = piles[slot.pile]
+                guard pile.cards.count > 1 else { continue }
+                stackedReserveCards[slot.pile] = pile.cards.map { Int32($0.id) }
+                for (index, card) in pile.cards.enumerated() where !presentIDs.contains(card.id) && !held.contains(card.id) {
+                    presentIDs.insert(card.id)
+                    let face = CardSliceLayout.faceSlice(suit: card.suit, rank: card.rank)
+                    var inst = CardInstance(
+                        center: SIMD2(Float(slot.rect.midX), Float(slot.rect.minY + metrics.height / 2)),
+                        size: cardSize,
+                        cornerRadius: cornerRadius,
+                        sliceIndex: card.faceUp ? face : CardSliceLayout.backSlice,
+                        overlaySlice: CardInstance.noOverlay,
+                        opacity: 1,
+                        borderAlpha: borderAlpha,
+                        cardScale: cardScale,
+                        flags: 0
+                    )
+                    inst.cardID = Int32(card.id)
+                    inst.faceSlice = face
+                    entries.append((slot.z + 0.2 + Double(index) * 0.001, order, inst))
+                    order += 1
+                }
+            }
+        }
+
         entries.sort { lhs, rhs in
             if lhs.z != rhs.z { return lhs.z < rhs.z }
             return lhs.order < rhs.order
@@ -1034,6 +1068,7 @@ struct TableCanvas: View {
         scene.stockRowDeal = model.stockRowDeal
         scene.dealSerial = model.dealSerial
         scene.dealOrigin = dealOrigin(geometry: geometry)
+        scene.dealStackedPiles = stackedReserveCards
         scene.dealPlan = Self.cachedDealPlan(serial: model.dealSerial, gameID: model.game.metadata.id, dealNumber: model.game.state.dealNumber) {
             buildDealPlan(geometry: geometry, piles: piles)
         }
@@ -1087,6 +1122,34 @@ struct TableCanvas: View {
             if lhs.index != rhs.index { return lhs.index < rhs.index }
             if lhs.pile != rhs.pile { return lhs.pile < rhs.pile }
             return lhs.cardID < rhs.cardID
+        }
+        // Buried cards of squarely stacked reserve piles are drawn only in the Metal scene, but they
+        // fly in with the opening deal too, so they join the plan (bottom card first).
+        let planned = Set((stage0 + stage1 + stage2).map(\.cardID))
+        let reservePiles = Set(model.game.layout.reserves)
+        if !reservePiles.isEmpty {
+            let drawnCounts = Dictionary(grouping: geometry.cards, by: \.pile).mapValues(\.count)
+            for slot in geometry.slots where reservePiles.contains(slot.pile) && piles.indices.contains(slot.pile) {
+                guard (drawnCounts[slot.pile] ?? 0) <= 1 else { continue }
+                let base = geometry.cards.first { $0.pile == slot.pile }
+                for (index, card) in piles[slot.pile].cards.enumerated() where !planned.contains(card.id) {
+                    let frame = CardFrame(
+                        cardID: card.id,
+                        pile: slot.pile,
+                        index: index,
+                        count: piles[slot.pile].cards.count - index,
+                        rect: base?.rect ?? slot.rect,
+                        z: base?.z ?? slot.z
+                    )
+                    if wastePiles.contains(slot.pile) {
+                        stage2.append(frame)
+                    } else if !card.faceUp {
+                        stage0.append(frame)
+                    } else {
+                        stage1.append(frame)
+                    }
+                }
+            }
         }
         stage0.sort(by: sortRowMajor)
         stage1.sort(by: sortRowMajor)

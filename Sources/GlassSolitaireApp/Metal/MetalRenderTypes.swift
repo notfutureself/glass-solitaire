@@ -369,6 +369,10 @@ struct MetalTableScene: Equatable, Sendable {
     var dealOrigin: SIMD2<Float>? = nil
     /// Staged deal plan keyed by cardID. Empty for synthetic test scenes (auto-classified by faceDown).
     var dealPlan: [Int32: DealCardPlan] = [:]
+    /// Squarely stacked reserve piles (pile index -> card ids, bottom to top). Their buried cards
+    /// are included in the scene cards, and during the opening deal the pile's stack edges and
+    /// count badge follow how many of these cards have landed.
+    var dealStackedPiles: [Int: [Int32]] = [:]
 }
 
 /// Decides when the display link runs. The table is static most of the time, so the link stays

@@ -997,6 +997,25 @@ final class CardMotionEngine {
     /// Pile count badges adjusted for the victory cascade: counts shrink as cards launch off
     /// each pile and disappear completely once a pile empties.
     func activePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
+        let landedStacks = landedDealStackCounts(scene: scene)
+        if !landedStacks.isEmpty {
+            var out: [TableDecorator] = []
+            for badge in scene.pileBadges {
+                guard badge.pileIndex >= 0, let landed = landedStacks[badge.pileIndex] else {
+                    out.append(badge)
+                    continue
+                }
+                // Reserve badges show only the cards that have landed (hidden until two are there).
+                guard landed > 1 else { continue }
+                var updated = badge
+                let full = scene.dealStackedPiles[badge.pileIndex]?.count ?? landed
+                let delta = PileStackVolume.bottomThickness(for: full) - PileStackVolume.bottomThickness(for: landed)
+                updated.text = "\(landed)"
+                updated.center.y -= delta * badge.scale
+                out.append(updated)
+            }
+            return out
+        }
         guard (cascadeRunning || cascadeCompleted), cascade.hasPiles else {
             return scene.pileBadges
         }
@@ -1048,8 +1067,25 @@ final class CardMotionEngine {
         wonLast = scene.won && !reduce
     }
 
+    /// During the opening deal, how many cards of each squarely stacked reserve pile have landed.
+    /// Empty when no initial deal is running.
+    private func landedDealStackCounts(scene: MetalTableScene) -> [Int: Int] {
+        guard !scene.dealStackedPiles.isEmpty,
+              visuals.values.contains(where: { $0.dealLaunchOrder >= 0 }) else { return [:] }
+        var landed: [Int: Int] = [:]
+        for (pile, ids) in scene.dealStackedPiles {
+            landed[pile] = ids.filter { id in
+                guard let v = visuals[id] else { return false }
+                return v.dealLaunchOrder < 0
+            }.count
+        }
+        return landed
+    }
+
     private func compose(scene: MetalTableScene) -> [CardInstance] {
         let overrideCascadePiles = (cascadeRunning || cascadeCompleted) && cascade.hasPiles
+        let landedStacks = overrideCascadePiles ? [:] : landedDealStackCounts(scene: scene)
+        var keptEdges: [Int: Int] = [:]
         let dealActive = visuals.values.contains { $0.dealLaunchOrder >= 0 }
         var waitingDeal: [CardInstance] = []
         var stationary: [CardInstance] = []
@@ -1064,6 +1100,22 @@ final class CardMotionEngine {
                    cascade.cascadePileIndices.contains(Int(card.stackIndex)) {
                     continue
                 }
+            }
+            if !landedStacks.isEmpty, (card.flags & CardInstance.flagStackEdge) != 0,
+               let landed = landedStacks[Int(card.stackIndex)] {
+                // Reserve stack depth grows as its dealt cards land; nothing shows on the empty slot.
+                let allowed = PileStackVolume.layerCount(for: landed)
+                let kept = keptEdges[Int(card.stackIndex), default: 0]
+                guard kept < allowed else { continue }
+                keptEdges[Int(card.stackIndex)] = kept + 1
+                var edge = card
+                edge.motionPad = Float(landed)
+                stationary.append(edge)
+                continue
+            }
+            if !landedStacks.isEmpty, (card.flags & CardInstance.flagUnderStackFace) != 0,
+               let landed = landedStacks[Int(card.stackIndex)], landed < 2 {
+                continue
             }
             guard card.cardID != CardInstance.noCardID, let v = visuals[card.cardID] else {
                 if (card.flags & CardInstance.flagMoving) != 0 { movingOther.append(card) } else { stationary.append(card) }

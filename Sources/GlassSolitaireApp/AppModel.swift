@@ -2177,6 +2177,28 @@ final class AppModel {
                 stage1.append((Int32(frame.cardID), center))
             }
         }
+        // Buried cards of squarely stacked reserve piles fly in with the opening deal as well.
+        let reservePiles = Set(game.layout.reserves)
+        if !reservePiles.isEmpty {
+            let drawnCounts = Dictionary(grouping: geometry.cards, by: \.pile).mapValues(\.count)
+            var planned = Set(geometry.cards.map(\.cardID))
+            for slot in geometry.slots where reservePiles.contains(slot.pile) && piles.indices.contains(slot.pile) {
+                guard (drawnCounts[slot.pile] ?? 0) <= 1 else { continue }
+                let base = geometry.cards.first { $0.pile == slot.pile }
+                let rect = base?.rect ?? slot.rect
+                let center = SIMD2(Float(rect.midX), Float(rect.midY))
+                for card in piles[slot.pile].cards where !planned.contains(card.id) && !talonPiles.contains(slot.pile) {
+                    planned.insert(card.id)
+                    if wastePiles.contains(slot.pile) {
+                        stage2.append((Int32(card.id), center))
+                    } else if !card.faceUp {
+                        stage0.append((Int32(card.id), center))
+                    } else {
+                        stage1.append((Int32(card.id), center))
+                    }
+                }
+            }
+        }
         guard !(stage0.isEmpty && stage1.isEmpty && stage2.isEmpty) else {
             return 0.55
         }
@@ -2242,6 +2264,11 @@ final class AppModel {
         reloadMoves()
         noteSolverPositionChanged()
         persist()
+        // Returning to the parked game replays its opening deal animation (dealSerial changed),
+        // so it gets the same deal sound as a new deal, synced to that animation.
+        if !game.state.won {
+            sounds.playDeal(duration: estimatedDealAnimationDuration())
+        }
         showCurrentGamePage()
     }
 
