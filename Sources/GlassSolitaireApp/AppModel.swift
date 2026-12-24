@@ -1239,13 +1239,25 @@ final class AppModel {
         }
     }
 
+    /// Favorites filter applied, in catalog order.
+    private var browsableGames: [GameMetadata] {
+        GameCatalog.allMetadata.filter { !(favoritesOnly && !profile.isFavorite($0.id)) }
+    }
+
+    /// Games shown in the sidebar. With no search text this is the catalog order; while searching,
+    /// matches come best first from `GameSearchEngine`, so the intended game is the top row.
     var visibleGames: [GameMetadata] {
-        let query = searchText.lowercased().filter { !$0.isWhitespace }
-        return GameCatalog.allMetadata.filter { meta in
-            if favoritesOnly && !profile.isFavorite(meta.id) { return false }
-            if query.isEmpty { return true }
-            return searchBlob(meta).contains(query)
-        }
+        let pool = browsableGames
+        guard isSearching else { return pool }
+        let language = catalogLanguage
+        let entries = pool.map { GameSearchEntry.catalog($0, language: language) }
+        let byID = Dictionary(pool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return GameSearchEngine.rankedIDs(searchText, in: entries, locale: language.locale).compactMap { byID[$0] }
+    }
+
+    /// True while the search field holds something other than whitespace.
+    var isSearching: Bool {
+        !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     var visibleCategories: [String] {
@@ -2075,18 +2087,6 @@ final class AppModel {
 
     var rulesMetadata: GameMetadata {
         GameCatalog.metadata(id: rulesTarget) ?? game.metadata
-    }
-
-    private func searchBlob(_ meta: GameMetadata) -> String {
-        let parts = CatalogLanguage.allCases.flatMap { language in
-            [
-                StringCatalog.text("game.\(meta.id).name", language),
-                StringCatalog.text("game.\(meta.id).rules", language),
-                StringCatalog.text(StringCatalog.categoryKey(for: meta.category), language),
-                StringCatalog.text(meta.difficulty.localizationKey, language)
-            ]
-        }
-        return parts.joined(separator: "\n").lowercased().filter { !$0.isWhitespace }
     }
 
     private static let themeKey = "GlassSolitaire.felt"
