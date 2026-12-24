@@ -889,17 +889,24 @@ struct TableCanvas: View {
         if isFrisco {
             for slot in geometry.slots where piles.indices.contains(slot.pile) {
                 guard (drawnCountsByPile[slot.pile] ?? 0) <= 1 else { continue }
-                let resting = DragReveal.restingCards(piles[slot.pile], held: absentFromResting)
+                // Cards still marked unlanded by the raise timer have often already landed:
+                // the timer lasts flightHold (0.70 s), past the visual landing. Count them as
+                // resting for the face underneath once the flight cover / linger is gone, so the
+                // card beneath is not missing until that timer expires.
+                let heldOnly = held
+                let resting = DragReveal.restingCards(piles[slot.pile], held: heldOnly)
                 guard resting.count >= 2 else { continue }
                 let top = resting[resting.count - 1]
                 let beneath = resting[resting.count - 2]
                 guard top.faceUp, beneath.faceUp else { continue }
-                // Only when the drawn top card really is that resting top card. During a stock deal the
-                // previous waste top (the cover) is drawn as a linger while the new top is still flying,
-                // so the cover also counts as the visible top.
                 let drawnTop = geometry.cards.contains(where: { $0.pile == slot.pile && $0.cardID == top.id && !held.contains($0.cardID) })
                 let coverTop = model.stockDealCover.map { $0.pile == slot.pile && $0.cardID == top.id } ?? false
-                guard drawnTop || coverTop else { continue }
+                let coverPresent = model.stockDealCover.map { $0.pile == slot.pile } ?? false
+                let lingerPresent = lingering.contains(where: { $0.pile == slot.pile })
+                let dealingPresent = !dealing.isEmpty && piles[slot.pile].kind == .waste
+                // While the previous top is still drawn as the stock-deal cover or a linger, it is
+                // already the visible card underneath; don't draw it twice.
+                guard drawnTop || coverTop || (!coverPresent && !lingerPresent && !dealingPresent) else { continue }
                 let face = CardSliceLayout.faceSlice(suit: beneath.suit, rank: beneath.rank)
                 var under = CardInstance(
                     center: SIMD2(Float(slot.rect.midX), Float(slot.rect.minY + metrics.height / 2)),

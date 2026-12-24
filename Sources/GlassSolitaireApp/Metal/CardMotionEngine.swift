@@ -1167,8 +1167,11 @@ final class CardMotionEngine {
                 // stay strictly in the stationary layer below every peeling/flying deal card.
                 inMotion = false
             } else {
+                // The scene keeps a card in the flight layer until the raise timer ends
+                // (flightHold, 0.70 s), which is after the card has visually landed.
+                // Lighting must not stay in the moving state for that tail: once the card
+                // has reached its slot and is not held or flipping, it is at rest.
                 inMotion = v.held || v.flipping || travel > 0.05
-                    || (card.flags & CardInstance.flagMoving) != 0
             }
             if v.flipping {
                 // Mid-flip the covered-suit overlay would show on the wrong side.
@@ -1197,9 +1200,140 @@ final class CardMotionEngine {
                 return lhs.launchOrder > rhs.launchOrder
             }
         }
-        return waitingDeal + stationary + movingDeal.map(\.card) + movingOther + cascade.instances()
+        var composed = waitingDeal + stationary + movingDeal.map(\.card) + movingOther + cascade.instances()
+        restoreLandedStackVolume(scene: scene, cards: &composed)
+        return composed
+    }
+
+    /// Stack edges and their resting counts are built from cards the model still marks
+    /// unlanded until the raise timer (flightHold) expires. Once a flight card has reached
+    /// its slot, include it in that pile's thickness so the shadow and glass depth appear
+    /// on landing instead of when the timer ends.
+    private func restoreLandedStackVolume(scene: MetalTableScene, cards: inout [CardInstance]) {
+        let landedFlightIDs: Set<Int32> = Set(scene.cards.compactMap { card in
+            guard card.cardID != CardInstance.noCardID,
+                  (card.flags & CardInstance.flagMoving) != 0,
+                  (card.flags & CardInstance.flagHeld) == 0,
+                  let v = visuals[card.cardID] else { return nil }
+            if v.held || v.flipping { return nil }
+            if v.dealLaunchOrder >= 0 { return nil }
+            if let arc = v.arc, arc.isWaiting || !arc.started { return nil }
+            let travel = hypot(v.x.value - card.center.x, v.y.value - card.center.y)
+            guard travel <= 0.05 else { return nil }
+            return card.cardID
+        })
+        guard !landedFlightIDs.isEmpty else { return }
+
+        // Occupied stock and waste slots are not in scene.slots (only empty outlines and
+        // foundations are). Locate stacked piles from their edge slices, and otherwise from
+        // the landed card itself when it sits on a square stack rather than a fanned column.
+        var piles: [(center: SIMD2<Float>, landed: [CardInstance])] = []
+        for card in cards where landedFlightIDs.contains(card.cardID) {
+            guard (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0 else { continue }
+            if isFannedColumnCard(card, in: cards) { continue }
+            let center = stackCenter(near: card, in: cards) ?? card.center
+            if let idx = piles.firstIndex(where: { hypot($0.center.x - center.x, $0.center.y - center.y) < 8 }) {
+                piles[idx].landed.append(card)
+            } else {
+                piles.append((center, [card]))
+            }
+        }
+
+        for pile in piles {
+            var edgeIndices: [Int] = []
+            var encoded = 0
+            for (i, card) in cards.enumerated() where (card.flags & CardInstance.flagStackEdge) != 0 {
+                let dx = abs(card.center.x - pile.center.x)
+                let dy = abs(card.center.y - pile.center.y)
+                if dx < card.size.x * 0.55 && dy < card.size.y * 0.55 {
+                    edgeIndices.append(i)
+                    encoded = max(encoded, Int(card.motionPad.rounded()))
+                }
+            }
+            if edgeIndices.isEmpty {
+                let others = cards.filter { other in
+                    guard other.cardID != CardInstance.noCardID || (other.flags & CardInstance.flagUnderStackFace) != 0 else { return false }
+                    guard (other.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0 || (other.flags & CardInstance.flagUnderStackFace) != 0 else { return false }
+                    guard !pile.landed.contains(where: { $0.cardID == other.cardID }) else { return false }
+                    return abs(other.center.x - pile.center.x) < other.size.x * 0.35 && abs(other.center.y - pile.center.y) < other.size.y * 0.35
+                }
+                // A face already resting on the slot means the pile had at least one card.
+                // An under-stack face means at least two cards were already counted below the top.
+                encoded = others.isEmpty ? 0 : 1
+                if others.contains(where: { ($0.flags & CardInstance.flagUnderStackFace) != 0 }) {
+                    encoded = max(encoded, 2)
+                }
+            }
+            let desired = encoded + pile.landed.count
+            let wantLayers = PileStackVolume.layerCount(for: desired)
+            if wantLayers == edgeIndices.count {
+                for i in edgeIndices { cards[i].motionPad = Float(max(desired, encoded)) }
+                continue
+            }
+            let sample = pile.landed[0]
+            let pileIndex = edgeIndices.first.map { Int(cards[$0].stackIndex) } ?? -1
+            let glassEdge = edgeIndices.first.map { (cards[$0].flags & CardInstance.flagGlassEdge) != 0 }
+                ?? cards.contains { ($0.flags & CardInstance.flagGlassEdge) != 0 }
+            let replacement = PileStackVolume.makeEdgeSlices(
+                slotCenter: pile.center,
+                cardSize: sample.size,
+                cornerRadius: sample.cornerRadius,
+                cardScale: sample.cardScale,
+                restingCount: desired,
+                pileIndex: pileIndex
+            ).map { slice -> CardInstance in
+                var slice = slice
+                if glassEdge { slice.flags |= CardInstance.flagGlassEdge }
+                slice.motionPad = Float(desired)
+                return slice
+            }
+            for i in edgeIndices.reversed() { cards.remove(at: i) }
+            let insertAt = cards.firstIndex { ($0.flags & CardInstance.flagStackEdge) == 0 } ?? 0
+            cards.insert(contentsOf: replacement, at: min(insertAt, cards.count))
+        }
+    }
+
+    /// Tableau columns fan vertically, so a landed card there has neighbors offset in Y.
+    /// Square stacks (stock, waste, foundations, reserves) share one center.
+    private func isFannedColumnCard(_ card: CardInstance, in cards: [CardInstance]) -> Bool {
+        for other in cards {
+            guard other.cardID != card.cardID else { continue }
+            guard (other.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0 else { continue }
+            guard other.cardID != CardInstance.noCardID else { continue }
+            let dx = abs(other.center.x - card.center.x)
+            let dy = abs(other.center.y - card.center.y)
+            if dx < card.size.x * 0.35 && dy > card.size.y * 0.08 && dy < card.size.y * 0.85 {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func stackCenter(near card: CardInstance, in cards: [CardInstance]) -> SIMD2<Float>? {
+        var best: SIMD2<Float>?
+        var bestDist = Float.greatestFiniteMagnitude
+        for edge in cards where (edge.flags & CardInstance.flagStackEdge) != 0 {
+            let dx = card.center.x - edge.center.x
+            let dy = card.center.y - edge.center.y
+            let dist = hypot(dx, dy)
+            if abs(dx) < card.size.x * 0.9 && abs(dy) < card.size.y * 0.55 && dist < bestDist {
+                bestDist = dist
+                best = edge.center
+            }
+        }
+        guard let best else { return nil }
+        // Edge slices are offset down-right from the slot center. Recover the slot from the
+        // nearest face instead when a resting face shares the pile.
+        for face in cards {
+            guard (face.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0 else { continue }
+            if abs(face.center.x - card.center.x) < card.size.x * 0.9 && abs(face.center.y - card.center.y) < card.size.y * 0.2 {
+                if face.cardID != card.cardID { return face.center }
+            }
+        }
+        return SIMD2(best.x - PileStackVolume.stepX * card.cardScale, best.y - PileStackVolume.stepY * card.cardScale)
     }
 }
+
 // MARK: - Victory cascade
 
 /// Classic solitaire bouncing cards: cards launch from the foundations with an upward and sideways
