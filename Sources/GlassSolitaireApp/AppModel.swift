@@ -2690,6 +2690,8 @@ final class AppModel {
         var stockRect: CGRect
         var wasteRect: CGRect
         var cover: CardFrame?
+        /// Landing spot of each drawn card, in draw order. Draw 3 fans them across the waste slots.
+        var destinations: [Int: CGRect] = [:]
     }
 
     /// A stock click that turns cards onto the waste. Recycling the waste is a different move.
@@ -2721,6 +2723,19 @@ final class AppModel {
     /// Draw-three staggers the three departures so they peel off one after another and overlap in flight.
     private func startStockDeal(_ draw: WasteDraw) {
         clearStockDeal()
+        // The waste after the draw: each drawn card lands on its own fan slot, and the card that was
+        // showing before slides back under slot 0.
+        var draw = draw
+        let landed = layout()
+        for card in draw.cards {
+            if let frame = landed.cards.first(where: { $0.cardID == card.id }) {
+                draw.destinations[card.id] = frame.rect
+            }
+        }
+        if var cover = draw.cover, let slot = landed.slots.first(where: { $0.pile == cover.pile }) {
+            cover.rect = slot.rect
+            draw.cover = cover
+        }
         stockDealGeneration += 1
         let generation = stockDealGeneration
         stockDealIDs = Set(draw.cards.map(\.id))
@@ -2762,7 +2777,7 @@ final class AppModel {
                 withTransaction(depart) {
                     self.updateStockDeal(card.id) {
                         $0.showingFace = true
-                        $0.rect = draw.wasteRect
+                        $0.rect = draw.destinations[card.id] ?? draw.wasteRect
                         $0.z = Double(offset + 1)
                     }
                 }
@@ -3155,6 +3170,9 @@ final class AppModel {
             return Move(action: .stockDeal, label: "Deal")
         }
         guard case .card(let frame) = hit else { return nil }
+        // A card the rules will not let the player lift (a Draw 3 waste fan card under the top)
+        // never plays on a double click, even when the pile's top card could move.
+        guard game.canPickUp(pile: frame.pile, at: frame.index) else { return nil }
         if frame.index == pile.cards.count - 1, let foundation = game.quickFoundationMove(from: frame.pile) {
             return foundation
         }
@@ -3182,6 +3200,9 @@ final class AppModel {
 
     func accessibilitySelection(for hit: TableHit) -> CardSelection? {
         guard case .card(let frame) = hit else { return nil }
+        // Only a card the rules let the player lift can be selected: in a Draw 3 waste fan the
+        // cards under the top one are visible for planning but never playable.
+        guard game.canPickUp(pile: frame.pile, at: frame.index) else { return nil }
         let candidate = CardSelection(pile: frame.pile, index: frame.index, count: frame.count)
         return matchingMoves(candidate).isEmpty ? nil : candidate
     }

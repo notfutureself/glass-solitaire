@@ -191,6 +191,13 @@ private func expectStockDrawFliesAndFlipsMidAir(gameID: String, drawCount: Int) 
     let drawnOrder = model.game.state.piles[waste].cards.suffix(drawCount).map { Int32($0.id) }
     #expect(drawnOrder.first == Int32(stockTop.id))
     let drawn = Set(drawnOrder)
+    // Each drawn card lands on its own waste fan slot (Draw 3: three distinct positions).
+    let landedLayout = model.layout(in: area)
+    var landingCenter: [Int32: SIMD2<Float>] = [:]
+    for id in drawn {
+        let rect = landedLayout.cards.first { Int32($0.cardID) == id }?.rect ?? wasteRect
+        landingCenter[id] = SIMD2<Float>(Float(rect.midX), Float(rect.midY))
+    }
 
     // Model level: a drawn card is never face-up while its target is still on the stock.
     var modelFaceUpOnStock = 0
@@ -243,10 +250,11 @@ private func expectStockDrawFliesAndFlipsMidAir(gameID: String, drawCount: Int) 
                 faceVisibleAfterLeaving[c.cardID] = cos(c.flipAngle) < 0
             }
             // Mid-air: clearly away from the stock, not yet on the waste, turning (edge or face).
-            if dStock > 20, simd_distance(c.center, wasteCenter) > 12, abs(cos(c.flipAngle)) < 0.9 {
+            let target = landingCenter[c.cardID] ?? wasteCenter
+            if dStock > 20, simd_distance(c.center, target) > 12, abs(cos(c.flipAngle)) < 0.9 {
                 midAirFlip.insert(c.cardID)
             }
-            if departTime[c.cardID] != nil, simd_distance(c.center, wasteCenter) < 2, cos(c.flipAngle) > 0.9,
+            if departTime[c.cardID] != nil, simd_distance(c.center, target) < 2, cos(c.flipAngle) > 0.9,
                !wasLanded.contains(c.cardID) {
                 wasLanded.insert(c.cardID)
                 landedOrder.append(c.cardID)
@@ -281,9 +289,14 @@ private func expectStockDrawFliesAndFlipsMidAir(gameID: String, drawCount: Int) 
     #expect(model.stockDealIDs.isEmpty)
 
     let after = model.layout(in: area)
-    let wasteCards = after.cards.filter { $0.pile == waste }
-    #expect(wasteCards.count == 1)
+    let wasteCards = after.cards.filter { $0.pile == waste }.sorted { $0.rect.minX < $1.rect.minX }
+    #expect(wasteCards.count == drawCount)
     #expect(near(wasteCards[0].rect, wasteRect))
+    #expect(wasteCards.map { Int32($0.cardID) } == drawnOrder)
+    for i in 1..<wasteCards.count {
+        #expect(wasteCards[i].rect.minX - wasteCards[i - 1].rect.minX > after.metrics.width * 0.2)
+        #expect(wasteCards[i].z > wasteCards[i - 1].z)
+    }
     #expect(model.game.state.piles[waste].cards.last?.faceUp == true)
     #expect(model.game.state.piles[talon].cards.contains { $0.id == stockTop.id } == false)
 
@@ -303,8 +316,8 @@ private func expectStockDrawFliesAndFlipsMidAir(gameID: String, drawCount: Int) 
     }
     #expect(model.stockDeal.isEmpty)
     #expect(model.stockDealIDs.isEmpty)
-    let redone = model.layout(in: area).cards.filter { $0.pile == waste }
-    #expect(redone.count == 1)
+    let redone = model.layout(in: area).cards.filter { $0.pile == waste }.sorted { $0.rect.minX < $1.rect.minX }
+    #expect(redone.count == drawCount)
     #expect(near(redone[0].rect, wasteRect))
 }
 

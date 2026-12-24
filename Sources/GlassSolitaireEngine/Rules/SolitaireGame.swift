@@ -20,6 +20,8 @@ public protocol SolitaireGame: Sendable {
     var presentsStock: Bool { get }
     /// The table shows the waste pile.
     var presentsWaste: Bool { get }
+    /// Cards turned from the stock onto the waste in one stock click. 1 when the game draws one at a time.
+    var wasteDrawCount: Int { get }
 
     /// Replace the position with a fresh shuffle. Implementations do not touch history;
     /// `newDeal` clears it.
@@ -70,6 +72,7 @@ public protocol SolitaireGame: Sendable {
 extension SolitaireGame {
     public var presentsStock: Bool { !layout.talon.isEmpty }
     public var presentsWaste: Bool { !layout.waste.isEmpty }
+    public var wasteDrawCount: Int { 1 }
 
     public mutating func newDeal(number: Int) {
         newDeal(seed: UInt64(max(0, number)), number: number)

@@ -33,6 +33,7 @@ public struct TableauGame: SolitaireGame {
     public var metadata: GameMetadata { variant.metadata }
     public var presentsStock: Bool { spec.hasStock }
     public var presentsWaste: Bool { spec.hasWaste }
+    public var wasteDrawCount: Int { spec.hasWaste ? max(spec.drawCount, 1) : 1 }
 
     public mutating func dealFresh(seed: UInt64, number: Int) {
         let spec = spec

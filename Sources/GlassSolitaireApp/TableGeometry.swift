@@ -231,6 +231,10 @@ struct TableGeometry: Equatable {
     }
 
     static func build(game: PlayableGame, metrics: CardMetrics = .design, spacing: CardSpacing = .normal) -> TableGeometry {
+        WasteFan.applying(to: placed(game: game, metrics: metrics, spacing: spacing), game: game)
+    }
+
+    private static func placed(game: PlayableGame, metrics: CardMetrics, spacing: CardSpacing) -> TableGeometry {
         switch game.metadata.id {
         case "pyramid", "relaxed-pyramid", "giza", "apophis":
             return pyramid(game, metrics: metrics)
@@ -668,3 +672,199 @@ private struct Builder {
     }
 }
 
+
+
+/// Classic horizontal waste fan for games that turn more than one card onto the waste per stock click
+/// (Klondike Draw 3, Canfield, Chinaman, Tasmanian Patience, Little Forty, ...).
+///
+/// The waste keeps `slots` fan positions. The cards of the latest stock draw fan out to the right, the
+/// newest (playable) card on top at the right end. Older cards from earlier draws sit stacked under
+/// slot 0. Once every card of the latest draw has been played, the top card of the earlier waste shows
+/// alone at slot 0 instead of fanning the older draw out again.
+enum WasteFan {
+    /// Most cards a fan shows at once.
+    static let maxSlots = 3
+    /// Horizontal step between fanned cards, as a fraction of the card width. Wide enough to show the
+    /// top-left rank and suit of the cards underneath.
+    static let stepFraction: CGFloat = 0.30
+    /// Smallest step that still reads as a fan. Below this the layout makes room instead.
+    static let minimumStepFraction: CGFloat = 0.20
+
+    static func slotCount(for game: PlayableGame) -> Int {
+        guard game.presentsWaste, game.wasteDrawCount > 1, !game.layout.waste.isEmpty else { return 1 }
+        return min(game.wasteDrawCount, maxSlots)
+    }
+
+    /// How many of the top waste cards the fan shows right now (1 when the fan is collapsed).
+    static func visibleCount(game: PlayableGame, slots: Int) -> Int {
+        guard let waste = game.layout.waste.first, game.state.piles.indices.contains(waste) else { return 0 }
+        let wasteCount = game.state.piles[waste].cards.count
+        guard wasteCount > 0 else { return 0 }
+        let talon = game.layout.talon.first
+        struct Group {
+            var remaining: Int
+            var open: Bool
+        }
+        func wasteCards(_ piles: [Pile]) -> Int {
+            piles.indices.contains(waste) ? piles[waste].cards.count : 0
+        }
+        func talonCards(_ piles: [Pile]) -> Int {
+            guard let talon, piles.indices.contains(talon) else { return 0 }
+            return piles[talon].cards.count
+        }
+        let moves = game.history.undoStack
+        var initialWaste = wasteCount
+        if let first = moves.first, let before = first.checkpointBefore {
+            initialWaste = wasteCards(before.piles)
+        }
+        var groups: [Group] = initialWaste > 0 ? [Group(remaining: initialWaste, open: true)] : []
+        var previous: [Pile]? = moves.first?.checkpointBefore?.piles
+        for move in moves {
+            guard let after = move.checkpointAfter else {
+                // Old saves without checkpoints: fall back to fanning the top cards.
+                return min(slots, wasteCount)
+            }
+            if let before = move.checkpointBefore?.piles ?? previous {
+                let dw = wasteCards(after.piles) - wasteCards(before)
+                let dt = talonCards(after.piles) - talonCards(before)
+                if dw > 0 {
+                    groups.append(Group(remaining: dw, open: true))
+                } else if dw < 0 {
+                    if dt > 0 {
+                        // The waste went back to the stock.
+                        groups.removeAll()
+                    } else {
+                        var left = -dw
+                        while left > 0, !groups.isEmpty {
+                            let last = groups.count - 1
+                            if groups[last].remaining > left {
+                                groups[last].remaining -= left
+                                left = 0
+                            } else {
+                                left -= groups[last].remaining
+                                groups.removeLast()
+                                if !groups.isEmpty { groups[groups.count - 1].open = false }
+                            }
+                        }
+                    }
+                }
+            }
+            previous = after.piles
+        }
+        guard let top = groups.last else { return min(1, wasteCount) }
+        let total = groups.reduce(0) { $0 + $1.remaining }
+        guard total == wasteCount else {
+            // History and position disagree (for example a restored session): fan the top cards.
+            return min(slots, wasteCount)
+        }
+        return top.open ? min(slots, top.remaining, wasteCount) : 1
+    }
+
+    static func applying(to geometry: TableGeometry, game: PlayableGame) -> TableGeometry {
+        let slots = slotCount(for: game)
+        guard slots > 1, let waste = game.layout.waste.first,
+              let slotIndex = geometry.slots.firstIndex(where: { $0.pile == waste }) else { return geometry }
+        var result = geometry
+        let metrics = geometry.metrics
+        var base = result.slots[slotIndex].rect
+        guard base.width > 0 else { return geometry }
+
+        // Fan away from the stock: right when the stock is on the left (every current Draw 3 layout).
+        var direction: CGFloat = 1
+        if let talon = game.layout.talon.first,
+           let stock = geometry.slots.first(where: { $0.pile == talon }),
+           abs(stock.rect.minY - base.minY) < metrics.height / 2,
+           stock.rect.minX > base.minX {
+            direction = -1
+        }
+
+        let desired = metrics.width * stepFraction
+        let extra = CGFloat(slots - 1) * desired
+        // Nearest pile on the same row in the fan direction.
+        func neighbours() -> [SlotFrame] {
+            result.slots.filter { other in
+                guard other.pile != waste, other.rect.width > 0 else { return false }
+                guard abs(other.rect.minY - base.minY) < metrics.height / 2 else { return false }
+                return direction > 0 ? other.rect.minX >= base.maxX - 0.5 : other.rect.maxX <= base.minX + 0.5
+            }
+        }
+        func room() -> CGFloat {
+            let list = neighbours()
+            if direction > 0 {
+                guard let next = list.map(\.rect.minX).min() else { return .infinity }
+                return next - base.maxX - metrics.gap
+            }
+            guard let next = list.map(\.rect.maxX).max() else { return .infinity }
+            return base.minX - next - metrics.gap
+        }
+
+        var available = room()
+        if available < extra - 0.01 {
+            let delta = extra - max(available, 0)
+            if direction > 0, let edge = neighbours().map(\.rect.minX).min() {
+                // Make room: everything at or right of the neighbour moves right, on every row, so
+                // columns stay aligned.
+                for i in result.slots.indices where result.slots[i].rect.minX >= edge - 0.5 {
+                    result.slots[i].rect.origin.x += delta
+                }
+                for i in result.cards.indices where result.cards[i].rect.minX >= edge - 0.5 {
+                    result.cards[i].rect.origin.x += delta
+                }
+            } else if direction < 0 {
+                if let edge = neighbours().map(\.rect.maxX).max(), edge <= base.minX + 0.5,
+                   neighbours().allSatisfy({ $0.rect.minX < base.minX }) {
+                    // Stock sits directly left: move the waste and everything right of it to the right.
+                    for i in result.slots.indices where result.slots[i].rect.minX >= base.minX - 0.5 {
+                        result.slots[i].rect.origin.x += delta
+                    }
+                    for i in result.cards.indices where result.cards[i].rect.minX >= base.minX - 0.5 {
+                        result.cards[i].rect.origin.x += delta
+                    }
+                    base.origin.x += delta
+                }
+            }
+            available = room()
+        }
+        var step = desired
+        if available < extra {
+            step = max(0, available) / CGFloat(slots - 1)
+        }
+        step *= direction
+
+        // Replace the single waste top with the fanned cards.
+        result.cards.removeAll { $0.pile == waste }
+        let pile = game.state.piles[waste]
+        let visible = min(visibleCount(game: game, slots: slots), pile.cards.count)
+        if visible > 0 {
+            let start = pile.cards.count - visible
+            for offset in 0..<visible {
+                let index = start + offset
+                let card = pile.cards[index]
+                var rect = base
+                rect.origin.x += CGFloat(offset) * step
+                result.cards.append(CardFrame(
+                    cardID: card.id,
+                    pile: waste,
+                    index: index,
+                    count: 1,
+                    rect: rect,
+                    z: result.slots[slotIndex].z + 0.5 + Double(offset) * 0.1
+                ))
+            }
+        }
+        // Slot stays one card wide at slot 0.
+
+        var maxX = result.size.width
+        var maxY = result.size.height
+        for slot in result.slots where slot.rect.width > 0 {
+            maxX = max(maxX, slot.rect.maxX + metrics.margin)
+            maxY = max(maxY, slot.rect.maxY + metrics.margin)
+        }
+        for card in result.cards {
+            maxX = max(maxX, card.rect.maxX + metrics.margin)
+            maxY = max(maxY, card.rect.maxY + metrics.margin)
+        }
+        result.size = CGSize(width: maxX, height: maxY)
+        return result
+    }
+}

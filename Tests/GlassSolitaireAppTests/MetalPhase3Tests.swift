@@ -764,11 +764,23 @@ import Testing
         let wasteSlot = try #require(model.layout(in: model.tableArea).slots.first { $0.pile == waste }?.rect)
 
         model.dealStock()
+        // Draw 3 fans the waste: the card that was the stock top is drawn first and sits in the
+        // leftmost fan slot, visible, so undo flies it home from that slot.
+        let beforeUndo = try #require(model.layout(in: model.tableArea).cards.first { $0.cardID == stockBeforeTop.id })
+        #expect(beforeUndo.pile == waste)
         model.undo()
-        let spawn = try #require(model.spawnTransitions[Int32(stockBeforeTop.id)])
-        #expect(spawn.faceDown == false)
-        #expect(abs(spawn.origin.x - Float(wasteSlot.midX)) < 1)
-        #expect(abs(spawn.origin.y - Float(wasteSlot.midY)) < 1)
+        if let spawn = model.spawnTransitions[Int32(stockBeforeTop.id)] {
+            #expect(spawn.faceDown == false)
+            #expect(abs(spawn.origin.x - Float(wasteSlot.midX)) < 1)
+            #expect(abs(spawn.origin.y - Float(wasteSlot.midY)) < 1)
+        } else {
+            let stockSlot = try #require(model.layout(in: model.tableArea).slots.first { $0.pile == talon }?.rect)
+            let back = model.presentationOffset(for: CardFrame(
+                cardID: stockBeforeTop.id, pile: talon, index: 0, count: 1, rect: stockSlot, z: 0
+            ))
+            #expect(abs(back.width - (beforeUndo.rect.minX - stockSlot.minX)) < 1)
+            #expect(abs(back.height - (beforeUndo.rect.minY - stockSlot.minY)) < 1)
+        }
     }
 
     // MARK: Drag-cancel under-card visibility & physical stack volume
