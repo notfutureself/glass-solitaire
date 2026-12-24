@@ -148,6 +148,74 @@ struct FlightArc: Equatable, Sendable {
     }
 }
 
+/// Shared sequential initial-deal timing calculation used by both CardMotionEngine and
+/// AppModel so the deal audio duration matches the exact visual deal animation.
+enum DealAnimationTiming {
+    static let maxDealTotal: Float = 3.40
+    static let stageBeat: Float = 0.09
+
+    static func rawCardDuration(distance: Float, refSpan: Float, flipsFaceUp: Bool) -> Float {
+        let u = min(1, max(0, distance / max(refSpan, 700)))
+        if flipsFaceUp {
+            return max(0.088, 0.062 + 0.078 * u)
+        }
+        return 0.054 + 0.076 * u
+    }
+
+    static func schedule(
+        origin: SIMD2<Float>,
+        stage0: [(id: Int32, center: SIMD2<Float>)],
+        stage1: [(id: Int32, center: SIMD2<Float>)],
+        stage2: [(id: Int32, center: SIMD2<Float>)],
+        refSpan: Float
+    ) -> (entries: [Int32: (delay: Float, duration: Float, launchOrder: Int, stage: UInt8)], totalDuration: Float) {
+        let span = max(refSpan, 700)
+        let raw0 = stage0.map { ($0.id, rawCardDuration(distance: simd_distance(origin, $0.center), refSpan: span, flipsFaceUp: false)) }
+        let raw1 = stage1.map { ($0.id, rawCardDuration(distance: simd_distance(origin, $0.center), refSpan: span, flipsFaceUp: true)) }
+        let raw2 = stage2.map { ($0.id, rawCardDuration(distance: simd_distance(origin, $0.center), refSpan: span, flipsFaceUp: true)) }
+        let beat01: Float = (!raw0.isEmpty && !raw1.isEmpty) ? stageBeat : 0
+        let beat12: Float = ((!raw0.isEmpty || !raw1.isEmpty) && !raw2.isEmpty) ? stageBeat : 0
+        let rawTotal = raw0.reduce(0) { $0 + $1.1 }
+            + beat01
+            + raw1.reduce(0) { $0 + $1.1 }
+            + beat12
+            + raw2.reduce(0) { $0 + $1.1 }
+        let timeScale: Float = rawTotal > maxDealTotal ? (maxDealTotal / rawTotal) : 1.0
+
+        var entries: [Int32: (delay: Float, duration: Float, launchOrder: Int, stage: UInt8)] = [:]
+        entries.reserveCapacity(raw0.count + raw1.count + raw2.count)
+        var cursor: Float = 0
+        var launchIdx = 0
+        if !raw0.isEmpty {
+            for (id, raw) in raw0 {
+                let dur = raw * timeScale
+                entries[id] = (cursor, dur, launchIdx, 0)
+                cursor += dur
+                launchIdx += 1
+            }
+            cursor += beat01 * timeScale
+        }
+        if !raw1.isEmpty {
+            for (id, raw) in raw1 {
+                let dur = raw * timeScale
+                entries[id] = (cursor, dur, launchIdx, 1)
+                cursor += dur
+                launchIdx += 1
+            }
+            cursor += beat12 * timeScale
+        }
+        if !raw2.isEmpty {
+            for (id, raw) in raw2 {
+                let dur = raw * timeScale
+                entries[id] = (cursor, dur, launchIdx, 2)
+                cursor += dur
+                launchIdx += 1
+            }
+        }
+        return (entries, cursor)
+    }
+}
+
 /// Sound moments reported by the motion engine so card sounds can follow the picture.
 enum CardMotionSoundCue: Equatable, Sendable {
     /// A staggered card (initial deal) leaves its origin.
@@ -433,59 +501,14 @@ final class CardMotionEngine {
             stage1.sort { $0.order < $1.order }
             stage2.sort { $0.order < $1.order }
 
-            // Sequential card-by-card pacing with distance-proportional flight time:
-            // each next card leaves the stock only after the previous card has landed.
-            let refSpan = max(scene.canvasSize.x, 700)
-            func rawDuration(to target: SIMD2<Float>, flipsFaceUp: Bool) -> Float {
-                let dist = simd_distance(origin, target)
-                let u = min(1, max(0, dist / refSpan))
-                if flipsFaceUp {
-                    return max(0.088, 0.062 + 0.078 * u)
-                }
-                return 0.054 + 0.076 * u
-            }
-            let raw0 = stage0.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: false)) }
-            let raw1 = stage1.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: true)) }
-            let raw2 = stage2.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: true)) }
-            let beat01: Float = (!raw0.isEmpty && !raw1.isEmpty) ? 0.09 : 0
-            let beat12: Float = ((!raw0.isEmpty || !raw1.isEmpty) && !raw2.isEmpty) ? 0.09 : 0
-            let rawTotal = raw0.reduce(0) { $0 + $1.1 }
-                + beat01
-                + raw1.reduce(0) { $0 + $1.1 }
-                + beat12
-                + raw2.reduce(0) { $0 + $1.1 }
-            // Keep large deals (e.g. Spider 54 cards) snappy by scaling uniformly under 3.4 s.
-            let maxDealTotal: Float = 3.40
-            let timeScale: Float = rawTotal > maxDealTotal ? (maxDealTotal / rawTotal) : 1.0
-
-            var cursor: Float = 0
-            var launchIdx = 0
-            if !raw0.isEmpty {
-                for (id, raw) in raw0 {
-                    let dur = raw * timeScale
-                    dealSchedule[id] = (cursor, dur, launchIdx, 0)
-                    cursor += dur
-                    launchIdx += 1
-                }
-                cursor += beat01 * timeScale
-            }
-            if !raw1.isEmpty {
-                for (id, raw) in raw1 {
-                    let dur = raw * timeScale
-                    dealSchedule[id] = (cursor, dur, launchIdx, 1)
-                    cursor += dur
-                    launchIdx += 1
-                }
-                cursor += beat12 * timeScale
-            }
-            if !raw2.isEmpty {
-                for (id, raw) in raw2 {
-                    let dur = raw * timeScale
-                    dealSchedule[id] = (cursor, dur, launchIdx, 2)
-                    cursor += dur
-                    launchIdx += 1
-                }
-            }
+            let computed = DealAnimationTiming.schedule(
+                origin: origin,
+                stage0: stage0.map { ($0.id, $0.center) },
+                stage1: stage1.map { ($0.id, $0.center) },
+                stage2: stage2.map { ($0.id, $0.center) },
+                refSpan: scene.canvasSize.x
+            )
+            dealSchedule = computed.entries
         }
         // Automatic flights: cards already on the table whose target jumped (click moves,
         // auto-foundation, gather, undo). Staggered in layout order when several fly together.

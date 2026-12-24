@@ -2105,9 +2105,6 @@ final class AppModel {
     private func beginFreshDeal() {
         dealSerial += 1
         moveSoundClips = [:]
-        // A new deal cuts off whatever is still sounding, such as a victory fanfare, even when
-        // the new-deal sound itself is turned off.
-        sounds.stopPlayback()
         specialVictoryForCurrentDeal = false
         elapsed = 0
         resultRecorded = false
@@ -2121,8 +2118,78 @@ final class AppModel {
         reloadMoves()
         noteSolverPositionChanged()
         persist()
-        play("deal01")
+        // Deal audio takes top priority: smoothly fades out any playing sound (including victory
+        // fanfare), or stops playback if the deal sound is disabled, and syncs its duration to
+        // this game's exact deal animation length.
+        if !isReplaying || isAutoCompleting {
+            sounds.playDeal(duration: estimatedDealAnimationDuration())
+        } else {
+            sounds.stopPlayback()
+        }
         showCurrentGamePage()
+    }
+
+    /// Computes the exact initial-deal animation duration for the current game using the same
+    /// DealAnimationTiming schedule that CardMotionEngine runs on the Metal canvas.
+    func estimatedDealAnimationDuration() -> TimeInterval {
+        if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            return 0.55
+        }
+        let area = tableArea.width > 100 && tableArea.height > 100
+            ? tableArea
+            : CGSize(width: 1200, height: 800)
+        let geometry = layout(in: area)
+        let piles = game.state.piles
+        let talonIndex = game.layout.talon.first ?? piles.firstIndex { $0.kind == .talon }
+        let origin: SIMD2<Float>
+        if let talonIndex,
+           let slot = geometry.slots.first(where: { $0.pile == talonIndex }) {
+            origin = SIMD2(Float(slot.rect.midX), Float(slot.rect.midY))
+        } else if let talonIndex,
+                  let card = geometry.cards.first(where: { $0.pile == talonIndex }) {
+            origin = SIMD2(Float(card.rect.midX), Float(card.rect.midY))
+        } else {
+            origin = SIMD2(
+                Float(geometry.metrics.margin + geometry.metrics.width / 2),
+                Float(geometry.metrics.margin + geometry.metrics.height / 2)
+            )
+        }
+
+        var talonPiles = Set(game.layout.talon)
+        var wastePiles = Set(game.layout.waste)
+        for (index, pile) in piles.enumerated() {
+            if pile.kind == .talon { talonPiles.insert(index) }
+            if pile.kind == .waste { wastePiles.insert(index) }
+        }
+
+        var stage0: [(id: Int32, center: SIMD2<Float>)] = []
+        var stage1: [(id: Int32, center: SIMD2<Float>)] = []
+        var stage2: [(id: Int32, center: SIMD2<Float>)] = []
+        for frame in geometry.cards {
+            guard !talonPiles.contains(frame.pile) else { continue }
+            guard let card = card(at: frame) else { continue }
+            let center = SIMD2(Float(frame.rect.midX), Float(frame.rect.midY))
+            if wastePiles.contains(frame.pile) {
+                stage2.append((Int32(frame.cardID), center))
+            } else if !card.faceUp {
+                stage0.append((Int32(frame.cardID), center))
+            } else {
+                stage1.append((Int32(frame.cardID), center))
+            }
+        }
+        guard !(stage0.isEmpty && stage1.isEmpty && stage2.isEmpty) else {
+            return 0.55
+        }
+        let refSpan = Float(max(geometry.size.width, area.width))
+        let result = DealAnimationTiming.schedule(
+            origin: origin,
+            stage0: stage0,
+            stage1: stage1,
+            stage2: stage2,
+            refSpan: refSpan
+        )
+        // Small visual settle cushion (~60 ms) so the final landing beat hits right as the last card rests.
+        return TimeInterval(result.totalDuration) + 0.06
     }
 
     private func closeDeal() {
@@ -2983,6 +3050,8 @@ final class AppModel {
 
     /// The clip the last sound request started. Tests read it.
     var lastStartedSoundClip: PlayedClip? { sounds.lastStartedClip }
+    /// The exact duration of the last deal audio clip scheduled. Tests read it.
+    var lastDealAudioDuration: TimeInterval? { sounds.lastDealAudioDuration }
 
     /// The clip recorded for the move at an undo depth, which Undo plays backwards. Tests read it.
     func recordedSoundClip(atDepth depth: Int) -> PlayedClip? { moveSoundClips[depth] }

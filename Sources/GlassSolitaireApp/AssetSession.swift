@@ -99,16 +99,28 @@ final class SoundBoard {
 
     private var player: AVAudioPlayer?
     private var cachedPlayers: [URL: AVAudioPlayer] = [:]
+    private var cachedData: [URL: Data] = [:]
+    private var dealSegmentsCache: [URL: DealAudioSegments] = [:]
+    private var synthesizedDealCache: [String: Data] = [:]
     private var reversedPlayers: [URL: AVAudioPlayer] = [:]
     private var reversedData: [URL: Data] = [:]
     private var lastPlayed: [String: URL] = [:]
     private var lastPlayTime: [String: CFAbsoluteTime] = [:]
+    private var playbackGeneration: UInt64 = 0
+    private var pendingStartTask: Task<Void, Never>?
 
     /// What the most recent `play` call actually started, if anything.
     private(set) var lastStartedClip: PlayedClip?
+    /// Exact duration of the most recently scheduled deal clip (natural or duration-synced).
+    private(set) var lastDealAudioDuration: TimeInterval?
+    /// How many deal clips have successfully started playing (monotonic counter for tests).
+    private(set) var dealPlayCount = 0
 
     /// Stops the current clip and forgets the player that was playing it.
     func stopPlayback() {
+        playbackGeneration &+= 1
+        pendingStartTask?.cancel()
+        pendingStartTask = nil
         stopAllPlayers()
         player = nil
     }
@@ -138,6 +150,7 @@ final class SoundBoard {
     private func refreshVariations() {
         variations = pack == .casino ? casinoVariations : deckVariations
         cachedPlayers.removeAll()
+        synthesizedDealCache.removeAll()
         stopPlayback()
     }
 
@@ -201,6 +214,9 @@ final class SoundBoard {
     /// Plays an event. Returns the clip that started, or nil when nothing played.
     @discardableResult
     func play(_ name: String) -> PlayedClip? {
+        if name == "deal01" {
+            return playDeal(duration: nil)
+        }
         lastStartedClip = nil
         guard enabled else { return nil }
         let event = SoundEvent.forClipName(name)
@@ -216,10 +232,79 @@ final class SoundBoard {
         lastPlayTime[name] = now
         lastPlayed[name] = url
         guard let next = forwardPlayer(for: url) else { return nil }
-        start(next, volume: volume)
+        start(next, volume: volume, fallbackURL: url)
         let clip = PlayedClip(event: name, url: url)
         lastStartedClip = clip
         return clip
+    }
+
+    /// Top-priority deal playback: never throttled, cleanly fades out any currently sounding clip
+    /// without overlap, adapts the deal clip to match `duration` when supplied, and always creates
+    /// a fresh in-memory AVAudioPlayer so consecutive deals never drop audio on macOS CoreAudio.
+    @discardableResult
+    func playDeal(duration targetDuration: TimeInterval?) -> PlayedClip? {
+        lastStartedClip = nil
+        lastDealAudioDuration = nil
+        guard enabled, settings.settings(for: .deal01, pack: pack).enabled else {
+            stopPlayback()
+            return nil
+        }
+        guard let url = url(for: "deal01") else {
+            stopPlayback()
+            return nil
+        }
+        lastPlayed["deal01"] = url
+        lastPlayTime["deal01"] = CFAbsoluteTimeGetCurrent()
+        let volume = settings.effectiveVolume(for: .deal01, pack: pack)
+        guard let wavData = dealAudioData(for: url, targetDuration: targetDuration),
+              let next = try? AVAudioPlayer(data: wavData) else {
+            stopPlayback()
+            return nil
+        }
+        next.prepareToPlay()
+        lastDealAudioDuration = WAVFile.duration(wavData) ?? next.duration
+        dealPlayCount += 1
+        startPriorityDeal(next, volume: volume)
+        let clip = PlayedClip(event: "deal01", url: url)
+        lastStartedClip = clip
+        return clip
+    }
+
+    private func rawData(for url: URL) -> Data? {
+        if let cached = cachedData[url] { return cached }
+        guard Self.isAcceptableSound(at: url), let data = try? Data(contentsOf: url) else { return nil }
+        cachedData[url] = data
+        return data
+    }
+
+    private func dealAudioData(for url: URL, targetDuration: TimeInterval?) -> Data? {
+        guard let source = rawData(for: url) else { return nil }
+        guard let targetDuration, targetDuration.isFinite, targetDuration > 0 else {
+            return source
+        }
+        let clamped = min(DealAudioSynthesizer.maximumDuration, max(DealAudioSynthesizer.minimumDuration, targetDuration))
+        let bucketMs = Int((clamped * 20.0).rounded()) * 50
+        let cacheKey = "\(url.path)#\(bucketMs)"
+        if let cached = synthesizedDealCache[cacheKey] {
+            return cached
+        }
+        let seg: DealAudioSegments?
+        if let existing = dealSegmentsCache[url] {
+            seg = existing
+        } else if let analyzed = DealAudioSynthesizer.analyze(source) {
+            dealSegmentsCache[url] = analyzed
+            seg = analyzed
+        } else {
+            seg = nil
+        }
+        guard let synthesized = DealAudioSynthesizer.synthesize(from: source, targetDuration: clamped, segments: seg) else {
+            return source
+        }
+        if synthesizedDealCache.count >= 24 {
+            synthesizedDealCache.removeAll()
+        }
+        synthesizedDealCache[cacheKey] = synthesized
+        return synthesized
     }
 
     /// Plays the Settings preview of an event at master volume times the event volume.
@@ -305,14 +390,64 @@ final class SoundBoard {
     /// Single voice: only one clip is ever audible. Before a new clip starts, every player the
     /// board owns (forward and reversed copies) is stopped, so a clip whose reference was lost,
     /// or the same clip retriggered, never keeps sounding under the next one.
-    private func start(_ next: AVAudioPlayer, volume: Double) {
+    private func start(_ next: AVAudioPlayer, volume: Double, fallbackURL: URL? = nil) {
+        playbackGeneration &+= 1
+        pendingStartTask?.cancel()
+        pendingStartTask = nil
         stopAllPlayers()
+        let clampedVolume = Float(SoundSettings.clampVolume(volume))
         next.currentTime = 0
+        next.prepareToPlay()
         peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
-        next.volume = Float(SoundSettings.clampVolume(volume))
+        next.volume = clampedVolume
         player = next
-        next.play()
+        if !next.play(), let fallbackURL, let data = rawData(for: fallbackURL), let fresh = try? AVAudioPlayer(data: data) {
+            fresh.volume = clampedVolume
+            fresh.prepareToPlay()
+            cachedPlayers[fallbackURL] = fresh
+            player = fresh
+            _ = fresh.play()
+        }
         peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
+    }
+
+    /// Starts a top-priority deal player. If another clip is currently audible, applies a brief
+    /// 25 ms fade-out before stopping it and starting the deal so there is never a click/pop or
+    /// more than one sounding voice at a time.
+    private func startPriorityDeal(_ next: AVAudioPlayer, volume: Double) {
+        playbackGeneration &+= 1
+        let gen = playbackGeneration
+        pendingStartTask?.cancel()
+        pendingStartTask = nil
+        let clampedVolume = Float(SoundSettings.clampVolume(volume))
+
+        if let active = player, active.isPlaying {
+            // Stop any other stray cached players immediately, then softly fade the active voice.
+            for cached in cachedPlayers.values where cached !== active && cached.isPlaying { cached.stop() }
+            for cached in reversedPlayers.values where cached !== active && cached.isPlaying { cached.stop() }
+            active.setVolume(0, fadeDuration: 0.025)
+            pendingStartTask = Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(26))
+                guard let self, self.playbackGeneration == gen else { return }
+                self.pendingStartTask = nil
+                active.stop()
+                self.stopAllPlayers()
+                next.currentTime = 0
+                next.volume = clampedVolume
+                next.prepareToPlay()
+                self.player = next
+                _ = next.play()
+                self.peakPlayingPlayerCount = max(self.peakPlayingPlayerCount, self.playingPlayerCount)
+            }
+        } else {
+            stopAllPlayers()
+            next.currentTime = 0
+            next.volume = clampedVolume
+            next.prepareToPlay()
+            player = next
+            _ = next.play()
+            peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
+        }
     }
 
     private func stopAllPlayers() {

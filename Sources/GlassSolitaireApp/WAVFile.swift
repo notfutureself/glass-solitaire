@@ -2,7 +2,7 @@ import Foundation
 
 /// Reads and rewrites uncompressed PCM WAV data.
 enum WAVFile {
-    struct Format: Equatable {
+    struct Format: Equatable, Sendable {
         var audioFormat: UInt16
         var channels: Int
         var sampleRate: UInt32
@@ -73,6 +73,39 @@ enum WAVFile {
     static func frameCount(_ data: Data) -> Int? {
         guard let format = parse(data) else { return nil }
         return format.dataRange.count / format.blockAlign
+    }
+
+    static func duration(_ data: Data) -> TimeInterval? {
+        guard let format = parse(data), format.sampleRate > 0 else { return nil }
+        let frames = format.dataRange.count / format.blockAlign
+        return Double(frames) / Double(format.sampleRate)
+    }
+
+    /// Encodes interleaved 16-bit signed PCM samples into a standard RIFF WAVE buffer.
+    static func encodePCM16(samples: [Int16], channels: Int, sampleRate: UInt32) -> Data {
+        let align = channels * 2
+        let payloadBytes = samples.count * 2
+        var out = Data()
+        out.reserveCapacity(44 + payloadBytes)
+        func append32(_ v: UInt32) { withUnsafeBytes(of: v.littleEndian) { out.append(contentsOf: $0) } }
+        func append16(_ v: UInt16) { withUnsafeBytes(of: v.littleEndian) { out.append(contentsOf: $0) } }
+        out.append(contentsOf: Array("RIFF".utf8))
+        append32(UInt32(36 + payloadBytes))
+        out.append(contentsOf: Array("WAVE".utf8))
+        out.append(contentsOf: Array("fmt ".utf8))
+        append32(16)
+        append16(1)
+        append16(UInt16(channels))
+        append32(sampleRate)
+        append32(sampleRate * UInt32(align))
+        append16(UInt16(align))
+        append16(16)
+        out.append(contentsOf: Array("data".utf8))
+        append32(UInt32(payloadBytes))
+        samples.withUnsafeBytes { raw in
+            out.append(contentsOf: raw)
+        }
+        return out
     }
 
     /// The same clip played backwards: sample frames in reverse order, each frame's channels kept

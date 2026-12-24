@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import GlassSolitaireEngine
@@ -539,5 +540,121 @@ private extension MoveAction {
         }
         let clip = try #require(model.lastStartedSoundClip)
         #expect(clip.event == "gamewon" || clip.event == "gamewonSpecial")
+    }
+}
+
+
+@Suite(.serialized) @MainActor struct DynamicDealAudioTests {
+    @Test func consecutiveRapidDealsNeverDropAudioAndTakePriority() async throws {
+        let board = makeBoard()
+        // Interrupting an active victory fanfare gives deal top priority without ever exceeding one voice.
+        board.preview(.specialVictory)
+        await SingleVoiceSoundTests.settle()
+        let first = board.playDeal(duration: 2.4)
+        #expect(first?.event == "deal01")
+        #expect(board.dealPlayCount == 1)
+        #expect(board.playingPlayerCount <= 1)
+
+        // Rapid consecutive deals (< 55 ms apart) must never be throttled or dropped.
+        for i in 2...8 {
+            let clip = board.playDeal(duration: 1.5 + Double(i) * 0.25)
+            #expect(clip?.event == "deal01", "Deal \(i) should never be dropped")
+            #expect(board.dealPlayCount == i)
+            #expect(board.playingPlayerCount <= 1)
+        }
+        await SingleVoiceSoundTests.settle()
+        #expect(board.playingPlayerCount <= 1)
+        #expect(board.peakPlayingPlayerCount <= 1)
+        board.stopPlayback()
+        #expect(board.playingPlayerCount == 0)
+    }
+
+    @Test func dealAudioSynthesizerAdaptsShortMediumAndLongDealsCleanly() throws {
+        let deck = try #require(DeckSounds.locate())
+        let casino = try #require(CasinoSounds.locate())
+        let urls = [
+            deck.appendingPathComponent("deal01-4-full-deal.wav"),
+            deck.appendingPathComponent("deal01-3-dealing-long.wav"),
+            deck.appendingPathComponent("deal01-1-card-deal.wav"),
+            casino.appendingPathComponent("card-fan-1.wav"),
+            casino.appendingPathComponent("cards-pack-take-out-1.wav"),
+            casino.appendingPathComponent("cards-pack-take-out-2.wav"),
+        ]
+        // Short (~1.0 s / ~12 cards), medium (~2.3 s / ~28 cards), long (4.0 s / 52 cards), very long (6.0 s / 104 cards).
+        let targets: [TimeInterval] = [1.0, 2.3, 4.0, 6.0]
+
+        for url in urls {
+            let source = try Data(contentsOf: url)
+            let segments = try #require(DealAudioSynthesizer.analyze(source), "\(url.lastPathComponent)")
+            #expect(segments.loopEndFrame > segments.loopStartFrame)
+            #expect(segments.tailStartFrame < segments.totalFrames)
+
+            for target in targets {
+                let rendered = try #require(
+                    DealAudioSynthesizer.synthesize(from: source, targetDuration: target, segments: segments),
+                    "\(url.lastPathComponent) @ \(target)s"
+                )
+                let format = try #require(WAVFile.parse(rendered))
+                #expect(format.channels == 2)
+                #expect(format.bitsPerSample == 16)
+                #expect(format.sampleRate == 44100)
+
+                let actualDuration = try #require(WAVFile.duration(rendered))
+                #expect(abs(actualDuration - target) <= 0.05, "\(url.lastPathComponent) @ \(target)s got \(actualDuration)s")
+
+                let pcm = samples(rendered)
+                #expect(!pcm.isEmpty)
+                // Edge fades ensure the start and end sit right at zero (no start/stop clicks).
+                #expect(abs(Int(pcm[0])) <= 16)
+                #expect(abs(Int(pcm[pcm.count - 1])) <= 16)
+                // Output must contain real audio energy (never silent).
+                let peak = pcm.reduce(0) { max($0, abs(Int($1))) }
+                #expect(peak > 500, "\(url.lastPathComponent) @ \(target)s was unexpectedly quiet")
+            }
+        }
+    }
+
+    @Test func appModelSyncsDealAudioDurationToShortMediumAndLongGames() async throws {
+        await AppKitTurnstile.enter()
+        defer { AppKitTurnstile.leave() }
+        let directory = tempDir("synced-deal-duration")
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = AppModel(storeDirectory: directory)
+        model.updateTableArea(CGSize(width: 1200, height: 800))
+
+        // Medium deal: Klondike (28 dealt cards, initial game)
+        model.newDeal()
+        let medAnim = model.estimatedDealAnimationDuration()
+        let medAudio = try #require(model.lastDealAudioDuration)
+        #expect(abs(medAudio - medAnim) <= 0.06)
+
+        // Short deal: Aces Up (4 dealt cards)
+        model.selectGame("aces-up")
+        let shortAnim = model.estimatedDealAnimationDuration()
+        let shortAudio = try #require(model.lastDealAudioDuration)
+        #expect(abs(shortAudio - shortAnim) <= 0.06)
+
+        // Full-deck deal: Baker's Dozen (52 dealt cards)
+        model.selectGame("bakers-dozen")
+        let longAnim = model.estimatedDealAnimationDuration()
+        let longAudio = try #require(model.lastDealAudioDuration)
+        #expect(abs(longAudio - longAnim) <= 0.06)
+
+        if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+            #expect(shortAudio < medAudio)
+            #expect(medAudio < longAudio)
+        }
+    }
+
+    @Test func stoppingPlaybackDuringDealFadeCancelsPendingStart() async throws {
+        let board = makeBoard()
+        board.preview(.specialVictory)
+        await SingleVoiceSoundTests.settle()
+        _ = board.playDeal(duration: 2.5)
+        // Immediately stop while the 25 ms fade-out handoff is in flight.
+        board.stopPlayback()
+        #expect(board.playingPlayerCount == 0)
+        await SingleVoiceSoundTests.settle()
+        #expect(board.playingPlayerCount == 0)
     }
 }
