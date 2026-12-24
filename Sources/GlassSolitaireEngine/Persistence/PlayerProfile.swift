@@ -1,0 +1,391 @@
+import Foundation
+#if canImport(Metal)
+import Metal
+#endif
+
+/// Which card-handling samples the table plays. Deck ("Baralho") is the default for new players.
+public enum CardSoundSet: String, Codable, Equatable, Sendable, CaseIterable {
+    /// The bundled CC0 card recordings in `DeckSounds`.
+    case deck
+    /// Kenney Casino Audio clips bundled with the native app.
+    case casino
+
+    /// Older builds saved `"classic"` for legacy sound samples, which are no longer bundled.
+    /// That choice, and any unknown value, reads as Deck so the table never looks for a missing file.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = raw == CardSoundSet.casino.rawValue ? .casino : .deck
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
+}
+
+/// Legacy card motion choice. The table now always draws solid overlap: the card underneath
+/// stays fully drawn and the moving card comes over it and covers it. The fade choice was removed;
+/// this type only remains so profiles saved by older builds still decode.
+public enum CardMotionStyle: String, Codable, Equatable, Sendable, CaseIterable {
+    /// Legacy value from older profiles. Read as solid overlap.
+    case fade
+    /// The card underneath stays fully drawn. The other card comes over it and covers it.
+    case overlap
+}
+
+/// How far apart cascade cards fan down a column. Normal is the original layout.
+public enum CardSpacing: String, Codable, Equatable, Sendable, CaseIterable {
+    case compact
+    case normal
+    case relaxed
+
+    /// Multiplier applied to the face-up and face-down fan offsets.
+    public var fanFactor: Double {
+        switch self {
+        case .compact: 0.7
+        case .normal: 1
+        case .relaxed: 1.35
+        }
+    }
+}
+
+/// Internal light color of the Frisco Liquid Glass deck.
+public enum FriscoGlowColor: String, Codable, Equatable, Sendable, CaseIterable {
+    /// Warm sunlit yellow (default, #F5DF4D).
+    case goldenGate
+    /// Soft sea-glass cyan (#87CED2).
+    case theBay
+    /// Frosted pearl white (#F0EEE9).
+    case fogCity
+    /// User-chosen custom hex / ColorPicker color.
+    case custom
+
+    public static let defaultCustomHex = "#F5DF4D"
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case "goldenGate", "solar":
+            self = .goldenGate
+        case "theBay", "seaGlass", "aqua":
+            self = .theBay
+        case "fogCity", "cloud":
+            self = .fogCity
+        case "custom":
+            self = .custom
+        default:
+            self = .goldenGate
+        }
+    }
+
+    public var localizationKey: String {
+        switch self {
+        case .goldenGate: "settings.friscoGlow.goldenGate"
+        case .theBay: "settings.friscoGlow.theBay"
+        case .fogCity: "settings.friscoGlow.fogCity"
+        case .custom: "settings.friscoGlow.custom"
+        }
+    }
+
+    /// Core internal light, sRGB 0...1 (for .custom, uses defaultCustomHex; prefer coreSRGB(customHex:)).
+    public var coreSRGB: SIMD3<Float> {
+        switch self {
+        case .goldenGate: SIMD3(245 / 255, 223 / 255, 77 / 255)
+        case .theBay: SIMD3(135 / 255, 206 / 255, 210 / 255)
+        case .fogCity: SIMD3(240 / 255, 238 / 255, 233 / 255)
+        case .custom: Self.customCoreSRGB(fromHex: Self.defaultCustomHex)
+        }
+    }
+
+    /// Bright highlight of the internal light, sRGB 0...1 (for .custom, uses defaultCustomHex; prefer highlightSRGB(customHex:)).
+    public var highlightSRGB: SIMD3<Float> {
+        switch self {
+        case .goldenGate: SIMD3(1, 245 / 255, 184 / 255)
+        case .theBay: SIMD3(204 / 255, 245 / 255, 247 / 255)
+        case .fogCity: SIMD3(1, 1, 1)
+        case .custom: Self.customHighlightSRGB(fromHex: Self.defaultCustomHex)
+        }
+    }
+
+    /// Core internal light resolved with the profile custom hex when .custom is selected.
+    public func coreSRGB(customHex: String) -> SIMD3<Float> {
+        switch self {
+        case .custom: Self.customCoreSRGB(fromHex: customHex)
+        default: coreSRGB
+        }
+    }
+
+    /// Highlight internal light resolved with the profile custom hex when .custom is selected.
+    public func highlightSRGB(customHex: String) -> SIMD3<Float> {
+        switch self {
+        case .custom: Self.customHighlightSRGB(fromHex: customHex)
+        default: highlightSRGB
+        }
+    }
+
+    /// Normalizes #RRGGBB or RRGGBB (case-insensitive, trimmed) into uppercase #RRGGBB.
+    public static func normalizeHex(_ raw: String) -> String? {
+        var s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if s.hasPrefix("#") { s.removeFirst() }
+        guard s.count == 6, s.allSatisfy({ $0.isHexDigit }) else { return nil }
+        return "#\(s.uppercased())"
+    }
+
+    /// Parses #RRGGBB or RRGGBB into sRGB components in 0...1.
+    public static func srgb(fromHex raw: String) -> SIMD3<Float>? {
+        guard let norm = normalizeHex(raw) else { return nil }
+        let hex = String(norm.dropFirst())
+        guard let value = UInt32(hex, radix: 16) else { return nil }
+        let r = Float((value >> 16) & 0xFF) / 255.0
+        let g = Float((value >> 8) & 0xFF) / 255.0
+        let b = Float(value & 0xFF) / 255.0
+        return SIMD3(r, g, b)
+    }
+
+    /// Formats sRGB components in 0...1 as uppercase #RRGGBB.
+    public static func hex(fromSRGB c: SIMD3<Float>) -> String {
+        let r = Int((min(max(c.x, 0), 1) * 255).rounded())
+        let g = Int((min(max(c.y, 0), 1) * 255).rounded())
+        let b = Int((min(max(c.z, 0), 1) * 255).rounded())
+        return String(format: "#%02X%02X%02X", r, g, b)
+    }
+
+    /// Derives a luminous glass core sRGB color from a custom hex, with a gentle luminance floor
+    /// so even very dark picked colors still produce a clean tinted glow instead of muddy black.
+    public static func customCoreSRGB(fromHex raw: String) -> SIMD3<Float> {
+        guard let c = srgb(fromHex: raw) else { return FriscoGlowColor.goldenGate.coreSRGB }
+        let peak = max(c.x, max(c.y, c.z))
+        if peak < 0.28 {
+            let lift = (0.28 - peak) * 0.65
+            return SIMD3(min(c.x + lift, 1), min(c.y + lift, 1), min(c.z + lift, 1))
+        }
+        return c
+    }
+
+    /// Derives a soft luminous highlight sRGB color from a custom hex, matching the highlight
+    /// lift proportion of the curated presets.
+    public static func customHighlightSRGB(fromHex raw: String) -> SIMD3<Float> {
+        let core = customCoreSRGB(fromHex: raw)
+        let white = SIMD3<Float>(1, 1, 1)
+        return core + (white - core) * 0.52
+    }
+}
+
+/// Statistics, favorites, the deal number last chosen for each game, the interface language,
+/// and the optional cardset, table, sound, hint, and motion choices.
+public struct PlayerProfile: Codable, Equatable, Sendable {
+    public var stats: [String: GameStats]
+    public var favorites: [String]
+    public var dealNumbers: [String: Int]
+    public var language: AppLanguage
+    /// `builtin` keeps the canvas cards. `classic` selects the bundled Classic deck.
+    /// Any other value is a discovered cardset directory name.
+    public var cardsetID: String
+    /// `felt.<name>` selects a built-in felt. `tile.<relative path>` selects a file under `data/tiles`.
+    public var tableID: String
+    public var soundEnabled: Bool
+    /// Deck plays the bundled CC0 card recordings. Casino plays the Kenney clips.
+    public var soundSet: CardSoundSet
+    /// Master volume, reversed undo, and the per-event choices.
+    public var soundSettings: SoundSettings
+    /// Orange outlines on legal places while a card is selected. A hint the player asks for is separate.
+    public var automaticHints: Bool
+    /// Background winnability check for games that finished inside the automatic budget.
+    public var automaticSolver: Bool
+    /// Always `.overlap`. Kept so older saved profiles keep their key; a stored `"fade"` reads as overlap.
+    /// Cascade fan spacing. Compact fits long Spider and Klondike columns; relaxed shows more of each card.
+    public var cardSpacing: CardSpacing
+    /// Default Ray Tracing preference for fresh profiles: enabled on Macs whose GPU supports
+    /// Metal ray tracing, disabled otherwise.
+    public static var defaultRayTracingEnabled: Bool {
+        #if canImport(Metal)
+        MTLCreateSystemDefaultDevice()?.supportsRaytracing ?? false
+        #else
+        false
+        #endif
+    }
+
+    /// Frisco internal light color.
+    public var friscoGlow: FriscoGlowColor
+    /// User-chosen hex color (#RRGGBB) used when friscoGlow == .custom.
+    public var friscoCustomGlowHex: String
+    /// Frisco hardware ray tracing (soft shadows, glass reflections, caustics).
+    public var friscoRayTracing: Bool
+    /// File name (inside the app's Application Support folder) of the player's own table
+    /// background image, a HEIC or JPEG copied there by "Choose Image from Mac…". nil uses the felt.
+    public var customTableBackground: String?
+    public var cardMotion: CardMotionStyle {
+        get { .overlap }
+        set { _ = newValue }
+    }
+
+    public init(
+        stats: [String: GameStats] = [:],
+        favorites: [String] = [],
+        dealNumbers: [String: Int] = [:],
+        language: AppLanguage = .system,
+        cardsetID: String = AppearanceID.defaultCardset,
+        tableID: String = AppearanceID.defaultTable,
+        soundEnabled: Bool = true,
+        soundSet: CardSoundSet = .deck,
+        soundSettings: SoundSettings = SoundSettings(),
+        automaticHints: Bool = true,
+        automaticSolver: Bool = false,
+        cardSpacing: CardSpacing = .relaxed,
+        friscoGlow: FriscoGlowColor = .goldenGate,
+        friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
+        friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
+        customTableBackground: String? = nil,
+        cardMotion: CardMotionStyle = .overlap
+    ) {
+        self.stats = stats
+        self.favorites = favorites
+        self.dealNumbers = dealNumbers
+        self.language = language
+        self.cardsetID = cardsetID
+        self.tableID = tableID
+        self.soundEnabled = soundEnabled
+        self.soundSet = soundSet
+        self.soundSettings = soundSettings
+        self.automaticHints = automaticHints
+        self.automaticSolver = automaticSolver
+        self.cardSpacing = cardSpacing
+        self.friscoGlow = friscoGlow
+        self.friscoCustomGlowHex = FriscoGlowColor.normalizeHex(friscoCustomGlowHex)
+            ?? FriscoGlowColor.defaultCustomHex
+        self.friscoRayTracing = friscoRayTracing
+        self.customTableBackground = customTableBackground
+        self.cardMotion = .overlap
+        _ = cardMotion
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case stats
+        case favorites
+        case dealNumbers
+        case language
+        case cardsetID
+        case tableID
+        case soundEnabled
+        case soundSet
+        case soundSettings
+        case automaticHints
+        case automaticSolver
+        case cardMotion
+        case cardMotionStyle
+        case cardSpacing
+        case friscoGlow
+        case friscoCustomGlowHex
+        case friscoRayTracing
+        case customTableBackground
+        // Legacy keys from earlier builds (read-only migration)
+        case legacySanFranciscoGlow = "sanFranciscoGlow"
+        case legacySanFranciscoCustomGlowHex = "sanFranciscoCustomGlowHex"
+        case legacySanFranciscoRayTracing = "sanFranciscoRayTracing"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        stats = try container.decodeIfPresent([String: GameStats].self, forKey: .stats) ?? [:]
+        favorites = try container.decodeIfPresent([String].self, forKey: .favorites) ?? []
+        dealNumbers = try container.decodeIfPresent([String: Int].self, forKey: .dealNumbers) ?? [:]
+        language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
+        let rawCardset = try container.decodeIfPresent(String.self, forKey: .cardsetID) ?? AppearanceID.defaultCardset
+        cardsetID = AppearanceID.migrateLegacyCardsetID(rawCardset)
+        tableID = try container.decodeIfPresent(String.self, forKey: .tableID) ?? AppearanceID.defaultTable
+        soundEnabled = try container.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
+        soundSet = (try? container.decodeIfPresent(CardSoundSet.self, forKey: .soundSet)) ?? .deck
+        soundSettings = (try? container.decodeIfPresent(SoundSettings.self, forKey: .soundSettings)) ?? SoundSettings()
+        automaticHints = try container.decodeIfPresent(Bool.self, forKey: .automaticHints) ?? true
+        automaticSolver = try container.decodeIfPresent(Bool.self, forKey: .automaticSolver) ?? false
+        // Missing or unknown values fall back to the default spacing, Relaxed (Amplo).
+        // A profile that saved a spacing keeps that choice.
+        cardSpacing = (try? container.decodeIfPresent(CardSpacing.self, forKey: .cardSpacing)) ?? .relaxed
+        let decodedGlow = (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .friscoGlow))
+            ?? (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .legacySanFranciscoGlow))
+        friscoGlow = decodedGlow ?? .goldenGate
+        let decodedHex = (try? container.decodeIfPresent(String.self, forKey: .friscoCustomGlowHex))
+            ?? (try? container.decodeIfPresent(String.self, forKey: .legacySanFranciscoCustomGlowHex))
+            ?? nil
+        friscoCustomGlowHex = decodedHex.flatMap(FriscoGlowColor.normalizeHex)
+            ?? FriscoGlowColor.defaultCustomHex
+        let decodedRT = (try? container.decodeIfPresent(Bool.self, forKey: .friscoRayTracing))
+            ?? (try? container.decodeIfPresent(Bool.self, forKey: .legacySanFranciscoRayTracing))
+        friscoRayTracing = decodedRT ?? PlayerProfile.defaultRayTracingEnabled
+        let customBackground = (try? container.decodeIfPresent(String.self, forKey: .customTableBackground)) ?? nil
+        customTableBackground = customBackground.flatMap { name in
+            // Only a plain file name inside the app folder is accepted.
+            guard !name.isEmpty, !name.contains("/"), !name.contains("..") else { return nil }
+            return name
+        }
+        // Older builds saved "fade" (or used the key cardMotionStyle). Both read without error,
+        // and the table always uses solid overlap now.
+        if (try? container.decodeIfPresent(String.self, forKey: .cardMotion)) == nil {
+            _ = try? container.decodeIfPresent(String.self, forKey: .cardMotionStyle)
+        }
+        cardMotion = .overlap
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(stats, forKey: .stats)
+        try container.encode(favorites, forKey: .favorites)
+        try container.encode(dealNumbers, forKey: .dealNumbers)
+        try container.encode(language, forKey: .language)
+        try container.encode(cardsetID, forKey: .cardsetID)
+        try container.encode(tableID, forKey: .tableID)
+        try container.encode(soundEnabled, forKey: .soundEnabled)
+        try container.encode(soundSet, forKey: .soundSet)
+        try container.encode(soundSettings, forKey: .soundSettings)
+        try container.encode(automaticHints, forKey: .automaticHints)
+        try container.encode(automaticSolver, forKey: .automaticSolver)
+        try container.encode(cardSpacing, forKey: .cardSpacing)
+        try container.encode(friscoGlow, forKey: .friscoGlow)
+        try container.encode(friscoCustomGlowHex, forKey: .friscoCustomGlowHex)
+        try container.encode(friscoRayTracing, forKey: .friscoRayTracing)
+        try container.encodeIfPresent(customTableBackground, forKey: .customTableBackground)
+        try container.encode(CardMotionStyle.overlap, forKey: .cardMotion)
+    }
+
+    public func isFavorite(_ gameID: String) -> Bool {
+        favorites.contains(gameID)
+    }
+
+    /// Appends a new favorite. Toggling an existing favorite removes it and keeps the rest in order.
+    public mutating func toggleFavorite(_ gameID: String) {
+        if let index = favorites.firstIndex(of: gameID) {
+            favorites.remove(at: index)
+        } else {
+            favorites.append(gameID)
+        }
+    }
+
+    public func dealNumber(for gameID: String) -> Int {
+        DealNumberLimits.clamp(dealNumbers[gameID] ?? 1)
+    }
+
+    public mutating func noteDeal(_ number: Int, for gameID: String) {
+        dealNumbers[gameID] = DealNumberLimits.clamp(number)
+    }
+
+    /// Brings deal numbers restored from a saved profile into the allowed range.
+    public mutating func clampDealNumbers() {
+        for (id, number) in dealNumbers {
+            dealNumbers[id] = DealNumberLimits.clamp(number)
+        }
+    }
+
+    public mutating func noteResult(gameID: String, won: Bool, moves: Int, seconds: Double) {
+        var record = stats[gameID] ?? GameStats()
+        if won {
+            record.recordWin(moves: moves, seconds: seconds)
+        } else {
+            record.recordLoss()
+        }
+        stats[gameID] = record
+    }
+
+    public func stats(for gameID: String) -> GameStats {
+        stats[gameID] ?? GameStats()
+    }
+}

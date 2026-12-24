@@ -1,0 +1,175 @@
+import Foundation
+import GlassSolitaireEngine
+
+extension AppModel {
+    var solvableDealsAvailable: Bool {
+        SolvableDealGames.includes(game.metadata.id) && !mergedSolvableDeals.isEmpty
+    }
+
+    var currentDealStartedSolvable: Bool {
+        knownSolvableDealSet(for: game.metadata.id).contains(game.state.dealNumber)
+    }
+
+    var mergedSolvableDeals: [Int] {
+        knownSolvableDeals(for: game.metadata.id)
+    }
+
+    func invalidateSolvableDealCache() {
+        cachedMergedSolvableDeals.removeAll(keepingCapacity: true)
+        cachedMergedSolvableSets.removeAll(keepingCapacity: true)
+    }
+
+    func knownSolvableDeals(for gameID: String) -> [Int] {
+        if let cached = cachedMergedSolvableDeals[gameID] {
+            return cached
+        }
+        let merged = SolvableDealList.merged(
+            [bundledSolvableDeals[gameID] ?? SolvableDealList(gameID: gameID),
+             localSolvableDeals[gameID] ?? SolvableDealList(gameID: gameID)],
+            gameID: gameID
+        ).deals
+        solvableDealMergeCount += 1
+        cachedMergedSolvableDeals[gameID] = merged
+        cachedMergedSolvableSets[gameID] = Set(merged)
+        return merged
+    }
+
+    func knownSolvableDealSet(for gameID: String) -> Set<Int> {
+        if let cached = cachedMergedSolvableSets[gameID] {
+            return cached
+        }
+        _ = knownSolvableDeals(for: gameID)
+        return cachedMergedSolvableSets[gameID] ?? []
+    }
+
+    func knownSolvableCount(for gameID: String) -> Int {
+        knownSolvableDeals(for: gameID).count
+    }
+
+    func solvableStartedText() -> String? {
+        guard currentDealStartedSolvable else { return nil }
+        return text("solvable.started")
+    }
+
+    func solvableSearchStatusText() -> String? {
+        if solvableSearchRunning {
+            return StringCatalog.format(
+                "solvable.searching",
+                catalogLanguage,
+                solvableSearchDeal,
+                solvableSearchFound
+            )
+        }
+        if solvableSearchFound > 0, solvableSearchStopped {
+            return StringCatalog.format("solvable.stopped", catalogLanguage, solvableSearchFound)
+        }
+        return nil
+    }
+
+    func loadSolvableDeals() {
+        var bundled: [String: SolvableDealList] = [:]
+        var local: [String: SolvableDealList] = [:]
+        for id in SolvableDealGames.ids {
+            bundled[id] = SolvableDealStore.loadBundled(gameID: id)
+            local[id] = SolvableDealStore.loadLocal(gameID: id, storeDirectory: store.directory)
+        }
+        bundledSolvableDeals = bundled
+        localSolvableDeals = local
+    }
+
+    func newSolvableDeal() {
+        guard !isReplaying, solvableDealsAvailable else { return }
+        guard solverAllows(.solvableDeal) else { return }
+        performNewSolvableDeal()
+    }
+
+    func performNewSolvableDeal() {
+        guard solvableDealsAvailable else { return }
+        guard let number = SolvableDealStore.nextDeal(after: game.state.dealNumber, in: mergedSolvableDeals) else { return }
+        dealField = String(number)
+        performCommitDealField(number)
+    }
+
+    /// Opens the Find Solvable Deals sheet, bringing the game window back first if it was closed.
+    func presentSolvableSearch() {
+        GameWindows.reopen()
+        sidebarPage = .current
+        currentSection = .solver
+        showSolvableSearch = true
+    }
+
+    func startSolvableSearch() {
+        guard SolvableDealGames.includes(game.metadata.id) else { return }
+        guard !solvableSearchRunning else { return }
+        let minutes = min(30, max(1, solvableSearchMinutes))
+        solvableSearchMinutes = minutes
+        let gameID = game.metadata.id
+        let storeDirectory = store.directory
+        var local = localSolvableDeals[gameID] ?? SolvableDealStore.loadLocal(gameID: gameID, storeDirectory: storeDirectory)
+        let bundled = bundledSolvableDeals[gameID] ?? SolvableDealStore.loadBundled(gameID: gameID)
+        // Continue after deals the bundled list already checked, and after this Mac's own search.
+        local.nextDeal = max(local.nextDeal, bundled.nextDeal, 1)
+        let known = Set(bundled.deals)
+        let control = SolverControl()
+        solvableSearchControl = control
+        solvableSearchRunning = true
+        solvableSearchStopped = false
+        solvableSearchFound = SolvableDealList.merged([bundled, local], gameID: gameID).deals.count
+        solvableSearchDeal = local.nextDeal
+        solvableSearchGameID = gameID
+        let search = local
+        solvableSearchTask = Task { [weak self] in
+            let outcome = await Task.detached(priority: .utility) {
+                SolvableDealSearch.run(
+                    gameID: gameID,
+                    existing: search,
+                    limits: SolvableDealSearch.Limits(timeLimit: TimeInterval(minutes * 60), startDeal: 1),
+                    budget: SolvableDealSearch.generationBudget,
+                    control: control,
+                    known: known,
+                    persist: { list in
+                        try? SolvableDealStore.saveLocal(list, storeDirectory: storeDirectory)
+                    },
+                    progress: { progress in
+                        Task { @MainActor in
+                            self?.noteSolvableSearch(progress)
+                        }
+                    }
+                )
+            }.value
+            try? SolvableDealStore.saveLocal(outcome.list, storeDirectory: storeDirectory)
+            self?.finishSolvableSearch(outcome, gameID: gameID)
+        }
+    }
+
+    func stopSolvableSearch() {
+        solvableSearchControl?.cancel()
+        solvableSearchTask?.cancel()
+    }
+
+    /// Called when the app is quitting so a search in flight keeps what it already wrote.
+    func stopSolvableSearchForQuit() {
+        stopSolvableSearch()
+    }
+
+    func noteSolvableSearch(_ progress: SolvableDealSearch.Progress) {
+        guard solvableSearchRunning, progress.gameID == solvableSearchGameID else { return }
+        solvableSearchDeal = progress.dealNumber
+        if progress.verdict == .winnable {
+            localSolvableDeals[progress.gameID] = SolvableDealStore.loadLocal(
+                gameID: progress.gameID,
+                storeDirectory: store.directory
+            )
+        }
+        solvableSearchFound = knownSolvableCount(for: progress.gameID)
+    }
+
+    func finishSolvableSearch(_ outcome: SolvableDealSearch.Outcome, gameID: String) {
+        localSolvableDeals[gameID] = outcome.list
+        solvableSearchRunning = false
+        solvableSearchStopped = true
+        solvableSearchFound = knownSolvableCount(for: gameID)
+        solvableSearchControl = nil
+        solvableSearchTask = nil
+    }
+}

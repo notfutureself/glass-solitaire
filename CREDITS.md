@@ -1,0 +1,63 @@
+# Credits
+
+## Solitaire Heritage & Inspiration
+
+**Glass Solitaire** is an original native macOS solitaire application written from scratch in Swift, SwiftUI, and Metal 3. Its catalog of 220 solitaire games and rule heritage were inspired by **PySolFC** — we gratefully acknowledge the PySolFC community and its authors for preserving and documenting hundreds of patience games over decades:
+
+- PySolFC: https://github.com/shlomif/PySolFC
+- Homepage: https://pysolfc.sourceforge.io/
+
+Key PySol / PySolFC authors and contributors:
+
+- Markus Franz Xaver Johannes Oberhumer (Author of PySol) — https://www.oberhumer.com/
+- T. Kirk (Author of Ultrasol)
+- Skomoroh (Author of PySolFC) — https://sourceforge.net/u/skomoroh/profile/
+- Brian Lenihan (macOS package maintainer)
+- Shlomi Fish (PySolFC maintenance, Python 3 port, test suite) — https://www.shlomifish.org/
+- lufebe16, Roderik Ploszek, Joe R., and the PySolFC games and translation contributors.
+
+No code or audio/image assets from PySolFC are bundled in Glass Solitaire.
+
+## Playing Card Artwork
+
+### Classic Deck (`Resources/ClassicDeck`)
+- Vector playing card artwork by **Byron Knoll** (https://code.google.com/archive/p/vector-playing-cards/), released into the Public Domain (**CC0 1.0**).
+
+### Frisco Liquid Glass Deck (`Resources/FriscoDeck`)
+- Foreground face layers, court artwork, and corner rank masks for **Frisco — Classic**, **Frisco — Monochrome**, and **Frisco — Etched** are derived from **Byron Knoll's** vector playing cards (https://code.google.com/archive/p/vector-playing-cards/), released into the Public Domain (**CC0 1.0**).
+- The 3D Liquid Glass bevels, real-time Metal refraction/caustics shaders, and the Frisco card back (`back.png`) are original artwork created for Glass Solitaire.
+
+## Bundled Audio (All CC0 1.0)
+
+Every bundled sound effect is released under **CC0 1.0 (Public Domain)** and itemized in `Resources/CREDITS.txt`:
+
+- **Deck (`Resources/DeckSounds`, 17 WAVs):** Signature Sounds — *Playing Card Sound Effects* (https://signaturesounds.org/store/p/playing-card-sound-effects-free-download-cc0-wav-sample-pack-), CC0 1.0.
+- **Casino (`Resources/CasinoSounds`, 15 WAVs):** Kenney Vleugels — *Casino Audio* (https://kenney.nl/assets/casino-audio), CC0 1.0 (includes `License.txt`).
+- **Victory (`Resources/VictorySounds`, 6 WAVs):**
+  - *Win Jingle* by FlabbyWalls (https://opengameart.org/content/win-jingle), CC0 1.0
+  - *Classic fanfare lick* by MedicineStorm (https://opengameart.org/content/classic-fanfare-lick), CC0 1.0
+  - *Music Jingles* by Kenney Vleugels (https://kenney.nl/assets/music-jingles), CC0 1.0
+
+## Graphics & Shader Techniques
+
+The Metal shaders use published graphics techniques:
+
+- Rounded-box signed distance function: Inigo Quilez, *"2D distance functions"* — https://iquilezles.org/articles/distfunctions2d/
+- Analytical Gaussian rounded-rectangle shadows: Evan Wallace, *"Fast Rounded Rectangle Shadows"* (CC0) — https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/
+- Blurred rounded rectangles: Raph Levien — https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
+- Triangular-PDF dithering against gradient banding: Mikkel Gjoel and others.
+
+## Solver Research References
+
+The winnability solver in `GlassSolitaireEngine` was written from scratch in Swift. Its design was informed by published solitaire solver research:
+
+- Charles Blake and Ian P. Gent, *"The Winnability of Klondike Solitaire and Many Other Patience Games"*, JAIR vol. 85 (2026) — Solvitaire.
+- Shlomi Fish, *Freecell Solver (`fc-solve`)* and *Black Hole Solver*.
+- Don Woods, *FreeCell solvers*.
+- Dealbreaker (data-driven solitaire solver).
+- Luc Longpré and Pierre McKenzie, *"The complexity of Solitaire"*, Theoretical Computer Science (2009).
+- Guided multi-phase weighted best-first & beam search inspiration from oXyFlow.Solitaire PR #250 by beoArcha (no code copied).
+
+## Apple Frameworks & Documentation
+
+Built natively with Apple Swift 6, SwiftUI, AppKit, Metal 3 (including Metal Ray Tracing), AVFoundation, and CoreGraphics, following Apple Human Interface Guidelines.

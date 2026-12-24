@@ -1,0 +1,1379 @@
+import AppKit
+import Foundation
+import QuartzCore
+import simd
+
+// MARK: - Analytical spring
+
+/// Closed-form solution of a damped harmonic oscillator, parameterized like SwiftUI's Spring
+/// by response (natural period in seconds) and dampingRatio.
+/// Because the state after dt is computed exactly, 60Hz, 120Hz, and variable ProMotion
+/// refresh rates trace the same trajectory.
+struct AnalyticalSpring: Equatable, Sendable {
+    var value: Float
+    var velocity: Float = 0
+
+    init(_ value: Float = 0) {
+        self.value = value
+    }
+
+    mutating func snap(to target: Float) {
+        value = target
+        velocity = 0
+    }
+
+    /// Advances exactly dt seconds toward a fixed target.
+    mutating func advance(toward target: Float, dt: Float, response: Float, dampingRatio: Float) {
+        guard dt > 0 else { return }
+        let omega = 2 * Float.pi / max(response, 0.005)
+        let zeta = max(dampingRatio, 0.05)
+        let x0 = value - target
+        let v0 = velocity
+        if abs(zeta - 1) < 1e-3 {
+            // Critically damped: x(t) = (c1 + c2 t) e^(-omega t)
+            let c1 = x0
+            let c2 = v0 + omega * x0
+            let e = exp(-omega * dt)
+            value = target + (c1 + c2 * dt) * e
+            velocity = (c2 - omega * (c1 + c2 * dt)) * e
+        } else if zeta < 1 {
+            // Under-damped.
+            let wd = omega * sqrt(1 - zeta * zeta)
+            let a = zeta * omega
+            let c1 = x0
+            let c2 = (v0 + a * x0) / wd
+            let e = exp(-a * dt)
+            let cosT = cos(wd * dt)
+            let sinT = sin(wd * dt)
+            let osc = c1 * cosT + c2 * sinT
+            value = target + e * osc
+            velocity = e * (-a * osc + wd * (-c1 * sinT + c2 * cosT))
+        } else {
+            // Over-damped.
+            let root = sqrt(zeta * zeta - 1)
+            let r1 = -omega * (zeta - root)
+            let r2 = -omega * (zeta + root)
+            let c2 = (v0 - r1 * x0) / (r2 - r1)
+            let c1 = x0 - c2
+            let e1 = exp(r1 * dt)
+            let e2 = exp(r2 * dt)
+            value = target + c1 * e1 + c2 * e2
+            velocity = c1 * r1 * e1 + c2 * r2 * e2
+        }
+        if !value.isFinite || !velocity.isFinite {
+            snap(to: target)
+        }
+    }
+
+    func isSettled(at target: Float, positionTolerance: Float, velocityTolerance: Float) -> Bool {
+        abs(value - target) <= positionTolerance && abs(velocity) <= velocityTolerance
+    }
+}
+
+// MARK: - Tuning
+
+enum CardMotionTuning {
+    /// Critically damped travel across the table.
+    static let travelResponse: Float = 0.30
+    static let travelDamping: Float = 1.0
+    /// Lightly under-damped drop / return, for an organic settle.
+    static let settleResponse: Float = 0.26
+    static let settleDamping: Float = 0.86
+    /// Grabbed card follows the pointer almost rigidly.
+    static let dragResponse: Float = 0.035
+    /// Each trailing card in a dragged stack lags a little more.
+    static let stackLagPerCard: Float = 0.014
+    static let dragDamping: Float = 1.0
+    static let liftResponse: Float = 0.16
+    static let tiltResponse: Float = 0.12
+    /// Seconds for a full 3D flip (half turn).
+    static let flipDuration: Float = 0.30
+    static let maxTilt: Float = 14 * .pi / 180
+    static let maxRoll: Float = 6 * .pi / 180
+    /// Points per second of pointer speed that maps to the maximum tilt.
+    static let tiltSpeedScale: Float = 2600
+    static let positionTolerance: Float = 0.1
+    static let velocityTolerance: Float = 0.5
+    static let angleTolerance: Float = 0.0015
+    static let cascadeGravity: Float = 2200
+    static let cascadeRestitution: Float = 0.80
+    /// Delay between consecutive cards of one automatic flight or of the initial deal (25-45 ms).
+    static let flightStagger: Float = 0.035
+    /// Longest total stagger of one batch, so a 52-card deal still finishes promptly.
+    static let maxStaggerTotal: Float = 0.70
+    /// Seconds a card takes to fly its arc.
+    static let arcDuration: Float = 0.46
+    /// Launch spacing of a subsequent multi-card stock-row deal (Spider: 10 cards).
+    static let stockRowStagger: Float = 0.080
+    /// Peak sideways bow of the flight curve, in points, and its share of the travel distance.
+    static let arcBowMax: Float = 26
+    static let arcBowFraction: Float = 0.10
+    /// Peak extra lift of the parabolic elevation arc (0...1 elevation units).
+    static let arcLift: Float = 0.45
+    /// Minimum travel that counts as a flight worth arcing.
+    static let arcMinTravel: Float = 24
+}
+
+/// A short parabolic flight: the card waits out its stagger, then follows the spring while a
+/// parabola lifts it and a gentle sideways bow bends the path. Offsets are added at compose
+/// time, so the spring still lands exactly on the target.
+struct FlightArc: Equatable, Sendable {
+    var delay: Float
+    var elapsed: Float = 0
+    var duration: Float = CardMotionTuning.arcDuration
+    var origin: SIMD2<Float>
+    /// Unit vector perpendicular to the flight direction, signed for the bow side.
+    var perpendicular: SIMD2<Float>
+    var bow: Float
+    var started = false
+    /// Initial-deal card: reports departure and landing sound cues.
+    var reportsSound = false
+    /// Sequential initial-deal flight: driven directly by duration-eased trajectory so each
+    /// card lands cleanly before the next card peels off the stock.
+    var isDealFlight = false
+
+    /// 0 at departure, 1 at landing. Driven by the distance left to the target (the spring's
+    /// own progress), so the bow follows the flight and never runs on after the card arrives.
+    var progress: Float = 0
+    var isWaiting: Bool { delay > 0 }
+
+    /// 4 t (1 - t): 0 at departure, 1 at mid-flight, 0 at landing.
+    var parabola: Float {
+        let t = progress
+        return 4 * t * (1 - t)
+    }
+
+    var lateralOffset: SIMD2<Float> {
+        perpendicular * (bow * parabola)
+    }
+}
+
+/// Sound moments reported by the motion engine so card sounds can follow the picture.
+enum CardMotionSoundCue: Equatable, Sendable {
+    /// A staggered card (initial deal) leaves its origin.
+    case departure
+    /// A staggered card reaches its place.
+    case landing
+}
+// MARK: - Card motion engine
+
+/// Keeps the visual state of every card (position, velocity, lift, tilt, flip) separate from the
+/// logical game state. Each frame it springs the visuals toward the latest target scene coming
+/// from the layout, so moves, drags, undo, and flips animate at the display refresh and can be
+/// interrupted at any moment.
+@MainActor
+final class CardMotionEngine {
+    struct Visual {
+        var x = AnalyticalSpring()
+        var y = AnalyticalSpring()
+        var elevation = AnalyticalSpring()
+        var tiltX = AnalyticalSpring()
+        var tiltY = AnalyticalSpring()
+        var roll = AnalyticalSpring()
+        /// Current flip angle and where the running flip started and ends.
+        var flip: Float = 0
+        var flipFrom: Float = 0
+        var flipTo: Float = 0
+        var flipElapsed: Float = 0
+        var flipping = false
+        var faceDown = false
+        var held = false
+        /// Launched from a drop / release: use the lightly under-damped settle.
+        var settling = false
+        var target = CardInstance()
+        /// Running flight arc (initial deal, automatic flights, undo), if any.
+        var arc: FlightArc?
+        /// Waiting out a stagger at this position before the flight starts.
+        var holdPosition: SIMD2<Float>?
+        /// Distance from the flight origin to the target, for progress.
+        var arcTravel: Float = 0
+        /// Initial-deal face-up card waiting at the stock face-down; flips 3D on departure.
+        var dealFlipPending = false
+        /// Sequential launch order within an active initial deal (-1 when not dealing).
+        var dealLaunchOrder: Int = -1
+        /// Deal stage (0 = face-down, 1 = face-up tableau, 2 = waste).
+        var dealStage: UInt8 = 0
+        /// Spawned card waiting out its stagger at its origin (drawn behind stationary cards).
+        var waitsAsSpawn = false
+        /// Face side the spawned card had before the move.
+        var spawnWasFaceDown = true
+    }
+
+    private(set) var visuals: [Int32: Visual] = [:]
+    private var lastScene: MetalTableScene?
+    private var dealSerial: Int?
+    private var lastTime: CFTimeInterval?
+    private var reduceMotionOverride: Bool?
+
+    // Pointer velocity for the drag tilt.
+    private var lastHeldCenter: SIMD2<Float>?
+    private var lastHeldTime: CFTimeInterval?
+    private var pointerVelocity = SIMD2<Float>(0, 0)
+    private var dragActive = false
+
+    // Victory cascade.
+    private(set) var cascade = VictoryCascade()
+    private var cascadeRunning = false
+    private var cascadeCompleted = false
+    private var wonLast = false
+
+    // Deal and flight arcs.
+    private var dealAnimationArmed = false
+    private var lastRetargetTime: CFTimeInterval = -10
+    private var soundCues: [CardMotionSoundCue] = []
+    /// Sound cues collected since the last drain. Tests and the table view read them.
+    func drainSoundCues() -> [CardMotionSoundCue] {
+        let out = soundCues
+        soundCues.removeAll()
+        return out
+    }
+
+    var reduceMotion: Bool {
+        reduceMotionOverride ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    }
+
+    func setReduceMotionForTesting(_ value: Bool?) {
+        reduceMotionOverride = value
+    }
+
+    var isDragging: Bool { dragActive }
+    var isCascadeRunning: Bool { cascadeRunning }
+
+    /// True while anything still moves and the display link must keep running.
+    var hasActiveMotion: Bool {
+        if cascadeRunning { return true }
+        for (_, v) in visuals where v.arc != nil { return true }
+        // A held stack keeps animating only while it or its tilt is still moving; a hand held
+        // perfectly still lets the link pause until the next pointer event.
+        if dragActive && simd_length(pointerVelocity) > 2 { return true }
+        for (_, v) in visuals where !isSettled(v) { return true }
+        return false
+    }
+
+    private func isSettled(_ v: Visual) -> Bool {
+        if v.flipping { return false }
+        let t = v.target
+        if !v.x.isSettled(at: t.center.x, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { return false }
+        if !v.y.isSettled(at: t.center.y, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { return false }
+        if abs(v.elevation.value - targetElevation(v)) > 0.01 { return false }
+        if abs(v.tiltX.value) > CardMotionTuning.angleTolerance || abs(v.tiltY.value) > CardMotionTuning.angleTolerance { return false }
+        if abs(v.roll.value - t.rotationZ) > CardMotionTuning.angleTolerance { return false }
+        return true
+    }
+
+    private func targetElevation(_ v: Visual) -> Float {
+        v.held ? 1 : v.target.elevation
+    }
+
+    /// Forgets all motion. The next scene is drawn exactly as given.
+    func reset() {
+        visuals.removeAll()
+        lastScene = nil
+        lastTime = nil
+        lastHeldCenter = nil
+        lastHeldTime = nil
+        pointerVelocity = .zero
+        dragActive = false
+        cascade.reset()
+        cascadeRunning = false
+        cascadeCompleted = false
+        wonLast = false
+        dealAnimationArmed = false
+        lastRetargetTime = -10
+        soundCues.removeAll()
+    }
+
+    /// Advances motion to `time` (the display link's target presentation timestamp) and returns
+    /// the cards to draw: stationary cards first (scene order), then moving / flipping / held
+    /// cards, then the victory cascade.
+    @discardableResult
+    func step(scene: MetalTableScene, at time: CFTimeInterval) -> [CardInstance] {
+        var dt: Float = 0
+        if let lastTime {
+            dt = Float(max(0, min(time - lastTime, 0.1)))
+        }
+        lastTime = time
+
+        var freshDeal = false
+        if let dealSerial, dealSerial != scene.dealSerial {
+            // New deal, replay, or game switch: no motion carries over. After the first scene,
+            // the new layout is dealt in with staggered arcs from the stock.
+            let hadScene = lastScene != nil
+            reset()
+            lastTime = time
+            // The new deal starts on this frame: no card has flown yet.
+            dt = 0
+            freshDeal = hadScene
+        }
+        dealSerial = scene.dealSerial
+
+        let reduce = reduceMotion
+        // A new deal resets lastScene, but it is not the first scene: its cards fly in from the stock.
+        let first = lastScene == nil && !freshDeal
+        dealAnimationArmed = freshDeal && !reduce && scene.dealOrigin != nil && !scene.won
+        syncTargets(scene: scene, snapAll: first || reduce, at: time)
+        dealAnimationArmed = false
+        updatePointerVelocity(time: time, dt: dt)
+        integrate(dt: dt, reduce: reduce || first)
+        updateCascade(scene: scene, dt: dt, reduce: reduce)
+        lastScene = scene
+        return compose(scene: scene)
+    }
+
+    private static func isFaceDown(_ card: CardInstance) -> Bool {
+        card.sliceIndex == CardSliceLayout.backSlice
+    }
+
+    private static func restFlip(_ card: CardInstance) -> Float {
+        isFaceDown(card) ? .pi : 0
+    }
+
+    private static func staggerStep(count: Int) -> Float {
+        guard count > 1 else { return 0 }
+        return min(CardMotionTuning.flightStagger, CardMotionTuning.maxStaggerTotal / Float(count - 1))
+    }
+
+    private static func makeArc(from origin: SIMD2<Float>, to target: SIMD2<Float>, delay: Float, side: Float) -> FlightArc {
+        let d = target - origin
+        let len = simd_length(d)
+        var perp = SIMD2<Float>(0, -1)
+        if len > 0.5 {
+            perp = SIMD2<Float>(-d.y, d.x) / len
+        }
+        // Bow upward-ish: prefer the perpendicular that points toward the top of the table.
+        if perp.y > 0 { perp = -perp }
+        let bow = min(CardMotionTuning.arcBowMax, len * CardMotionTuning.arcBowFraction) * side
+        return FlightArc(delay: delay, origin: origin, perpendicular: perp, bow: bow)
+    }
+
+    /// Arms one card of a subsequent stock-row deal exactly like an initial-deal card: it waits
+    /// flat and face-down at the stock, then flies on the eased deal trajectory and flips in flight.
+    private static func armStockRowDeal(
+        _ v: inout Visual,
+        card: CardInstance,
+        origin: SIMD2<Float>,
+        scheduled: (delay: Float, duration: Float, order: Int),
+        down: Bool,
+        soundCues: inout [CardMotionSoundCue]
+    ) {
+        v.target = card
+        v.held = false
+        v.settling = false
+        v.faceDown = down
+        v.flip = .pi
+        v.flipping = false
+        v.dealFlipPending = !down
+        v.dealLaunchOrder = scheduled.order
+        v.dealStage = 1
+        v.waitsAsSpawn = false
+        v.x.snap(to: origin.x)
+        v.y.snap(to: origin.y)
+        v.elevation.snap(to: 0)
+        v.roll.snap(to: card.rotationZ)
+        v.tiltX.snap(to: 0)
+        v.tiltY.snap(to: 0)
+        var arc = makeArc(from: origin, to: card.center, delay: scheduled.delay, side: 1)
+        arc.duration = scheduled.duration
+        arc.started = false
+        arc.reportsSound = true
+        arc.isDealFlight = true
+        v.arc = arc
+        v.arcTravel = simd_distance(origin, card.center)
+        v.holdPosition = origin
+        if scheduled.delay <= 0 {
+            v.holdPosition = nil
+            v.arc?.started = true
+            v.elevation.snap(to: 0.2)
+            if v.dealFlipPending {
+                v.flip = .pi
+                v.flipping = true
+                v.dealFlipPending = false
+            }
+            soundCues.append(.departure)
+        }
+    }
+
+    private func syncTargets(scene: MetalTableScene, snapAll: Bool, at time: CFTimeInterval) {
+        var seen = Set<Int32>()
+        var heldNow = false
+        let arcsAllowed = !snapAll && !reduceMotion
+        // Staged initial deal:
+        // Stage 0: face-down cards first (row-by-row), crisp tight stagger.
+        // Stage 1: face-up non-waste cards next (leave stock face-down and 3D-flip mid-flight).
+        // Stage 2: waste / initial stock-turn card(s) last.
+        var dealSchedule: [Int32: (delay: Float, duration: Float, launchOrder: Int, stage: UInt8)] = [:]
+        if dealAnimationArmed, arcsAllowed, let origin = scene.dealOrigin {
+            var stage0: [(id: Int32, order: Int, center: SIMD2<Float>)] = []
+            var stage1: [(id: Int32, order: Int, center: SIMD2<Float>)] = []
+            var stage2: [(id: Int32, order: Int, center: SIMD2<Float>)] = []
+            var seenDeal = Set<Int32>()
+            let useExplicitPlan = !scene.dealPlan.isEmpty
+            for (idx, card) in scene.cards.enumerated() {
+                let id = card.cardID
+                guard id != CardInstance.noCardID,
+                      (card.flags & CardInstance.flagStackEdge) == 0,
+                      seenDeal.insert(id).inserted else { continue }
+                if useExplicitPlan {
+                    guard let plan = scene.dealPlan[id] else { continue }
+                    switch plan.stage {
+                    case 0: stage0.append((id, plan.order, card.center))
+                    case 1: stage1.append((id, plan.order, card.center))
+                    default: stage2.append((id, plan.order, card.center))
+                    }
+                } else {
+                    guard simd_distance(card.center, origin) >= 1.0 else { continue }
+                    if Self.isFaceDown(card) {
+                        stage0.append((id, idx, card.center))
+                    } else {
+                        stage1.append((id, idx, card.center))
+                    }
+                }
+            }
+            stage0.sort { $0.order < $1.order }
+            stage1.sort { $0.order < $1.order }
+            stage2.sort { $0.order < $1.order }
+
+            // Sequential card-by-card pacing with distance-proportional flight time:
+            // each next card leaves the stock only after the previous card has landed.
+            let refSpan = max(scene.canvasSize.x, 700)
+            func rawDuration(to target: SIMD2<Float>, flipsFaceUp: Bool) -> Float {
+                let dist = simd_distance(origin, target)
+                let u = min(1, max(0, dist / refSpan))
+                if flipsFaceUp {
+                    return max(0.088, 0.062 + 0.078 * u)
+                }
+                return 0.054 + 0.076 * u
+            }
+            let raw0 = stage0.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: false)) }
+            let raw1 = stage1.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: true)) }
+            let raw2 = stage2.map { ($0.id, rawDuration(to: $0.center, flipsFaceUp: true)) }
+            let beat01: Float = (!raw0.isEmpty && !raw1.isEmpty) ? 0.09 : 0
+            let beat12: Float = ((!raw0.isEmpty || !raw1.isEmpty) && !raw2.isEmpty) ? 0.09 : 0
+            let rawTotal = raw0.reduce(0) { $0 + $1.1 }
+                + beat01
+                + raw1.reduce(0) { $0 + $1.1 }
+                + beat12
+                + raw2.reduce(0) { $0 + $1.1 }
+            // Keep large deals (e.g. Spider 54 cards) snappy by scaling uniformly under 3.4 s.
+            let maxDealTotal: Float = 3.40
+            let timeScale: Float = rawTotal > maxDealTotal ? (maxDealTotal / rawTotal) : 1.0
+
+            var cursor: Float = 0
+            var launchIdx = 0
+            if !raw0.isEmpty {
+                for (id, raw) in raw0 {
+                    let dur = raw * timeScale
+                    dealSchedule[id] = (cursor, dur, launchIdx, 0)
+                    cursor += dur
+                    launchIdx += 1
+                }
+                cursor += beat01 * timeScale
+            }
+            if !raw1.isEmpty {
+                for (id, raw) in raw1 {
+                    let dur = raw * timeScale
+                    dealSchedule[id] = (cursor, dur, launchIdx, 1)
+                    cursor += dur
+                    launchIdx += 1
+                }
+                cursor += beat12 * timeScale
+            }
+            if !raw2.isEmpty {
+                for (id, raw) in raw2 {
+                    let dur = raw * timeScale
+                    dealSchedule[id] = (cursor, dur, launchIdx, 2)
+                    cursor += dur
+                    launchIdx += 1
+                }
+            }
+        }
+        // Automatic flights: cards already on the table whose target jumped (click moves,
+        // auto-foundation, gather, undo). Staggered in layout order when several fly together.
+        // Rapid consecutive retargets (e.g. holding Cmd+Z) glide directly on the spring without
+        // stacking new arc bows or stagger delays.
+        var flightOrder: [Int32: Int] = [:]
+        if arcsAllowed && !dealAnimationArmed {
+            var n = 0
+            var identified = 0
+            var shifted = 0
+            var rescaled = false
+            for card in scene.cards {
+                let id = card.cardID
+                guard id != CardInstance.noCardID, let v = visuals[id] else { continue }
+                identified += 1
+                if abs(v.target.cardScale - card.cardScale) > 0.001 { rescaled = true }
+                if simd_distance(v.target.center, card.center) > 0.5 { shifted += 1 }
+                let held = (card.flags & CardInstance.flagHeld) != 0
+                if held || v.held { continue }
+                if v.settling { continue }
+                let jump = simd_distance(v.target.center, card.center)
+                if jump >= CardMotionTuning.arcMinTravel {
+                    flightOrder[id] = n
+                    n += 1
+                }
+            }
+            // A window / sidebar resize or scale change moves most cards at once: that is a
+            // reflow, not a flight, so it keeps the plain spring.
+            if rescaled || (identified > 0 && shifted * 10 >= identified * 6 && shifted > 6) {
+                flightOrder.removeAll()
+            } else if !flightOrder.isEmpty {
+                let rapidBurst = (time - lastRetargetTime) < 0.15
+                lastRetargetTime = time
+                if rapidBurst {
+                    flightOrder.removeAll()
+                }
+            }
+        }
+        let flightStep = Self.staggerStep(count: flightOrder.count)
+        var spawnOrder = 0
+        let spawnCount = scene.spawnTransitions.count
+        let spawnStep = Self.staggerStep(count: spawnCount)
+        // Subsequent multi-card stock-row deals (Spider deals 10 cards from the stock onto the
+        // 10 columns). The visible top card of the stock is an existing visual that jumps
+        // (flightOrder) while the buried cards are spawnTransitions from the same stock slot.
+        // Route the whole row through the initial-deal pipeline with a readable cadence.
+        var stockRow: [Int32: (delay: Float, duration: Float, order: Int)] = [:]
+        var stockRowOrigin: SIMD2<Float>?
+        if arcsAllowed && !dealAnimationArmed {
+            let freshSpawns = scene.spawnTransitions.filter { visuals[$0.key] == nil }
+            if freshSpawns.count >= 2 {
+                var bestGroup: [Int32] = []
+                var bestOrigin = SIMD2<Float>(0, 0)
+                for (_, seed) in freshSpawns {
+                    let group = freshSpawns.filter { simd_distance($0.value.origin, seed.origin) <= 4 }.map(\.key)
+                    if group.count > bestGroup.count {
+                        bestGroup = group
+                        bestOrigin = seed.origin
+                    }
+                }
+                if bestGroup.count >= 2 {
+                    var batch = Set(bestGroup)
+                    // The stock top card is looked up directly: it may be missing from flightOrder
+                    // (for example when the rapid-retarget rule cleared that batch).
+                    for card in scene.cards {
+                        let id = card.cardID
+                        guard id != CardInstance.noCardID, let v = visuals[id], !batch.contains(id) else { continue }
+                        guard (card.flags & CardInstance.flagHeld) == 0 else { continue }
+                        guard simd_distance(v.target.center, card.center) >= CardMotionTuning.arcMinTravel else { continue }
+                        // The visible stock top can sit a few points off the slot center because of
+                        // the pile's drawn thickness, so allow a slightly wider match.
+                        let reach = max(24, v.target.size.y * 0.25)
+                        if simd_distance(SIMD2(v.x.value, v.y.value), bestOrigin) <= reach {
+                            batch.insert(id)
+                        }
+                    }
+                    var centers: [Int32: SIMD2<Float>] = [:]
+                    for card in scene.cards where card.cardID != CardInstance.noCardID && centers[card.cardID] == nil {
+                        centers[card.cardID] = card.center
+                    }
+                    // AppModel marks a stock-row deal (Spider: one card onto each column) from the
+                    // destination layout. Drawn positions still sit at the stock on the first
+                    // frame, and a multi-card draw onto one pile (Klondike draw 3) is never marked.
+                    let spread = batch.count >= 3 && batch.isSubset(of: scene.stockRowDeal)
+                    let ordered = batch.sorted { lhs, rhs in
+                        let lx = centers[lhs]?.x ?? 0
+                        let rx = centers[rhs]?.x ?? 0
+                        if lx != rx { return lx < rx }
+                        return lhs < rhs
+                    }
+                    let refSpan = max(scene.canvasSize.x, 700)
+                    for (order, id) in (spread ? ordered : []).enumerated() {
+                        let target = centers[id] ?? bestOrigin
+                        let u = min(1, max(0, simd_distance(bestOrigin, target) / refSpan))
+                        stockRow[id] = (Float(order) * CardMotionTuning.stockRowStagger, 0.13 + 0.07 * u, order)
+                    }
+                    if spread { stockRowOrigin = bestOrigin }
+                }
+            }
+        }
+        for card in scene.cards {
+            let id = card.cardID
+            guard id != CardInstance.noCardID else { continue }
+            seen.insert(id)
+            let held = (card.flags & CardInstance.flagHeld) != 0
+            if held { heldNow = true }
+            let down = Self.isFaceDown(card)
+            if var v = visuals[id] {
+                let wasHeld = v.held
+                if down != v.faceDown {
+                    // Face changed: start a 3D flip toward the canonical target side (pi or 0/2pi),
+                    // so interrupting a flip mid-turn still lands cleanly on the new face.
+                    if reduceMotion || snapAll {
+                        v.flip = down ? .pi : 0
+                        v.flipping = false
+                    } else {
+                        let current = v.flip.truncatingRemainder(dividingBy: 2 * .pi)
+                        let normalized = current < 0 ? current + 2 * .pi : current
+                        v.flip = normalized
+                        v.flipFrom = normalized
+                        v.flipTo = down ? .pi : (normalized >= .pi ? 2 * .pi : 0)
+                        v.flipElapsed = 0
+                        v.flipping = true
+                    }
+                    v.faceDown = down
+                }
+                if wasHeld && !held {
+                    v.settling = true
+                }
+                if held {
+                    v.settling = false
+                    v.arc = nil
+                    v.holdPosition = nil
+                }
+                if v.arc?.isDealFlight == true, v.dealLaunchOrder >= 0, !held {
+                    // A stock-row deal card keeps its scheduled deal flight when its target
+                    // settles (for example when a settle offset clears); the flight follows
+                    // the latest target center.
+                } else if let scheduled = stockRow[id], let origin = stockRowOrigin, !held {
+                    Self.armStockRowDeal(&v, card: card, origin: origin, scheduled: scheduled, down: down, soundCues: &soundCues)
+                } else if let order = flightOrder[id], !held {
+                    // Fly from where the card is drawn now toward the new target.
+                    let from = SIMD2(v.x.value, v.y.value)
+                    let delay = Float(order) * flightStep
+                    v.arc = Self.makeArc(from: from, to: card.center, delay: delay, side: 1)
+                    v.arcTravel = simd_distance(from, card.center)
+                    if delay > 0 {
+                        v.holdPosition = from
+                    } else {
+                        v.holdPosition = nil
+                        v.arc?.started = true
+                    }
+                } else if v.arc != nil, v.arc?.isDealFlight != true, simd_distance(v.target.center, card.center) >= CardMotionTuning.arcMinTravel {
+                    // Retargeted mid-flight by another move: drop the old arc.
+                    v.arc = nil
+                    v.holdPosition = nil
+                }
+                v.held = held
+                v.target = card
+                if snapAll {
+                    snap(&v)
+                }
+                visuals[id] = v
+            } else if dealAnimationArmed, let origin = scene.dealOrigin, let scheduled = dealSchedule[id] {
+                var v = Visual()
+                v.target = card
+                v.held = held
+                v.faceDown = down
+                // Every dealt card waits at the stock face-down; face-up cards flip 3D on departure.
+                v.flip = .pi
+                v.flipping = false
+                v.dealFlipPending = !down
+                v.dealLaunchOrder = scheduled.launchOrder
+                v.dealStage = scheduled.stage
+                v.x.snap(to: origin.x)
+                v.y.snap(to: origin.y)
+                v.elevation.snap(to: 0)
+                v.roll.snap(to: card.rotationZ)
+                let delay = scheduled.delay
+                var arc = Self.makeArc(from: origin, to: card.center, delay: delay, side: 1)
+                arc.duration = scheduled.duration
+                arc.started = false
+                arc.reportsSound = true
+                arc.isDealFlight = true
+                v.arc = arc
+                v.arcTravel = simd_distance(origin, card.center)
+                v.holdPosition = origin
+                if delay <= 0 {
+                    v.holdPosition = nil
+                    v.arc?.started = true
+                    v.elevation.snap(to: 0.2)
+                    if v.dealFlipPending {
+                        v.flip = .pi
+                        v.flipping = true
+                        v.dealFlipPending = false
+                    }
+                    soundCues.append(.departure)
+                }
+                visuals[id] = v
+            } else if !snapAll, !reduceMotion, let spawn = scene.spawnTransitions[id] {
+                var v = Visual()
+                v.target = card
+                v.held = held
+                v.faceDown = down
+                if let scheduled = stockRow[id], let origin = stockRowOrigin {
+                    Self.armStockRowDeal(&v, card: card, origin: origin, scheduled: scheduled, down: down, soundCues: &soundCues)
+                    visuals[id] = v
+                    continue
+                }
+                v.x.snap(to: spawn.origin.x)
+                v.y.snap(to: spawn.origin.y)
+                let delay = Float(spawnOrder) * spawnStep
+                spawnOrder += 1
+                if simd_distance(spawn.origin, card.center) >= CardMotionTuning.arcMinTravel {
+                    v.arc = Self.makeArc(from: spawn.origin, to: card.center, delay: delay, side: 1)
+                    v.arcTravel = simd_distance(spawn.origin, card.center)
+                    if delay > 0 { v.holdPosition = spawn.origin } else { v.arc?.started = true }
+                }
+                v.roll.snap(to: card.rotationZ)
+                v.tiltX.snap(to: 0)
+                v.tiltY.snap(to: 0)
+                let startFlip: Float = spawn.faceDown ? .pi : 0
+                v.flip = startFlip
+                if delay > 0, v.holdPosition != nil {
+                    // Waiting spawned cards stay flat on the stock, face as they were before the
+                    // move, behind the stationary cards, and only flip once they depart.
+                    v.elevation.snap(to: 0)
+                    v.flipping = false
+                    v.dealFlipPending = spawn.faceDown != down
+                    v.waitsAsSpawn = true
+                    v.spawnWasFaceDown = spawn.faceDown
+                } else {
+                    v.elevation.snap(to: max(0.35, targetElevation(v)))
+                    if spawn.faceDown != down {
+                        v.flipFrom = startFlip
+                        v.flipTo = down ? .pi : 2 * .pi
+                        v.flipElapsed = 0
+                        v.flipping = true
+                    } else {
+                        v.flipping = false
+                    }
+                }
+                visuals[id] = v
+            } else {
+                var v = Visual()
+                v.target = card
+                v.held = held
+                v.faceDown = down
+                v.flip = Self.restFlip(card)
+                snap(&v)
+                visuals[id] = v
+            }
+        }
+        for id in visuals.keys where !seen.contains(id) {
+            visuals.removeValue(forKey: id)
+        }
+        if dragActive && !heldNow {
+            // Released: tilt springs back to flat.
+            pointerVelocity = .zero
+            lastHeldCenter = nil
+            lastHeldTime = nil
+        }
+        dragActive = heldNow
+    }
+
+    private func snap(_ v: inout Visual) {
+        v.x.snap(to: v.target.center.x)
+        v.y.snap(to: v.target.center.y)
+        v.elevation.snap(to: targetElevation(v))
+        v.roll.snap(to: v.target.rotationZ)
+        v.tiltX.snap(to: 0)
+        v.tiltY.snap(to: 0)
+        v.flip = Self.restFlip(v.target)
+        v.flipping = false
+        v.arc = nil
+        v.holdPosition = nil
+        v.dealFlipPending = false
+        v.dealLaunchOrder = -1
+        v.dealStage = 0
+        v.waitsAsSpawn = false
+    }
+
+    private func updatePointerVelocity(time: CFTimeInterval, dt: Float) {
+        guard dragActive else { return }
+        // Leader = held card with stack index 0.
+        guard let leader = visuals.values.first(where: { $0.held && $0.target.stackIndex <= 0 })
+            ?? visuals.values.first(where: { $0.held }) else { return }
+        let center = leader.target.center
+        if let last = lastHeldCenter, let lastT = lastHeldTime {
+            let d = Float(time - lastT)
+            if d > 1e-4 {
+                let instant = (center - last) / d
+                let alpha = 1 - exp(-d / 0.03)
+                pointerVelocity += (instant - pointerVelocity) * alpha
+                lastHeldCenter = center
+                lastHeldTime = time
+            } else if dt > 0 {
+                // Pointer stopped sending events: decay toward zero.
+                pointerVelocity *= exp(-dt / 0.05)
+            }
+        } else {
+            lastHeldCenter = center
+            lastHeldTime = time
+        }
+    }
+
+    private func integrate(dt: Float, reduce: Bool) {
+        var heldByIndex: [Int32: Int32] = [:]
+        for (id, v) in visuals where v.held {
+            heldByIndex[max(0, v.target.stackIndex)] = id
+        }
+
+        let vx = max(-1, min(1, pointerVelocity.x / CardMotionTuning.tiltSpeedScale))
+        let vy = max(-1, min(1, pointerVelocity.y / CardMotionTuning.tiltSpeedScale))
+        let tiltTargetY = vx * CardMotionTuning.maxTilt
+        let tiltTargetX = -vy * CardMotionTuning.maxTilt
+        let rollTarget = vx * CardMotionTuning.maxRoll
+
+        for (id, var v) in visuals {
+            if reduce {
+                snap(&v)
+                visuals[id] = v
+                continue
+            }
+            guard dt > 0 else { continue }
+            var stepDt = dt
+            if var arc = v.arc {
+                if arc.delay > 0 {
+                    // Stagger: wait at the origin before leaving.
+                    arc.delay -= dt
+                    if arc.delay > 0 {
+                        if let hold = v.holdPosition {
+                            v.x.snap(to: hold.x)
+                            v.y.snap(to: hold.y)
+                        }
+                        v.arc = arc
+                        visuals[id] = v
+                        continue
+                    }
+                    let leftover = -arc.delay
+                    arc.delay = 0
+                    arc.started = true
+                    v.holdPosition = nil
+                    v.elevation.snap(to: 0.2)
+                    if v.waitsAsSpawn {
+                        v.waitsAsSpawn = false
+                        if v.dealFlipPending {
+                            v.flipFrom = v.spawnWasFaceDown ? .pi : 0
+                            v.flipTo = v.faceDown ? .pi : (v.flipFrom >= .pi ? 2 * .pi : .pi)
+                            if v.faceDown && !v.spawnWasFaceDown { v.flipTo = .pi }
+                            v.flip = v.flipFrom
+                            v.flipElapsed = 0
+                            v.flipping = true
+                            v.dealFlipPending = false
+                        }
+                    } else if v.dealFlipPending {
+                        v.flip = .pi
+                        v.flipFrom = .pi
+                        v.flipTo = 2 * .pi
+                        v.flipElapsed = 0
+                        v.flipping = true
+                        v.dealFlipPending = false
+                    }
+                    if arc.reportsSound {
+                        soundCues.append(.departure)
+                    }
+                    v.arc = arc
+                    if leftover <= 0 {
+                        visuals[id] = v
+                        continue
+                    }
+                    stepDt = leftover
+                }
+                if arc.isDealFlight && arc.started {
+                    arc.elapsed += stepDt
+                    let p = min(1, arc.elapsed / max(0.001, arc.duration))
+                    let eased = 1 - pow(1 - p, 2.2)
+                    let pos = arc.origin + (v.target.center - arc.origin) * eased
+                    v.x.snap(to: pos.x)
+                    v.y.snap(to: pos.y)
+                    arc.progress = p
+                    if !v.faceDown {
+                        let flipT = p * p * (3 - 2 * p)
+                        v.flip = .pi + .pi * flipT
+                        v.flipping = p < 1
+                    }
+                    if p >= 1 {
+                        v.x.snap(to: v.target.center.x)
+                        v.y.snap(to: v.target.center.y)
+                        v.elevation.snap(to: v.target.elevation)
+                        v.roll.snap(to: v.target.rotationZ)
+                        v.tiltX.snap(to: 0)
+                        v.tiltY.snap(to: 0)
+                        v.flip = Self.restFlip(v.target)
+                        v.flipping = false
+                        v.dealLaunchOrder = -1
+                        v.arc = nil
+                        if arc.reportsSound { soundCues.append(.landing) }
+                    } else {
+                        let lift: Float = min(1, 0.35 + CardMotionTuning.arcLift * (4 * p * (1 - p)))
+                        v.elevation.snap(to: lift)
+                        v.arc = arc
+                    }
+                    visuals[id] = v
+                    continue
+                }
+            }
+            var tx = v.target.center.x
+            var ty = v.target.center.y
+            var response = v.settling ? CardMotionTuning.settleResponse : CardMotionTuning.travelResponse
+            var damping = v.settling ? CardMotionTuning.settleDamping : CardMotionTuning.travelDamping
+            if v.held {
+                let index = max(0, v.target.stackIndex)
+                response = CardMotionTuning.dragResponse + CardMotionTuning.stackLagPerCard * Float(index)
+                damping = CardMotionTuning.dragDamping
+                if index > 0, let aboveID = heldByIndex[index - 1], let above = visuals[aboveID] {
+                    // Keep the stack spacing of the targets, but follow where the card above is now.
+                    tx = above.x.value + (v.target.center.x - above.target.center.x)
+                    ty = above.y.value + (v.target.center.y - above.target.center.y)
+                }
+            }
+            v.x.advance(toward: tx, dt: stepDt, response: response, dampingRatio: damping)
+            v.y.advance(toward: ty, dt: stepDt, response: response, dampingRatio: damping)
+
+            // Lift: in the hand, or while travelling / flipping.
+            var lift = targetElevation(v)
+            let travel = hypot(v.x.value - v.target.center.x, v.y.value - v.target.center.y)
+            if !v.held && travel > 1.5 { lift = max(lift, 0.55) }
+            if v.flipping {
+                let turn = abs(sin(v.flip))
+                lift = max(lift, 0.35 + 0.5 * turn)
+            }
+            v.elevation.advance(toward: lift, dt: stepDt, response: CardMotionTuning.liftResponse, dampingRatio: 1)
+
+            if v.held {
+                v.tiltX.advance(toward: tiltTargetX, dt: stepDt, response: CardMotionTuning.tiltResponse, dampingRatio: 0.9)
+                v.tiltY.advance(toward: tiltTargetY, dt: stepDt, response: CardMotionTuning.tiltResponse, dampingRatio: 0.9)
+                v.roll.advance(toward: v.target.rotationZ + rollTarget, dt: stepDt, response: CardMotionTuning.tiltResponse, dampingRatio: 0.9)
+            } else {
+                v.tiltX.advance(toward: 0, dt: stepDt, response: CardMotionTuning.tiltResponse, dampingRatio: 1)
+                v.tiltY.advance(toward: 0, dt: stepDt, response: CardMotionTuning.tiltResponse, dampingRatio: 1)
+                v.roll.advance(toward: v.target.rotationZ, dt: stepDt, response: 0.18, dampingRatio: 1)
+            }
+
+            if v.flipping {
+                v.flipElapsed += stepDt
+                let t = min(1, v.flipElapsed / CardMotionTuning.flipDuration)
+                let e = t * t * (3 - 2 * t)
+                v.flip = v.flipFrom + (v.flipTo - v.flipFrom) * e
+                if t >= 1 {
+                    v.flip = v.flipTo.truncatingRemainder(dividingBy: 2 * .pi)
+                    v.flipping = false
+                }
+            }
+
+            if var arc = v.arc {
+                arc.elapsed += stepDt
+                let arrived = simd_distance(SIMD2(v.x.value, v.y.value), v.target.center) < 1.0
+                _ = arrived
+                // End only when the parabola and bow are back at zero, so the offset never pops.
+                if arc.elapsed >= CardMotionTuning.arcDuration {
+                    if arc.reportsSound { soundCues.append(.landing) }
+                    v.arc = nil
+                } else {
+                    v.arc = arc
+                }
+            }
+
+            // Snap tiny remainders so the table reaches exact rest and the link can pause.
+            if !v.held && !v.flipping {
+                if v.x.isSettled(at: v.target.center.x, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { v.x.snap(to: v.target.center.x) }
+                if v.y.isSettled(at: v.target.center.y, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { v.y.snap(to: v.target.center.y) }
+                if v.x.value == v.target.center.x && v.y.value == v.target.center.y {
+                    v.settling = false
+                    if v.arc == nil { v.dealLaunchOrder = -1 }
+                    if abs(v.elevation.value - v.target.elevation) < 0.01 { v.elevation.snap(to: v.target.elevation) }
+                    if abs(v.tiltX.value) < CardMotionTuning.angleTolerance { v.tiltX.snap(to: 0) }
+                    if abs(v.tiltY.value) < CardMotionTuning.angleTolerance { v.tiltY.snap(to: 0) }
+                    if abs(v.roll.value - v.target.rotationZ) < CardMotionTuning.angleTolerance { v.roll.snap(to: v.target.rotationZ) }
+                }
+            }
+            visuals[id] = v
+        }
+    }
+
+    /// Pile count badges adjusted for the victory cascade: counts shrink as cards launch off
+    /// each pile and disappear completely once a pile empties.
+    func activePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
+        guard (cascadeRunning || cascadeCompleted), cascade.hasPiles else {
+            return scene.pileBadges
+        }
+        var out: [TableDecorator] = []
+        out.reserveCapacity(scene.pileBadges.count)
+        for badge in scene.pileBadges {
+            if badge.pileIndex >= 0, cascade.cascadePileIndices.contains(badge.pileIndex) {
+                let remaining = cascade.remainingCount(forPile: badge.pileIndex)
+                guard remaining > 0 else { continue }
+                var updated = badge
+                updated.text = "\(remaining)"
+                if let pile = cascade.pile(forIndex: badge.pileIndex) {
+                    let stackBottom = PileStackVolume.bottomThickness(for: remaining) * pile.cardScale
+                    updated.center.y = pile.badgeBaseY + stackBottom
+                }
+                out.append(updated)
+            } else {
+                out.append(badge)
+            }
+        }
+        return out
+    }
+
+    private func updateCascade(scene: MetalTableScene, dt: Float, reduce: Bool) {
+        if scene.won && !reduce {
+            if !wonLast {
+                cascadeCompleted = false
+                cascade.start(
+                    piles: scene.victoryPiles,
+                    fallbackCards: scene.victoryCards,
+                    canvas: scene.canvasSize,
+                    seed: UInt64(truncatingIfNeeded: scene.dealSerial) &+ 1
+                )
+                cascadeRunning = !scene.victoryPiles.isEmpty || !scene.victoryCards.isEmpty
+            } else if cascadeRunning {
+                cascade.advance(dt: dt, canvas: scene.canvasSize)
+                if cascade.isFinished {
+                    // Keep cascadeCompleted = true with empty remainingByPile so emptied piles
+                    // stay visibly empty while the display link pauses at 0% GPU.
+                    cascadeRunning = false
+                    cascadeCompleted = true
+                }
+            }
+        } else if cascadeRunning || cascadeCompleted || !cascade.cards.isEmpty || cascade.hasPiles {
+            cascade.reset()
+            cascadeRunning = false
+            cascadeCompleted = false
+        }
+        wonLast = scene.won && !reduce
+    }
+
+    private func compose(scene: MetalTableScene) -> [CardInstance] {
+        let overrideCascadePiles = (cascadeRunning || cascadeCompleted) && cascade.hasPiles
+        let dealActive = visuals.values.contains { $0.dealLaunchOrder >= 0 }
+        var waitingDeal: [CardInstance] = []
+        var stationary: [CardInstance] = []
+        var movingDeal: [(stage: UInt8, launchOrder: Int, card: CardInstance)] = []
+        var movingOther: [CardInstance] = []
+        for card in scene.cards {
+            if overrideCascadePiles {
+                if card.cardID != CardInstance.noCardID, cascade.cascadeCardIDs.contains(card.cardID) {
+                    continue
+                }
+                if (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) != 0,
+                   cascade.cascadePileIndices.contains(Int(card.stackIndex)) {
+                    continue
+                }
+            }
+            guard card.cardID != CardInstance.noCardID, let v = visuals[card.cardID] else {
+                if (card.flags & CardInstance.flagMoving) != 0 { movingOther.append(card) } else { stationary.append(card) }
+                continue
+            }
+            var out = card
+            if let arc = v.arc, arc.isWaiting, v.dealLaunchOrder >= 0 || (v.waitsAsSpawn && v.holdPosition != nil) {
+                // Waiting dealt cards stay flat and face-down at the stock behind stationary cards,
+                // never showing face-up on top of the stock or floating above earlier launchers.
+                out.center = v.holdPosition ?? SIMD2(v.x.value, v.y.value)
+                out.elevation = 0
+                out.rotationZ = card.rotationZ
+                out.tiltX = 0
+                out.tiltY = 0
+                if v.dealLaunchOrder >= 0 || v.spawnWasFaceDown {
+                    out.flipAngle = .pi
+                    out.sliceIndex = CardSliceLayout.backSlice
+                    out.overlaySlice = CardInstance.noOverlay
+                } else {
+                    out.flipAngle = v.flip
+                }
+                out.flags &= ~CardInstance.flagMoving
+                waitingDeal.append(out)
+                continue
+            }
+            out.center = SIMD2(v.x.value, v.y.value)
+            out.elevation = max(card.elevation, min(1, v.elevation.value))
+            if var arc = v.arc, !arc.isWaiting, arc.started {
+                if !arc.isDealFlight {
+                    let left = simd_distance(SIMD2(v.x.value, v.y.value), card.center)
+                    arc.progress = v.arcTravel > 1 ? min(1, max(0, 1 - left / v.arcTravel)) : 1
+                    out.elevation = min(1, out.elevation + CardMotionTuning.arcLift * arc.parabola)
+                }
+                out.center += arc.lateralOffset
+            }
+            out.rotationZ = v.roll.value
+            out.tiltX = v.tiltX.value
+            out.tiltY = v.tiltY.value
+            out.flipAngle = v.flip
+            let travel = hypot(v.x.value - card.center.x, v.y.value - card.center.y)
+            let isDealtCard = v.dealLaunchOrder >= 0
+            let inMotion: Bool
+            if isDealtCard {
+                // An active sequential deal card stays strictly in the moving layer above every
+                // stationary/landed card until its duration completes and it snaps to rest.
+                inMotion = v.held || v.flipping || (v.arc?.isDealFlight == true && v.arc?.started == true) || travel >= 0.05
+            } else if dealActive && !v.held && !v.flipping && travel <= 0.05 {
+                // While a deal is active, stationary non-dealt cards (such as the stock top card)
+                // stay strictly in the stationary layer below every peeling/flying deal card.
+                inMotion = false
+            } else {
+                inMotion = v.held || v.flipping || travel > 0.05
+                    || (card.flags & CardInstance.flagMoving) != 0
+            }
+            if v.flipping {
+                // Mid-flip the covered-suit overlay would show on the wrong side.
+                out.overlaySlice = CardInstance.noOverlay
+            }
+            if inMotion {
+                out.flags |= CardInstance.flagMoving
+                if isDealtCard {
+                    movingDeal.append((v.dealStage, v.dealLaunchOrder, out))
+                } else {
+                    movingOther.append(out)
+                }
+            } else {
+                out.flags &= ~CardInstance.flagMoving
+                stationary.append(out)
+            }
+        }
+        if overrideCascadePiles {
+            stationary.append(contentsOf: cascade.stationaryPileInstances())
+        }
+        if movingDeal.count > 1 {
+            // Stage 0 < Stage 1 < Stage 2; within a stage, earlier launchers (lower launchOrder)
+            // draw ABOVE later launchers so every card visibly peels off the TOP of the stock deck.
+            movingDeal.sort { lhs, rhs in
+                if lhs.stage != rhs.stage { return lhs.stage < rhs.stage }
+                return lhs.launchOrder > rhs.launchOrder
+            }
+        }
+        return waitingDeal + stationary + movingDeal.map(\.card) + movingOther + cascade.instances()
+    }
+}
+// MARK: - Victory cascade
+
+/// Classic solitaire bouncing cards: cards launch from the foundations with an upward and sideways
+/// velocity, fall under gravity, bounce off the floor with restitution, and leave a trail of
+/// stamped copies. Runs a finite time, then reports finished so the display link can pause.
+struct VictoryCascade: Sendable {
+    struct Card: Sendable {
+        var position: SIMD2<Float>
+        var velocity: SIMD2<Float>
+        var template: CardInstance
+        /// Ring buffer of recent positions with the cascade time they were stamped.
+        var trail: [(position: SIMD2<Float>, time: Float)] = []
+        var alive = true
+    }
+
+    private struct PendingLaunch: Sendable {
+        var time: Float
+        var pileIndex: Int
+        var card: CardInstance
+    }
+
+    private(set) var cards: [Card] = []
+    private(set) var piles: [VictoryPile] = []
+    private(set) var remainingByPile: [Int: [CardInstance]] = [:]
+    private(set) var cascadeCardIDs: Set<Int32> = []
+    private(set) var cascadePileIndices: Set<Int> = []
+    /// Card IDs in exact launch order (top-down round-robin across piles).
+    private(set) var launchedOrder: [Int32] = []
+    private var pending: [PendingLaunch] = []
+    private var elapsed: Float = 0
+    private var lastLaunchTime: Float = 0
+    private var rng: UInt64 = 0x9E37_79B9_7F4A_7C15
+    private(set) var bounces = 0
+    /// Distance between trail stamps, in points.
+    static let trailSpacing: Float = 16
+    /// Ring buffer size: ghost stamps kept per bouncing card (bounded, so the instance
+    /// count stays tiny even with every foundation launching).
+    static let maxTrail = 6
+    /// Seconds a ghost stamp takes to fade out.
+    static let trailLifetime: Float = 0.55
+
+    var hasPiles: Bool { !piles.isEmpty }
+
+    var isFinished: Bool {
+        pending.isEmpty && cards.allSatisfy { !$0.alive } && elapsed > 0
+    }
+
+    func remainingCount(forPile pileIndex: Int) -> Int {
+        remainingByPile[pileIndex]?.count ?? 0
+    }
+
+    func pile(forIndex pileIndex: Int) -> VictoryPile? {
+        piles.first { $0.pileIndex == pileIndex }
+    }
+
+    mutating func reset() {
+        cards = []
+        piles = []
+        remainingByPile = [:]
+        cascadeCardIDs = []
+        cascadePileIndices = []
+        launchedOrder = []
+        pending = []
+        elapsed = 0
+        lastLaunchTime = 0
+        bounces = 0
+    }
+
+    private mutating func random() -> Float {
+        rng ^= rng << 13
+        rng ^= rng >> 7
+        rng ^= rng << 17
+        return Float(rng % 10_000) / 10_000
+    }
+
+    /// Starts a strict top-down round-robin cascade across piles (K -> Q -> J -> ... -> A),
+    /// peeling cards off each pile as they launch. Falls back to fallbackCards for tests
+    /// that supply anonymous launcher lists without pile metadata.
+    mutating func start(
+        piles victoryPiles: [VictoryPile] = [],
+        fallbackCards launchers: [CardInstance] = [],
+        canvas: SIMD2<Float>,
+        seed: UInt64
+    ) {
+        reset()
+        rng = (seed &* 0x2545_F491_4F6C_DD1D) | 1
+        _ = canvas
+        if !victoryPiles.isEmpty {
+            piles = victoryPiles
+            var ordered: [(pileIndex: Int, card: CardInstance)] = []
+            for p in victoryPiles {
+                remainingByPile[p.pileIndex] = p.cards
+                cascadePileIndices.insert(p.pileIndex)
+                for c in p.cards where c.cardID != CardInstance.noCardID {
+                    cascadeCardIDs.insert(c.cardID)
+                }
+            }
+            let deepest = victoryPiles.map { $0.cards.count }.max() ?? 0
+            for depth in 0..<deepest {
+                for p in victoryPiles {
+                    let i = p.cards.count - 1 - depth
+                    guard i >= 0 else { continue }
+                    ordered.append((p.pileIndex, p.cards[i]))
+                }
+            }
+            let step: Float = ordered.count <= 52 ? 0.13 : min(0.13, 9.0 / Float(max(1, ordered.count)))
+            for (i, item) in ordered.enumerated() {
+                pending.append(PendingLaunch(time: Float(i) * step, pileIndex: item.pileIndex, card: item.card))
+            }
+            lastLaunchTime = ordered.isEmpty ? 0 : Float(ordered.count - 1) * step
+        } else if !launchers.isEmpty {
+            let step: Float = 0.14
+            for (i, card) in launchers.enumerated() {
+                pending.append(PendingLaunch(time: Float(i) * step, pileIndex: -1, card: card))
+            }
+            lastLaunchTime = Float(launchers.count - 1) * step
+        }
+    }
+
+    mutating func advance(dt: Float, canvas: SIMD2<Float>) {
+        guard dt > 0 else { return }
+        // Fixed substeps keep the bounce identical at 60 and 120 Hz.
+        let h: Float = 1.0 / 240.0
+        var remaining = dt
+        while remaining > 1e-6 {
+            let step = min(h, remaining)
+            substep(step, canvas: canvas)
+            remaining -= step
+        }
+    }
+
+    private mutating func substep(_ dt: Float, canvas: SIMD2<Float>) {
+        elapsed += dt
+        while let next = pending.first, next.time <= elapsed {
+            pending.removeFirst()
+            if next.pileIndex >= 0, var stack = remainingByPile[next.pileIndex], !stack.isEmpty {
+                stack.removeLast()
+                remainingByPile[next.pileIndex] = stack
+            }
+            if next.card.cardID != CardInstance.noCardID {
+                launchedOrder.append(next.card.cardID)
+            }
+            var template = next.card
+            template.flags = CardInstance.flagMoving
+            template.cardID = CardInstance.noCardID
+            template.elevation = 0.5
+            template.rotationZ = 0
+            template.overlaySlice = CardInstance.noOverlay
+            template.flipAngle = 0
+            template.tiltX = 0
+            template.tiltY = 0
+            template.stackIndex = -1
+            template.sliceIndex = template.faceSlice
+            let dir: Float = random() < 0.5 ? -1 : 1
+            let vx = dir * (180 + random() * 280)
+            let vy = -(380 + random() * 360)
+            cards.append(Card(position: template.center, velocity: SIMD2(vx, vy), template: template))
+        }
+        let floor = canvas.y
+        for i in cards.indices where cards[i].alive {
+            cards[i].velocity.y += CardMotionTuning.cascadeGravity * dt
+            cards[i].position += cards[i].velocity * dt
+            let halfH = cards[i].template.size.y / 2
+            if cards[i].position.y + halfH >= floor && cards[i].velocity.y > 0 {
+                cards[i].position.y = floor - halfH
+                cards[i].velocity.y = -cards[i].velocity.y * CardMotionTuning.cascadeRestitution
+                bounces += 1
+            }
+            if let last = cards[i].trail.last {
+                if simd_distance(last.position, cards[i].position) >= Self.trailSpacing {
+                    cards[i].trail.append((cards[i].position, elapsed))
+                    if cards[i].trail.count > Self.maxTrail { cards[i].trail.removeFirst() }
+                }
+            } else {
+                cards[i].trail.append((cards[i].position, elapsed))
+            }
+            // Drop ghosts that have fully faded.
+            cards[i].trail.removeAll { elapsed - $0.time > Self.trailLifetime }
+            let halfW = cards[i].template.size.x / 2
+            if cards[i].position.x + halfW < 0 || cards[i].position.x - halfW > canvas.x {
+                cards[i].alive = false
+            }
+        }
+        cards.removeAll { !$0.alive }
+        // Only apply a safety cutoff AFTER every single card has launched, so no card is ever left behind.
+        if pending.isEmpty && elapsed >= lastLaunchTime + 6.0 {
+            cards.removeAll()
+        }
+    }
+
+    /// Stationary stack-edge slices and unlaunched top cards for every cascade pile.
+    /// Emits nothing for a pile once all of its cards have launched.
+    func stationaryPileInstances() -> [CardInstance] {
+        var out: [CardInstance] = []
+        for p in piles {
+            let remaining = remainingByPile[p.pileIndex] ?? []
+            guard !remaining.isEmpty else { continue }
+            if p.isSingleRectStack {
+                let edges = PileStackVolume.makeEdgeSlices(
+                    slotCenter: p.slotCenter,
+                    cardSize: p.cardSize,
+                    cornerRadius: p.cornerRadius,
+                    cardScale: p.cardScale,
+                    restingCount: remaining.count,
+                    pileIndex: p.pileIndex
+                )
+                out.append(contentsOf: edges)
+                if var top = remaining.last {
+                    top.flags &= ~CardInstance.flagMoving
+                    top.elevation = 0
+                    out.append(top)
+                }
+            } else {
+                for var c in remaining {
+                    c.flags &= ~CardInstance.flagMoving
+                    c.elevation = 0
+                    out.append(c)
+                }
+            }
+        }
+        return out
+    }
+
+    /// Fading ghost stamps first (oldest faintest), then the flying card on top of its own trail.
+    func instances() -> [CardInstance] {
+        var out: [CardInstance] = []
+        for card in cards {
+            let ghosts = card.trail.filter { simd_distance($0.position, card.position) >= Self.trailSpacing * 0.5 }
+            for ghost in ghosts {
+                let age = max(0, elapsed - ghost.time) / Self.trailLifetime
+                let alpha = max(0, 1 - age) * 0.55
+                guard alpha > 0.02 else { continue }
+                var inst = card.template
+                inst.center = ghost.position
+                inst.elevation = 0
+                inst.opacity = alpha
+                out.append(inst)
+            }
+        }
+        for card in cards {
+            var inst = card.template
+            inst.center = card.position
+            out.append(inst)
+        }
+        return out
+    }
+
+    /// Ghost stamps currently alive across all bouncing cards. Tests read this.
+    var trailInstanceCount: Int {
+        instances().filter { $0.opacity < 0.999 }.count
+    }
+}

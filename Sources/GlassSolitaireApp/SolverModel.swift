@@ -1,0 +1,241 @@
+import Foundation
+import GlassSolitaireEngine
+
+/// The two sides of the current-game page.
+enum CurrentSection: Hashable {
+    case actions
+    case solver
+}
+
+enum InterruptChoice {
+    case proceed
+    case cancel
+}
+
+enum DealChange: Equatable {
+    case newDeal
+    case restart
+    case commitField(Int)
+    case select(String)
+    case returnToPrevious
+    case solvableDeal
+}
+
+extension AppModel {
+    var automaticSolverAvailable: Bool {
+        AutomaticSolverPolicy.isAvailable(gameID: game.metadata.id)
+    }
+
+    var automaticSolverSwitchOn: Bool {
+        automaticSolverAvailable && profile.automaticSolver
+    }
+
+    func solverVerdictText() -> String? {
+        switch solverVerdict {
+        case .winnable: text("solver.winnable")
+        case .unwinnable: text("solver.unwinnable")
+        case .undetermined: text("solver.undetermined")
+        case nil: nil
+        }
+    }
+
+    func solverProgressText() -> String {
+        StringCatalog.format("solver.running", catalogLanguage, solverNodes)
+    }
+
+    func setAutomaticSolver(_ enabled: Bool) {
+        guard automaticSolverAvailable else { return }
+        profile.automaticSolver = enabled
+        persist()
+        if enabled {
+            holdAutomatic = false
+            if !solverRunning {
+                scheduleAutomaticSolver()
+            }
+        } else if solverRunning, !solverManual {
+            stopSolver()
+        }
+    }
+
+    func startManualSolver() {
+        guard !isReplaying else { return }
+        holdAutomatic = false
+        beginSolver(budget: AutomaticSolverPolicy.manualBudget, manual: true)
+    }
+
+    /// Menu and sidebar hard stop. The search ends on the next position it checks.
+    func stopSolver() {
+        holdAutomatic = true
+        cancelSolverSearch()
+    }
+
+    func solverAllows(_ change: DealChange) -> Bool {
+        guard solverRunning else { return true }
+        pendingDealChange = change
+        interruptChoice = .cancel
+        confirmSolverCancel = true
+        return false
+    }
+
+    func solverDialogDismissed() {
+        let proceed = interruptChoice == .proceed
+        let change = pendingDealChange
+        guard change != nil || proceed else { return }
+        interruptChoice = .cancel
+        pendingDealChange = nil
+        guard proceed, let change else {
+            dealField = String(game.state.dealNumber)
+            return
+        }
+        holdAutomatic = false
+        cancelSolverSearch()
+        switch change {
+        case .newDeal:
+            performNewDeal()
+        case .restart:
+            performRestartDeal()
+        case .commitField(let number):
+            performCommitDealField(number)
+        case .select(let id):
+            performSelectGame(id)
+        case .returnToPrevious:
+            performReturnToPreviousGame()
+        case .solvableDeal:
+            performNewSolvableDeal()
+        }
+    }
+
+    func noteSolverPositionChanged(played action: MoveAction? = nil, debounce: Bool = false) {
+        if !isReplaying {
+            holdAutomatic = false
+        }
+        noteHintRoute(played: action)
+        cancelSolverSearch()
+        if !isReplaying {
+            if debounce {
+                let delay = solverUndoDebounce
+                solverDebounceTask = Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: delay)
+                    guard let self, !Task.isCancelled else { return }
+                    self.solverDebounceTask = nil
+                    self.scheduleAutomaticSolver()
+                }
+            } else {
+                scheduleAutomaticSolver()
+            }
+        }
+    }
+
+    /// A move that follows the stored route keeps the route. Any other change drops the stored
+    /// route only. The player's "Use the solver as hint" choice stays as the player left it, and
+    /// the solver looks for a new route for the new position.
+    func noteHintRoute(played action: MoveAction?) {
+        guard !hintRoute.isEmpty else { return }
+        if let action, hintRoute.indices.contains(hintRouteIndex), action == hintRoute[hintRouteIndex] {
+            hintRouteIndex += 1
+            if !hintRoute.indices.contains(hintRouteIndex) {
+                clearHintRoute()
+            }
+            return
+        }
+        clearHintRoute()
+    }
+
+    func clearHintRoute() {
+        hintRoute = []
+        hintRouteIndex = 0
+    }
+
+    /// The background solver also runs while the player wants solver hints and no route is stored,
+    /// so hints can follow a fresh solution even when Automatic is off.
+    var solverHintsWantRoute: Bool {
+        solverAsHint && hintRoute.isEmpty && solverVerdict != .unwinnable
+    }
+
+    func scheduleAutomaticSolver() {
+        let automatic = profile.automaticSolver && automaticSolverAvailable
+        guard automatic || solverHintsWantRoute, !holdAutomatic else { return }
+        guard !solverRunning, !isReplaying, !game.state.won else { return }
+        beginSolver(budget: automatic ? AutomaticSolverPolicy.automaticBudget : AutomaticSolverPolicy.manualBudget, manual: false)
+    }
+
+    func beginSolver(budget: SolverBudget, manual: Bool) {
+        solverTask?.cancel()
+        solverTask = nil
+        solverControl?.cancel()
+        let control = SolverControl()
+        solverControl = control
+        solverRunID += 1
+        let run = solverRunID
+        solverManual = manual
+        solverRunning = true
+        solverVerdict = nil
+        solverRoute = []
+        solverNodes = 0
+        let snapshot = game
+        solverTask = Task { [weak self] in
+            let handle = await SolverCoordinator.shared.start(
+                game: snapshot,
+                budget: budget,
+                control: control,
+                progress: { progress in
+                    let nodes = progress.nodes
+                    Task { @MainActor in
+                        self?.noteSolverNodes(nodes, run: run)
+                    }
+                }
+            )
+            let result = await handle.value()
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                self?.finishSolver(result, run: run)
+            }
+        }
+    }
+
+    func cancelSolverSearch() {
+        solverDebounceTask?.cancel()
+        solverDebounceTask = nil
+        solverTask?.cancel()
+        solverTask = nil
+        solverControl?.cancel()
+        solverControl = nil
+        solverRunID += 1
+        if solverRunning { solverRunning = false }
+        if solverVerdict != nil { solverVerdict = nil }
+        if !solverRoute.isEmpty { solverRoute = [] }
+        if solverNodes != 0 { solverNodes = 0 }
+    }
+
+    /// Stops background automatic search when the game window closes (Cmd+W).
+    func stopAutomaticSolverOnWindowClose() {
+        guard !solverManual else { return }
+        cancelSolverSearch()
+    }
+
+    func noteSolverNodes(_ nodes: Int, run: UInt64) {
+        guard run == solverRunID, solverRunning else { return }
+        solverNodes = nodes
+    }
+
+    func finishSolver(_ result: SolverResult, run: UInt64) {
+        guard run == solverRunID else { return }
+        solverTask = nil
+        solverControl = nil
+        solverRunning = false
+        solverNodes = result.nodes
+        guard result.stop != .cancelled else {
+            solverVerdict = nil
+            solverRoute = []
+            return
+        }
+        solverVerdict = result.verdict
+        solverRoute = result.verdict == .winnable ? result.route : []
+        if result.verdict == .winnable, !result.route.isEmpty {
+            hintRoute = result.route
+            hintRouteIndex = 0
+        } else if result.verdict == .unwinnable {
+            clearHintRoute()
+        }
+    }
+}

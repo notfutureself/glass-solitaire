@@ -1,0 +1,589 @@
+import CoreGraphics
+import GlassSolitaireEngine
+
+/// Design-size card measures. Every length scales by the same factor so the aspect ratio,
+/// gaps, margins, and cascade offsets stay in proportion.
+struct CardMetrics: Equatable, Sendable {
+    var width: CGFloat
+    var height: CGFloat
+    var gap: CGFloat
+    var margin: CGFloat
+    var fanUp: CGFloat
+    var fanDown: CGFloat
+    var corner: CGFloat
+    /// Space between the top row and the tableau.
+    var rowGap: CGFloat
+    /// Space between the header and the first row of a wrapped grid.
+    var gridGap: CGFloat
+    /// Extra space between wrapped grid rows.
+    var gridRowGap: CGFloat
+    /// Space under a pyramid or peaks layout before the stock.
+    var footGap: CGFloat
+    /// Visible strip of an Accordion card.
+    var accordionExpose: CGFloat
+    /// Visible strip of a Royal Marriage card.
+    var marriageExpose: CGFloat
+    /// Space between the header and a horizontal spread.
+    var spreadGap: CGFloat
+
+    static let design = CardMetrics(
+        width: 86,
+        height: 120,
+        gap: 12,
+        margin: 20,
+        fanUp: 24,
+        fanDown: 12,
+        corner: 8,
+        rowGap: 28,
+        gridGap: 36,
+        gridRowGap: 28,
+        footGap: 16,
+        accordionExpose: 34,
+        marriageExpose: 28,
+        spreadGap: 24
+    )
+
+    /// Cards stay readable. Below this, the table scrolls instead of shrinking further.
+    static let minimumWidth: CGFloat = 54
+    /// Keeps a tiny endgame from turning into a poster on a very large display.
+    static let maximumWidth: CGFloat = 360
+
+    var size: CGSize { CGSize(width: width, height: height) }
+    var step: CGFloat { width + gap }
+    var scale: CGFloat { width / Self.design.width }
+
+    func scaled(by factor: CGFloat) -> CardMetrics {
+        CardMetrics(
+            width: width * factor,
+            height: height * factor,
+            gap: gap * factor,
+            margin: margin * factor,
+            fanUp: fanUp * factor,
+            fanDown: fanDown * factor,
+            corner: corner * factor,
+            rowGap: rowGap * factor,
+            gridGap: gridGap * factor,
+            gridRowGap: gridRowGap * factor,
+            footGap: footGap * factor,
+            accordionExpose: accordionExpose * factor,
+            marriageExpose: marriageExpose * factor,
+            spreadGap: spreadGap * factor
+        )
+    }
+
+    /// The same card size with the cascade fan offsets scaled by the spacing choice.
+    func withFanSpacing(_ spacing: CardSpacing) -> CardMetrics {
+        guard spacing != .normal else { return self }
+        var copy = self
+        copy.fanUp = fanUp * CGFloat(spacing.fanFactor)
+        copy.fanDown = fanDown * CGFloat(spacing.fanFactor)
+        return copy
+    }
+
+    /// Largest uniform scale of `design` that fits `designSize` inside `area`, clamped to the readable range.
+    static func factor(designSize: CGSize, area: CGSize) -> CGFloat {
+        guard designSize.width > 1, designSize.height > 1, area.width > 1, area.height > 1 else {
+            return 1
+        }
+        let fitWidth = max(area.width - 2, 1) / designSize.width
+        let fitHeight = max(area.height - 2, 1) / designSize.height
+        let fit = min(fitWidth, fitHeight)
+        let minFactor = minimumWidth / design.width
+        let maxFactor = maximumWidth / design.width
+        return min(max(fit, minFactor), maxFactor)
+    }
+
+    static func fitting(designSize: CGSize, area: CGSize) -> CardMetrics {
+        design.scaled(by: factor(designSize: designSize, area: area))
+    }
+}
+
+/// What the split view is doing to the detail column. `visibleWidth` is the part still inside
+/// the window. `columnWidth` is the column's own frame, which stays at the old width while the
+/// sidebar opens and the column slides right.
+struct TableColumnSpan: Equatable {
+    var visibleWidth: CGFloat
+    var columnWidth: CGFloat
+
+    /// The column is still sliding open: its frame is the old width, hanging past the window.
+    var isOpeningSlide: Bool {
+        columnWidth > visibleWidth + 0.5
+    }
+
+    /// Ignore sub-point jitter. Larger than this, and the slow start and end of the sidebar ease are real motion.
+    static let sampleEpsilon: CGFloat = 0.05
+
+    func nearlyEquals(_ other: TableColumnSpan) -> Bool {
+        abs(visibleWidth - other.visibleWidth) < Self.sampleEpsilon
+            && abs(columnWidth - other.columnWidth) < Self.sampleEpsilon
+    }
+
+    /// Width the cards should use. Opening the sidebar leaves the column frame wide and slides
+    /// it under the window edge, so a proposal from that frame stays large until the slide
+    /// finishes. The visible width shrinks with the sidebar. Closing and resizing already change
+    /// the proposal every frame; those keep the proposal so the existing animation is untouched.
+    func layoutWidth(proposed: CGFloat) -> CGFloat {
+        let overhangs = isOpeningSlide
+        guard overhangs, visibleWidth > 40 else { return proposed }
+        return min(proposed, visibleWidth)
+    }
+
+    /// `followVisible` stays on for the frame after the column frame catches up, while SwiftUI
+    /// may still propose the pre-slide width. Using that proposal would pop the cards wide again.
+    func displayWidth(proposed: CGFloat, followVisible: Bool) -> CGFloat {
+        if followVisible, visibleWidth > 40, isOpeningSlide == false {
+            return min(proposed, visibleWidth)
+        }
+        return layoutWidth(proposed: proposed)
+    }
+
+    /// Keep following the on-screen width through an opening slide. A growing width is a close
+    /// or a resize, and those already update the proposal, so the follow ends.
+    static func nextFollowVisible(
+        followVisible: Bool,
+        previous: TableColumnSpan?,
+        next: TableColumnSpan
+    ) -> Bool {
+        if next.isOpeningSlide { return true }
+        if let previous, next.visibleWidth > previous.visibleWidth + 0.5 {
+            return false
+        }
+        return followVisible
+    }
+}
+
+/// Draw rect for a save-aspect table image. The rect covers `bounds`, keeps the image's
+/// ratio, and is centered so the felt does not show as bands. The view clips the overflow.
+enum TableTileFrame {
+    static func cover(imageSize: CGSize, bounds: CGSize) -> CGRect {
+        guard imageSize.width > 1, imageSize.height > 1, bounds.width > 1, bounds.height > 1 else {
+            return CGRect(origin: .zero, size: bounds)
+        }
+        let scale = max(bounds.width / imageSize.width, bounds.height / imageSize.height)
+        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
+        let origin = CGPoint(x: (bounds.width - size.width) / 2, y: (bounds.height - size.height) / 2)
+        return CGRect(origin: origin, size: size)
+    }
+}
+
+/// Height used to choose the card scale. It stays put while cascades grow, so a move does not
+/// resize every card. A new deal measures again.
+struct LayoutAnchor: Equatable {
+    private(set) var key = ""
+    private(set) var height: CGFloat = 0
+
+    var basisHeight: CGFloat? { height > 1 ? height : nil }
+
+    mutating func note(gameID: String, dealNumber: Int, designHeight: CGFloat, reset: Bool = false) {
+        let next = "\(gameID)#\(dealNumber)"
+        guard reset || next != key else { return }
+        key = next
+        height = max(designHeight, 1)
+    }
+}
+
+struct CardFrame: Identifiable, Equatable {
+    var cardID: Int
+    var pile: Int
+    var index: Int
+    var count: Int
+    var rect: CGRect
+    var z: Double
+    var id: Int { cardID }
+}
+
+struct SlotFrame: Identifiable, Equatable {
+    var pile: Int
+    var rect: CGRect
+    var kind: PileKind
+    var z: Double
+    var id: Int { pile }
+}
+
+enum TableHit: Equatable {
+    case card(CardFrame)
+    case slot(SlotFrame)
+
+    var pile: Int {
+        switch self {
+        case .card(let frame): frame.pile
+        case .slot(let slot): slot.pile
+        }
+    }
+}
+
+struct TableGeometry: Equatable {
+    var slots: [SlotFrame]
+    var cards: [CardFrame]
+    var size: CGSize
+    var metrics: CardMetrics
+
+    func hit(_ point: CGPoint, slop: CGFloat = 0) -> TableHit? {
+        let cards = cards.sorted { $0.z > $1.z }
+        if let card = cards.first(where: { $0.rect.insetBy(dx: -slop, dy: -slop).contains(point) }) {
+            return .card(card)
+        }
+        let slots = slots.sorted { $0.z > $1.z }
+        if let slot = slots.first(where: { $0.rect.insetBy(dx: -slop, dy: -slop).contains(point) }) {
+            return .slot(slot)
+        }
+        return nil
+    }
+
+    static func build(game: PlayableGame, metrics: CardMetrics = .design, spacing: CardSpacing = .normal) -> TableGeometry {
+        switch game.metadata.id {
+        case "pyramid", "relaxed-pyramid", "giza", "apophis":
+            return pyramid(game, metrics: metrics)
+        case "tripeaks", "tripeaks-open":
+            return tripeaks(game, metrics: metrics)
+        case "accordion", "relaxed-accordion", "23-skidoo", "accordion-2":
+            return accordion(game, metrics: metrics)
+        case "monte-carlo":
+            return grid(game, columns: 5, metrics: metrics)
+        case "fourteen":
+            return grid(game, columns: 6, metrics: metrics)
+        case "elevens":
+            return grid(game, columns: 3, metrics: metrics)
+        case "tens":
+            return grid(game, columns: 7, metrics: metrics)
+        case "black-hole":
+            return grid(game, columns: 5, metrics: metrics)
+        case "all-in-a-row":
+            return grid(game, columns: 7, metrics: metrics)
+        case "royal-marriage":
+            return marriage(game, metrics: metrics)
+        case "montana", "spaces", "station":
+            return grid(game, columns: 13, metrics: metrics)
+        case "blue-moon", "red-moon":
+            return grid(game, columns: 14, metrics: metrics)
+        case "carpet":
+            return grid(game, columns: 5, metrics: metrics)
+        case "clock", "relaxed-clock":
+            return grid(game, columns: 4, metrics: metrics)
+        default:
+            return columns(game, metrics: metrics.withFanSpacing(spacing))
+        }
+    }
+
+    /// Fits the design board into `area`. `basisHeight` is the height used for the scale, so a taller
+    /// cascade can scroll instead of shrinking the cards under the player's hand.
+    static func fitted(game: PlayableGame, area: CGSize, basisHeight: CGFloat? = nil, spacing: CardSpacing = .normal) -> TableGeometry {
+        let design = build(game: game, metrics: .design, spacing: spacing)
+        let height = max(basisHeight ?? design.size.height, 1)
+        let basis = CGSize(width: max(design.size.width, 1), height: height)
+        let metrics = CardMetrics.fitting(designSize: basis, area: area)
+        return build(game: game, metrics: metrics, spacing: spacing)
+    }
+
+    private static func columns(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let layout = game.layout
+        var left: [Int] = []
+        if game.presentsStock { left.append(contentsOf: layout.talon) }
+        if game.presentsWaste { left.append(contentsOf: layout.waste) }
+        left.append(contentsOf: layout.freeCells)
+        left.append(contentsOf: layout.reserves)
+        let right = layout.foundations
+        let rowSlots = max(layout.tableau.count, left.count + right.count, 1)
+        let top = metrics.margin
+        for (offset, pile) in left.enumerated() {
+            builder.placeSingle(pile: pile, column: offset, y: top, z: 2)
+        }
+        let rightStart = rowSlots - right.count
+        for (offset, pile) in right.enumerated() {
+            builder.placeSingle(pile: pile, column: rightStart + offset, y: top, z: 2)
+        }
+        let columnY = top + metrics.height + metrics.rowGap
+        let columnOffset = max(0, (rowSlots - layout.tableau.count) / 2)
+        for (offset, pile) in layout.tableau.enumerated() {
+            builder.placeColumn(pile: pile, column: columnOffset + offset, y: columnY)
+        }
+        return builder.finish(minWidth: metrics.margin * 2 + CGFloat(rowSlots) * metrics.step - metrics.gap)
+    }
+
+    /// Pyramid rows match `PyramidGame.position`: row 0 is the apex.
+    private static func pyramid(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let maxColumns = 7
+        let rowStep = metrics.height * 0.46
+        for pile in game.layout.special {
+            guard let position = PyramidGame.position(ofPile: pile) else { continue }
+            let rowCount = position.row + 1
+            let rowWidth = CGFloat(rowCount) * metrics.width + CGFloat(position.row) * metrics.gap
+            let total = CGFloat(maxColumns) * metrics.width + CGFloat(maxColumns - 1) * metrics.gap
+            let x = metrics.margin + (total - rowWidth) / 2 + CGFloat(position.column) * metrics.step
+            let y = metrics.margin + CGFloat(position.row) * rowStep
+            builder.placeSingle(pile: pile, origin: CGPoint(x: x, y: y), z: Double(position.row + 1))
+        }
+        let footY = metrics.margin + 6 * rowStep + metrics.height + metrics.footGap
+        let total = CGFloat(maxColumns) * metrics.width + CGFloat(maxColumns - 1) * metrics.gap
+        if game.layout.reserves.isEmpty {
+            let stockX = metrics.margin + total / 2 - metrics.step
+            builder.placeSingle(pile: PyramidGame.talonIndex, origin: CGPoint(x: stockX, y: footY), z: 20)
+            builder.placeSingle(pile: PyramidGame.wasteIndex, origin: CGPoint(x: stockX + metrics.step, y: footY), z: 20)
+            builder.placeSingle(
+                pile: PyramidGame.foundationIndex,
+                origin: CGPoint(x: stockX + metrics.step * 2.4, y: footY),
+                z: 20
+            )
+        } else {
+            if game.presentsStock {
+                builder.placeSingle(
+                    pile: PyramidGame.talonIndex,
+                    origin: CGPoint(x: metrics.margin, y: footY),
+                    z: 20
+                )
+            }
+            for pile in game.layout.foundations {
+                builder.placeSingle(pile: pile, origin: CGPoint(x: total - metrics.width, y: footY), z: 20)
+            }
+            let reserveY = game.metadata.id == "giza" ? footY + metrics.height + metrics.gap : footY
+            let reserveColumn = game.metadata.id == "apophis" ? 1 : 0
+            for (offset, pile) in game.layout.reserves.enumerated() {
+                builder.placeColumn(pile: pile, column: reserveColumn + offset, y: reserveY)
+            }
+        }
+        return builder.finish(minWidth: total + metrics.margin * 2)
+    }
+
+    /// TriPeaks coordinates follow PySol's row placement: three peaks, then 6, 9, and 10 cards.
+    private static func tripeaks(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let places = peakPlaces()
+        for (offset, pile) in game.layout.special.enumerated() where offset < places.count {
+            let place = places[offset]
+            let origin = CGPoint(
+                x: metrics.margin + place.x * metrics.width,
+                y: metrics.margin + place.y * metrics.height
+            )
+            builder.placeSingle(pile: pile, origin: origin, z: place.y * 10 + 1)
+        }
+        let footY = metrics.margin + 2.5 * metrics.height + metrics.footGap
+        builder.placeSingle(pile: TriPeaksGame.talonIndex, origin: CGPoint(x: metrics.margin, y: footY), z: 40)
+        builder.placeSingle(
+            pile: TriPeaksGame.wasteIndex,
+            origin: CGPoint(x: metrics.margin + metrics.step, y: footY),
+            z: 40
+        )
+        return builder.finish(minWidth: metrics.margin * 2 + 10 * metrics.width)
+    }
+
+    private static func peakPlaces() -> [CGPoint] {
+        var places: [CGPoint] = []
+        for index in 0..<3 {
+            places.append(CGPoint(x: 1.5 + CGFloat(index) * 3, y: 0))
+        }
+        for x in [CGFloat(1), 2, 4, 5, 7, 8] {
+            places.append(CGPoint(x: x, y: 0.5))
+        }
+        for index in 0..<9 {
+            places.append(CGPoint(x: 0.5 + CGFloat(index), y: 1))
+        }
+        for index in 0..<10 {
+            places.append(CGPoint(x: CGFloat(index), y: 1.5))
+        }
+        return places
+    }
+
+    private static func accordion(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let top = metrics.margin
+        builder.placeSingle(pile: AccordionGame.talonIndex, origin: CGPoint(x: metrics.margin, y: top), z: 2)
+        builder.placeSingle(
+            pile: AccordionGame.foundationIndex,
+            origin: CGPoint(x: metrics.margin + metrics.step, y: top),
+            z: 2
+        )
+        let rowY = top + metrics.height + metrics.spreadGap
+        guard game.state.piles.indices.contains(AccordionGame.rowIndex) else {
+            return builder.finish(minWidth: metrics.margin * 2 + metrics.step)
+        }
+        let row = game.state.piles[AccordionGame.rowIndex].cards
+        let expose = metrics.accordionExpose
+        if row.isEmpty {
+            builder.placeSingle(
+                pile: AccordionGame.rowIndex,
+                origin: CGPoint(x: metrics.margin, y: rowY),
+                z: 1
+            )
+        } else {
+            for (index, card) in row.enumerated() {
+                let rect = CGRect(
+                    x: metrics.margin + CGFloat(index) * expose,
+                    y: rowY,
+                    width: metrics.width,
+                    height: metrics.height
+                )
+                builder.cards.append(CardFrame(
+                    cardID: card.id,
+                    pile: AccordionGame.rowIndex,
+                    index: index,
+                    count: 1,
+                    rect: rect,
+                    z: Double(index + 1)
+                ))
+            }
+            builder.slots.append(SlotFrame(
+                pile: AccordionGame.rowIndex,
+                rect: CGRect(x: metrics.margin, y: rowY, width: metrics.width, height: metrics.height),
+                kind: .tableau,
+                z: 0
+            ))
+        }
+        let width = metrics.margin * 2 + max(metrics.width, CGFloat(max(row.count - 1, 0)) * expose + metrics.width)
+        return builder.finish(minWidth: width)
+    }
+
+    /// Pairing grids: stock and reserves on the top row, tableau wrapped at `columns`.
+    private static func grid(_ game: PlayableGame, columns: Int, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let layout = game.layout
+        var left: [Int] = []
+        if game.presentsStock { left.append(contentsOf: layout.talon) }
+        if game.presentsWaste { left.append(contentsOf: layout.waste) }
+        left.append(contentsOf: layout.reserves)
+        let top = metrics.margin
+        for (offset, pile) in left.enumerated() {
+            builder.placeSingle(pile: pile, column: offset, y: top, z: 2)
+        }
+        for (offset, pile) in layout.foundations.enumerated() {
+            builder.placeSingle(pile: pile, column: columns + 1 + offset, y: top, z: 2)
+        }
+        let originY = top + metrics.height + metrics.gridGap
+        for (offset, pile) in layout.tableau.enumerated() {
+            let column = offset % columns
+            let row = offset / columns
+            builder.placeColumn(
+                pile: pile,
+                column: column,
+                y: originY + CGFloat(row) * (metrics.height + metrics.gridRowGap)
+            )
+        }
+        return builder.finish(minWidth: metrics.margin * 2 + CGFloat(columns + 2) * metrics.step)
+    }
+
+    /// Royal Marriage keeps one card in each place and closes gaps, so only the filled prefix is dealt across.
+    private static func marriage(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {
+        var builder = Builder(game: game, metrics: metrics)
+        let top = metrics.margin
+        if let talon = game.layout.talon.first {
+            builder.placeSingle(pile: talon, origin: CGPoint(x: metrics.margin, y: top), z: 2)
+        }
+        if let foundation = game.layout.foundations.first {
+            builder.placeSingle(
+                pile: foundation,
+                origin: CGPoint(x: metrics.margin + metrics.step, y: top),
+                z: 2
+            )
+        }
+        let rowY = top + metrics.height + metrics.spreadGap
+        let expose = metrics.marriageExpose
+        var shown = 0
+        for pile in game.layout.tableau {
+            guard game.state.piles.indices.contains(pile) else { continue }
+            let cards = game.state.piles[pile].cards
+            if cards.isEmpty {
+                builder.slots.append(SlotFrame(
+                    pile: pile,
+                    rect: CGRect(x: 0, y: 0, width: 0, height: 0),
+                    kind: .tableau,
+                    z: 0
+                ))
+                continue
+            }
+            for (index, card) in cards.enumerated() {
+                let rect = CGRect(
+                    x: metrics.margin + CGFloat(shown) * expose,
+                    y: rowY,
+                    width: metrics.width,
+                    height: metrics.height
+                )
+                builder.cards.append(CardFrame(
+                    cardID: card.id,
+                    pile: pile,
+                    index: index,
+                    count: 1,
+                    rect: rect,
+                    z: Double(shown + 1)
+                ))
+                builder.slots.append(SlotFrame(pile: pile, rect: rect, kind: .tableau, z: 0))
+            }
+            shown += 1
+        }
+        let width = metrics.margin * 2 + max(metrics.width, CGFloat(max(shown - 1, 0)) * expose + metrics.width)
+        return builder.finish(minWidth: width)
+    }
+}
+
+private struct Builder {
+    var game: PlayableGame
+    var metrics: CardMetrics
+    var slots: [SlotFrame] = []
+    var cards: [CardFrame] = []
+
+    mutating func placeSingle(pile: Int, column: Int, y: CGFloat, z: Double) {
+        let x = metrics.margin + CGFloat(column) * metrics.step
+        placeSingle(pile: pile, origin: CGPoint(x: x, y: y), z: z)
+    }
+
+    mutating func placeSingle(pile: Int, origin: CGPoint, z: Double) {
+        guard game.state.piles.indices.contains(pile) else { return }
+        let rect = CGRect(origin: origin, size: metrics.size)
+        let pileModel = game.state.piles[pile]
+        slots.append(SlotFrame(pile: pile, rect: rect, kind: pileModel.kind, z: z))
+        if let index = pileModel.cards.indices.last {
+            let card = pileModel.cards[index]
+            cards.append(CardFrame(
+                cardID: card.id,
+                pile: pile,
+                index: index,
+                count: 1,
+                rect: rect,
+                z: z + 0.5
+            ))
+        }
+    }
+
+    mutating func placeColumn(pile: Int, column: Int, y: CGFloat) {
+        guard game.state.piles.indices.contains(pile) else { return }
+        let x = metrics.margin + CGFloat(column) * metrics.step
+        let pileModel = game.state.piles[pile]
+        var cursor = y
+        for (index, card) in pileModel.cards.enumerated() {
+            let rect = CGRect(x: x, y: cursor, width: metrics.width, height: metrics.height)
+            cards.append(CardFrame(
+                cardID: card.id,
+                pile: pile,
+                index: index,
+                count: pileModel.cards.count - index,
+                rect: rect,
+                z: Double(index + 1)
+            ))
+            if index < pileModel.cards.count - 1 {
+                cursor += card.faceUp ? metrics.fanUp : metrics.fanDown
+            }
+        }
+        let height = pileModel.cards.isEmpty ? metrics.height : (cursor - y + metrics.height)
+        slots.append(SlotFrame(
+            pile: pile,
+            rect: CGRect(x: x, y: y, width: metrics.width, height: height),
+            kind: pileModel.kind,
+            z: 0
+        ))
+    }
+
+    func finish(minWidth: CGFloat) -> TableGeometry {
+        var maxX = minWidth
+        var maxY = metrics.margin + metrics.height
+        for slot in slots {
+            maxX = max(maxX, slot.rect.maxX + metrics.margin)
+            maxY = max(maxY, slot.rect.maxY + metrics.margin)
+        }
+        for card in cards {
+            maxX = max(maxX, card.rect.maxX + metrics.margin)
+            maxY = max(maxY, card.rect.maxY + metrics.margin)
+        }
+        return TableGeometry(slots: slots, cards: cards, size: CGSize(width: maxX, height: maxY), metrics: metrics)
+    }
+}
+

@@ -1,0 +1,94 @@
+Sound credits for Glass Solitaire
+=================================
+
+Every sound in this app is released under Creative Commons Zero (CC0 1.0,
+public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
+Thanks to every author below. The files were converted to 44.1 kHz / 16-bit
+WAV, trimmed and peak-normalized for the app.
+
+
+DeckSounds/ - sound pack "Deck" ("Baralho")
+------------------------------------------
+Card sounds by Signature Sounds, from the pack
+"Playing Card Sound Effects - Free Download CC0 WAV Sample Pack":
+https://signaturesounds.org/store/p/playing-card-sound-effects-free-download-cc0-wav-sample-pack-
+License: CC0 1.0
+
+  deal01-1-card-deal.wav        Card Deal 1
+  deal01-3-dealing-long.wav     Card Dealing FX 3
+  deal01-4-full-deal.wav        Full deal 1
+  dealwaste-5-draw-from-stock.wav Card Dealing FX 1
+  dealwaste-1-card-deal.wav     Card Deal 2
+  dealwaste-2-card-deal.wav     Card Deal 3
+  dealwaste-3-card-tap.wav      3Card Playing F2-1_3
+  dealwaste-4-card-tap.wav      Card Playing F2-15_4
+  turnwaste-1-card-tap.wav      2Card Playing F2-1_8
+  turnwaste-2-card-tap.wav      4Card Playing F2-1_2
+  turnwaste-3-card-tap.wav      1Card Playing F2-1_9
+  turnwaste-4-card-tap.wav      9Card Playing F2-15_3
+  move-1-card-slide.wav         Card Slide 1
+  move-2-card-slide.wav         Card Slide 2
+  drop-1-card-slap.wav          Card Slap 1
+  drop-2-card-slap.wav          Card Slap 2
+  drop-3-card-slap.wav          Card Slap 3
+
+
+CasinoSounds/ - sound pack "Casino" ("Cassino")
+-----------------------------------------------
+Casino Audio (1.1) by Kenney Vleugels (Kenney.nl):
+https://kenney.nl/assets/casino-audio
+License: CC0 1.0 (see CasinoSounds/License.txt)
+
+
+VictorySounds/ - win sounds
+---------------------------
+  01-piano-vitoria.wav             "Win Jingle" by FlabbyWalls
+                                   https://opengameart.org/content/win-jingle
+  02-vibrafone-vitoria.wav         "Win Jingle" by FlabbyWalls
+                                   https://opengameart.org/content/win-jingle
+  03-fanfarra-classica.wav         "Classic fanfare lick" by MedicineStorm
+                                   https://opengameart.org/content/classic-fanfare-lick
+  04-pizzicato-subindo.wav         "Music Jingles" by Kenney Vleugels (Kenney.nl)
+                                   https://kenney.nl/assets/music-jingles
+  05-cordas-dedilhadas-vitoria.wav "Win Jingle" by FlabbyWalls
+                                   https://opengameart.org/content/win-jingle
+  06-steeldrum-subindo.wav         "Music Jingles" by Kenney Vleugels (Kenney.nl)
+                                   https://kenney.nl/assets/music-jingles
+License of all six: CC0 1.0
+
+
+Card artwork credits for Glass Solitaire
+========================================
+
+ClassicDeck/ and FriscoDeck/
+----------------------------
+Vector playing card artwork by Byron Knoll:
+https://code.google.com/archive/p/vector-playing-cards/
+License: Public Domain (CC0 1.0)
+
+Frisco deck: faces and corner rank masks derived from Byron Knoll's
+vector playing cards (CC0 1.0). The Liquid Glass bevels and the card back
+(back.png) are original artwork made for this app.
+
+
+Graphics techniques
+-------------------
+- Rounded-box signed distance function: Inigo Quilez,
+  https://iquilezles.org/articles/distfunctions2d/
+- Gaussian rounded-rectangle shadows: Evan Wallace (CC0),
+  https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/
+- Blurred rounded rectangles: Raph Levien,
+  https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
+- Triangular-PDF dithering: Mikkel Gjoel and others.
+
+Solver inspiration: oXyFlow.Solitaire pull request 250 by beoArcha
+(guided phase search for Spider). No code was copied.
+
+Solitaire heritage & inspiration: PySolFC
+-----------------------------------------
+Glass Solitaire is an original native macOS solitaire application written from
+scratch in Swift, SwiftUI, and Metal 3. Its 220-game catalog and rule heritage
+were inspired by PySolFC (https://github.com/shlomif/PySolFC,
+https://pysolfc.sourceforge.io/), and we gratefully acknowledge the PySol /
+PySolFC authors and community. No PySolFC code or audio/image assets are
+bundled in Glass Solitaire.
