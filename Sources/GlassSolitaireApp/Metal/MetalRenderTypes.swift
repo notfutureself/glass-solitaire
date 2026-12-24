@@ -34,6 +34,22 @@ struct FeltUniforms: Equatable, Sendable {
     var maxCardZ: Float = 0
 }
 
+/// Mirror of MetallicReflectionUniforms in Shaders/CardTableShaders.metal. Size 32, 16-byte aligned.
+/// Drives the soft satin card sheen on the procedural metallic tables. It has no time field:
+/// the sheen depends only on where the cards are, so drawing stays on demand.
+struct MetallicReflectionUniforms: Equatable, Sendable {
+    /// Linear RGB of the Frisco internal light; w = strength (0 disables the reflection).
+    var tint: SIMD4<Float> = .zero
+    var canvasOrigin: SIMD2<Float> = .zero
+    var cardCount: UInt32 = 0
+    var pad0: UInt32 = 0
+
+    /// Peak sheen strength on the metallic surface.
+    static let strength: Float = 0.20
+    /// Upper bound on cards evaluated per pixel (covers every variant, including Spider).
+    static let maxCards = 256
+}
+
 /// Mirror of TableTransform in Shaders/CardTableShaders.metal. Size 16, 16-byte aligned.
 struct TableTransform: Equatable, Sendable {
     var viewportSize: SIMD2<Float> = .zero

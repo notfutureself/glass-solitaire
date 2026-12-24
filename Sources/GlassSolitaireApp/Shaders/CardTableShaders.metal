@@ -41,6 +41,18 @@ struct FeltUniforms {
     float maxCardZ;
 };
 
+
+// Mirror of MetallicReflectionUniforms in MetalRenderTypes.swift. Size 32, 16-byte aligned.
+// Cards on a procedural metallic table leave a soft satin sheen on the anodized surface,
+// tinted gently by the Frisco internal light. Purely positional: no time input, so the
+// table only redraws when the board changes (on-demand rendering stays intact).
+struct MetallicReflectionUniforms {
+    float4 tint;           // linear RGB of the internal light; w = strength (0 disables)
+    float2 canvasOrigin;   // canvas (0, 0) expressed in Metal view points
+    uint cardCount;
+    uint _pad0;
+};
+
 // Mirror of TableTransform in MetalRenderTypes.swift.
 struct TableTransform {
     float2 viewportSize;   // points
@@ -364,10 +376,89 @@ static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center
     return linearToSrgb3(clamp(lit, 0.0, 1.0));
 }
 
+
+// Soft satin reflection of the cards on an anodized / brushed metallic table.
+// Each card contributes a broad, low-contrast sheen: a faint pool under the translucent glass
+// card and a soft halo that spills past its edges. A lifted (dragged / flying) card spreads its
+// sheen wider and stretches it along the brush grain, so the metal reacts under the hand.
+// The summed energy is compressed (1 - exp) so stacked piles never bloom into a hot spot.
+static float3 applyMetallicCardReflection(float3 color, float2 point, constant FeltUniforms &u,
+                                          constant MetallicReflectionUniforms &r,
+                                          constant CardInstance *cards) {
+    if (u.patternKind == 0u || r.tint.w <= 0.0 || r.cardCount == 0u) {
+        return color;
+    }
+    float brushAngle = (u.patternKind == 2u) ? -0.28 :
+                       (u.patternKind == 3u) ?  0.14 :
+                       (u.patternKind == 4u) ?  0.42 :
+                       (u.patternKind == 5u) ? -0.08 : 0.22;
+    float2 brushDir = float2(cos(brushAngle), sin(brushAngle));
+    float2 canvasPoint = point - r.canvasOrigin;
+    float sheenSum = 0.0;
+    float streakSum = 0.0;
+    uint n = min(r.cardCount, 256u);
+    for (uint i = 0; i < n; ++i) {
+        CardInstance c = cards[i];
+        float opacity = clamp(c.opacity, 0.0, 1.0);
+        if (opacity < 0.02) continue;
+        // Stack-edge slabs and hidden under-stack faces sit behind a visible card: skip them.
+        if ((c.flags & ((1u << 4) | (1u << 5))) != 0u) continue;
+        float elev = clamp(c.elevation, 0.0, 1.0);
+        bool inHand = (c.flags & ((1u << 1) | (1u << 2))) != 0u;
+        float lift = inHand ? elev : 0.0;
+        float scale = max(c.cardScale, 0.4);
+        float2 delta = canvasPoint - c.center;
+        float reach = length(c.size) * 0.5 + mix(26.0, 64.0, lift) * scale;
+        if (dot(delta, delta) > reach * reach) continue;
+
+        float cs = cos(c.rotationZ);
+        float sn = sin(c.rotationZ);
+        float2 local = float2(delta.x * cs + delta.y * sn, -delta.x * sn + delta.y * cs);
+        float2 halfSize = c.size * 0.5 * float2(max(c.scaleX, 0.05), max(c.scaleY, 0.05));
+        // A flipping card narrows on screen; follow that projected width.
+        halfSize.x *= max(abs(cos(c.flipAngle)), 0.10);
+        float radius = clamp(c.cornerRadius, 0.0, min(halfSize.x, halfSize.y));
+        float sd = sdRoundedBox(local, halfSize, radius);
+
+        // Resting: tight, quiet contact sheen. Lifted: wider, softer pool.
+        float spread = mix(6.5, 24.0, lift) * scale;
+        float outside = max(sd, 0.0);
+        float halo = exp(-outside / spread);
+        float under = (sd < 0.0) ? 0.62 + 0.38 * exp(sd / (spread * 1.6)) : 0.0;
+        float body = (sd >= 0.0) ? halo : under;
+
+        // Anisotropic satin streak along the brushed grain, stronger while the card is lifted.
+        float2 bd = float2(dot(delta, brushDir), dot(delta, float2(-brushDir.y, brushDir.x)));
+        float streakLen = max(halfSize.y * 1.15, 1.0);
+        float streakWid = max(halfSize.x * (0.55 + 0.35 * lift), 1.0);
+        float streak = exp(-(bd.x * bd.x) / (streakLen * streakLen) - (bd.y * bd.y) / (streakWid * streakWid));
+
+        float energy = opacity * mix(1.0, 1.30, lift);
+        sheenSum += body * energy;
+        streakSum += streak * energy * (0.10 + 0.34 * lift);
+    }
+    float sheen = 1.0 - exp(-(sheenSum * 0.85 + streakSum));
+    sheen = min(sheen, 0.60);
+
+    float3 lin = srgbToLinear3(color);
+    // Gently tinted by the internal light, pulled toward the metal's own bright tone and a
+    // touch of white so it reads as satin aluminum catching light, never neon or mirror-like.
+    float3 metalHi = srgbToLinear3(u.highlight.rgb);
+    float3 sheenTint = mix(metalHi, r.tint.rgb, 0.58);
+    sheenTint = mix(sheenTint, float3(1.0), 0.10);
+    // Dark anodized surfaces (Obsidian) show the sheen a little more; bright ones stay calm.
+    float luma = dot(lin, float3(0.2126, 0.7152, 0.0722));
+    float surfaceGain = mix(1.25, 0.85, smoothstep(0.05, 0.35, luma));
+    lin += sheenTint * sheen * r.tint.w * surfaceGain;
+    return linearToSrgb3(clamp(lin, 0.0, 1.0));
+}
+
 fragment float4 feltFragment(FeltVaryings in [[stage_in]],
                              constant FeltUniforms &u [[buffer(0)]],
                              texture2d<float> tile [[texture(0)]],
-                             sampler tileSampler [[sampler(0)]]) {
+                             sampler tileSampler [[sampler(0)]],
+                             constant MetallicReflectionUniforms &reflection [[buffer(1)]],
+                             constant CardInstance *reflectionCards [[buffer(2)]]) {
     float2 pixel = in.position.xy;                  // drawable pixels, top-left origin
     float ppp = max(u.pixelsPerPoint, 1.0);
     float2 point = pixel / ppp;                     // same point coordinates SwiftUI uses
@@ -411,6 +502,10 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
             color = linearToSrgb3(blended);
         }
     }
+
+    // Satin card sheen on the metallic surface (no-op unless a metallic collection is active
+    // and cards were bound for this frame).
+    color = applyMetallicCardReflection(color, point, u, reflection, reflectionCards);
 
     // Soft vignette: clear in the middle, gently darker toward the corners.
     float2 n = (point - center) / max(length(center), 1.0);

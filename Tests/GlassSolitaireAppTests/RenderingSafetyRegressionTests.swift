@@ -146,9 +146,9 @@ struct RenderingSafetyRegressionTests {
     }
 
 
-    @Test("Non-RT stationary board cache hits on identical stationary frames and misses when stationary cards change")
+    @Test("Non-RT stationary board cache is bypassed on metallic tables whose sheen follows moving cards")
     @MainActor
-    func stationaryBoardCacheHitsAndInvalidates() throws {
+    func stationaryBoardCacheBypassedOnMetallicSheenAndInvalidates() throws {
         let dir = try #require(FriscoDeck.locate())
         let renderer = try MetalTableRenderer()
         let atlas = try #require(renderer.cardAtlas(
@@ -185,13 +185,15 @@ struct RenderingSafetyRegressionTests {
             uniforms: uniforms, tile: nil, cards: [stationary, moving1],
             cardAtlas: atlas, pixelWidth: 400, pixelHeight: 300, glass: glassNoRT
         ))
-        // Second frame with identical stationary board and moved dragging card should hit the cache
+        // Metallic collections paint a satin sheen that follows the dragged card, so the felt
+        // depends on moving cards and the stationary cache is bypassed on metallic tables.
         _ = try #require(renderer.renderOffscreen(
             uniforms: uniforms, tile: nil, cards: [stationary, moving2],
             cardAtlas: atlas, pixelWidth: 400, pixelHeight: 300, glass: glassNoRT
         ))
         let hitsAfterSecond = renderer.stationaryCacheHits
-        #expect(hitsAfterSecond == hitsBefore + 1, "Expected stationary cache hit on identical stationary board")
+        #expect(uniforms.patternKind != 0)
+        #expect(hitsAfterSecond == hitsBefore, "Metallic sheen follows moving cards, so no stationary cache hit")
 
         // Moving the stationary card must invalidate the cache (no additional hit)
         let stationaryMoved = makeCard(.hearts, .king, SIMD2(130, 150), moving: false)

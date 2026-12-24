@@ -134,6 +134,10 @@ final class MetalTableRenderer {
     )
     private var frameRayTracingActive = false
     private let dummyRTBuffer: MTLBuffer
+    /// Cards bound to the felt fragment for the metallic satin card reflection. Kept separate
+    /// from the card drawing buffers, which are rewritten later in the same command buffer.
+    private var reflectionCardBuffer: MTLBuffer?
+    private var reflectionCards: [CardInstance] = []
     private let clampSampler: MTLSamplerState
     private let repeatSampler: MTLSamplerState
     private let cardSampler: MTLSamplerState
@@ -419,6 +423,8 @@ final class MetalTableRenderer {
         encoder.setFragmentBytes(&u, length: MemoryLayout<FeltUniforms>.stride, index: 0)
         encoder.setFragmentTexture(tile ?? emptyTexture, index: 0)
         encoder.setFragmentSamplerState(u.tileMode == FeltTileMode.tile.rawValue ? repeatSampler : clampSampler, index: 0)
+        // Paper decks keep the plain metallic surface; still bind so the fragment slots are valid.
+        bindMetallicReflection(encoder, uniforms: u, cards: [], canvasOrigin: canvasOrigin, liquidGlass: false)
         encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
         if let clip = clampedScissor(contentClipPixels, width: target.width, height: target.height) {
@@ -759,6 +765,9 @@ final class MetalTableRenderer {
             encoder.setFragmentBytes(&u, length: MemoryLayout<FeltUniforms>.stride, index: 0)
             encoder.setFragmentTexture(tile ?? emptyTexture, index: 0)
             encoder.setFragmentSamplerState(u.tileMode == FeltTileMode.tile.rawValue ? repeatSampler : clampSampler, index: 0)
+            // Satin card sheen on metallic collections, from this frame's card positions
+            // (motion engine output), so it follows drags and flights exactly.
+            bindMetallicReflection(encoder, uniforms: u, cards: cards, canvasOrigin: canvasOrigin, liquidGlass: true)
             encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
             if let scissor { encoder.setScissorRect(scissor) }
@@ -904,7 +913,10 @@ final class MetalTableRenderer {
         // changed, reuse the previously composed board and its blur. The time-driven shimmer
         // keeps animating because the cache is refreshed at least every 1/30 s. Ray tracing
         // mode always redraws, since moving cards cast live light and shadows on the board.
-        let cacheEligible = !frameRayTracingActive
+        // Metallic collections with the satin card sheen: the felt depends on the moving cards
+        // too, so the stationary board cache (which ignores moving cards) must not be reused.
+        let metallicSheen = uniforms.patternKind != 0 && cardAtlas.usesLiquidGlass
+        let cacheEligible = !frameRayTracingActive && !metallicSheen
         var cacheKey: StationaryCacheKey?
         var reuseStationary = false
         if cacheEligible {
@@ -1098,6 +1110,57 @@ final class MetalTableRenderer {
             }
         }
         frameGlassUniforms = u
+    }
+
+    /// Binds the metallic satin card reflection inputs for a felt draw. Only procedural metallic
+    /// collections (patternKind != 0) with at least one glass-deck card receive a non-zero
+    /// strength; every other table gets strength 0 and renders exactly as before.
+    private func bindMetallicReflection(
+        _ encoder: MTLRenderCommandEncoder,
+        uniforms: FeltUniforms,
+        cards: [CardInstance],
+        canvasOrigin: SIMD2<Float>,
+        liquidGlass: Bool
+    ) {
+        reflectionCards.removeAll(keepingCapacity: true)
+        let active = uniforms.patternKind != 0 && liquidGlass
+        if active {
+            for card in cards {
+                if reflectionCards.count >= MetallicReflectionUniforms.maxCards { break }
+                if card.opacity < 0.02 { continue }
+                if (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) != 0 { continue }
+                reflectionCards.append(card)
+            }
+        }
+        let glow = glassAppearance.glowCoreLinear
+        var r = MetallicReflectionUniforms()
+        r.tint = SIMD4<Float>(glow.x, glow.y, glow.z, reflectionCards.isEmpty ? 0 : MetallicReflectionUniforms.strength)
+        r.canvasOrigin = canvasOrigin
+        r.cardCount = UInt32(reflectionCards.count)
+        encoder.setFragmentBytes(&r, length: MemoryLayout<MetallicReflectionUniforms>.stride, index: 1)
+
+        guard !reflectionCards.isEmpty else {
+            encoder.setFragmentBuffer(dummyRTBuffer, offset: 0, index: 2)
+            return
+        }
+        let bytes = MemoryLayout<CardInstance>.stride * reflectionCards.count
+        if bytes <= 4096 {
+            reflectionCards.withUnsafeBytes { raw in
+                encoder.setFragmentBytes(raw.baseAddress!, length: bytes, index: 2)
+            }
+            return
+        }
+        if reflectionCardBuffer == nil || reflectionCardBuffer!.length < bytes {
+            reflectionCardBuffer = device.makeBuffer(length: max(bytes, 16_384), options: .storageModeShared)
+        }
+        if let buf = reflectionCardBuffer {
+            reflectionCards.withUnsafeBytes { raw in
+                buf.contents().copyMemory(from: raw.baseAddress!, byteCount: bytes)
+            }
+            encoder.setFragmentBuffer(buf, offset: 0, index: 2)
+        } else {
+            encoder.setFragmentBuffer(dummyRTBuffer, offset: 0, index: 2)
+        }
     }
 
     /// Binds glass uniforms and, when active, the TLAS. Dummy buffers keep every slot bound otherwise.

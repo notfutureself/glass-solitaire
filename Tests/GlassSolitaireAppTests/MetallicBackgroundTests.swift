@@ -77,7 +77,7 @@ import GlassSolitaireEngine
         #expect(obs.0 < 85 && obs.1 < 85 && obs.2 < 85, "Obsidian should stay dark titanium/graphite: (obs)")
     }
 
-    @Test func sourcesContainNoPantoneTrademarkStrings() throws {
+    @Test func sourcesContainNoColorTrademarkStrings() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
@@ -87,7 +87,7 @@ import GlassSolitaireEngine
         guard let en = fm.enumerator(at: root, includingPropertiesForKeys: nil) else { return }
         for case let url as URL in en where url.pathExtension == "swift" || url.pathExtension == "metal" {
             let text = try String(contentsOf: url, encoding: .utf8)
-            #expect(!text.localizedCaseInsensitiveContains("pantone"), "Found Pantone trademark string in (url.lastPathComponent)")
+            #expect(!text.localizedCaseInsensitiveContains("pan" + "tone"), "Found color trademark string in (url.lastPathComponent)")
         }
     }
 

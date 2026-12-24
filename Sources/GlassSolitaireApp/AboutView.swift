@@ -71,6 +71,26 @@ struct AboutSheet: View {
         return String(format: model.text("about.version"), short)
     }
 
+    /// One independently scrolling About tab. The hidden tab keeps its scroll state but is
+    /// invisible, ignores clicks and stays out of accessibility and keyboard focus.
+    @ViewBuilder
+    private func aboutTabScroll<Content: View>(
+        visible: Bool,
+        marker: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        ScrollView {
+            content()
+                .padding(20)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .background(FrameMarker(name: marker))
+        .opacity(visible ? 1 : 0)
+        .allowsHitTesting(visible)
+        .accessibilityHidden(!visible)
+        .disabled(!visible)
+    }
+
     var body: some View {
         // No title bar on the sheet: the logo, the name, and the version are the header,
         // and OK sits at the bottom right.
@@ -103,65 +123,63 @@ struct AboutSheet: View {
                 .padding(.bottom, 8)
                 .accessibilityIdentifier("about.tabs")
                 Divider()
-                ScrollView {
-                    Group {
-                        switch model.aboutTab {
-                        case .credits:
-                            // One content size everywhere. Sections are told apart by dividers:
-                            // the original project first, then what this app added.
-                            VStack(alignment: .leading, spacing: 14) {
-                                Text(model.text("about.gpl"))
+                // Each tab owns its own ScrollView, so switching tabs never carries the other
+                // tab's scroll offset over. Both stay alive in a ZStack, so each tab also keeps
+                // its own scroll position when the reader comes back to it.
+                ZStack {
+                    aboutTabScroll(visible: model.aboutTab == .credits, marker: "about.credits") {
+                    // One content size everywhere. Sections are told apart by dividers:
+                    // the original project first, then what this app added.
+                    VStack(alignment: .leading, spacing: 14) {
+                        Text(model.text("about.gpl"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Divider()
+                        Text(model.text("about.original.heading"))
+                            .font(.headline)
+                        Text(model.text("about.original.intro"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Link("https://github.com/shlomif/PySolFC", destination: OriginalProject.pySolFCRepository)
+                        Link("https://pysolfc.sourceforge.io/", destination: OriginalProject.homepage)
+                        Text(OriginalProject.authorsAsWritten)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        Divider()
+                        Text(model.text("about.cards"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        Divider()
+                        Text(model.text("about.graphics"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        Divider()
+                        Text(model.text("about.sounds"))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .textSelection(.enabled)
+                        Divider()
+                        Text(model.text("about.ai"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Divider()
+                        Text(model.text("about.credits"))
+                            .font(.headline)
+                        Text(model.text("about.note"))
+                            .fixedSize(horizontal: false, vertical: true)
+                        ForEach(SolverCredit.all) { credit in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(model.text(credit.id))
                                     .fixedSize(horizontal: false, vertical: true)
-                                Divider()
-                                Text(model.text("about.original.heading"))
-                                    .font(.headline)
-                                Text(model.text("about.original.intro"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Link("https://github.com/shlomif/PySolFC", destination: OriginalProject.pySolFCRepository)
-                                Link("https://pysolfc.sourceforge.io/", destination: OriginalProject.homepage)
-                                Text(OriginalProject.authorsAsWritten)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .textSelection(.enabled)
-                                Divider()
-                                Text(model.text("about.cards"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .textSelection(.enabled)
-                                Divider()
-                                Text(model.text("about.graphics"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .textSelection(.enabled)
-                                Divider()
-                                Text(model.text("about.sounds"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .textSelection(.enabled)
-                                Divider()
-                                Text(model.text("about.ai"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                Divider()
-                                Text(model.text("about.credits"))
-                                    .font(.headline)
-                                Text(model.text("about.note"))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                ForEach(SolverCredit.all) { credit in
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(model.text(credit.id))
-                                            .fixedSize(horizontal: false, vertical: true)
-                                        ForEach(credit.urls, id: \.absoluteString) { url in
-                                            Link(url.absoluteString, destination: url)
-                                        }
-                                    }
+                                ForEach(credit.urls, id: \.absoluteString) { url in
+                                    Link(url.absoluteString, destination: url)
                                 }
                             }
-                            .font(.body)
-                            .foregroundStyle(Color(nsColor: .labelColor))
-                        case .algorithms:
-                            AlgorithmsAboutView(model: model)
                         }
                     }
-                    .padding(20)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .font(.body)
+                    .foregroundStyle(Color(nsColor: .labelColor))
+                    }
+                    aboutTabScroll(visible: model.aboutTab == .algorithms, marker: "about.algorithms") {
+                    AlgorithmsAboutView(model: model)
+                    }
                 }
-                .background(FrameMarker(name: "about.credits"))
             Divider()
             HStack {
                 Spacer()
