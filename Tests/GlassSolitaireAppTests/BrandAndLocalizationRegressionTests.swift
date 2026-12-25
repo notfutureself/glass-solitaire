@@ -130,12 +130,25 @@ struct BrandAndLocalizationRegressionTests {
         }
     }
 
-    @Test("Bundle version in scripts/build-app.sh matches WhatsNewRelease.currentID")
+    @Test("Bundle version in the Xcode project matches WhatsNewRelease.currentID")
     func bundleVersionMatchesWhatsNewRelease() throws {
         let testFile = URL(fileURLWithPath: #filePath)
         let repoRoot = testFile.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let buildScript = try String(contentsOf: repoRoot.appendingPathComponent("scripts/build-app.sh"), encoding: .utf8)
-        let expected = "<key>CFBundleShortVersionString</key>\n\t<string>\(WhatsNewRelease.currentID)</string>"
-        #expect(buildScript.contains(expected), "scripts/build-app.sh CFBundleShortVersionString must match WhatsNewRelease.currentID (\(WhatsNewRelease.currentID))")
+        let infoPlist = try String(contentsOf: repoRoot.appendingPathComponent("Resources/Info.plist"), encoding: .utf8)
+        let expectedPlist = "<key>CFBundleShortVersionString</key>\n\t<string>$(MARKETING_VERSION)</string>"
+        #expect(infoPlist.contains(expectedPlist), "Resources/Info.plist CFBundleShortVersionString must come from MARKETING_VERSION")
+
+        let project = try String(contentsOf: repoRoot.appendingPathComponent("GlassSolitaire.xcodeproj/project.pbxproj"), encoding: .utf8)
+        let versions = project.split(separator: "\n").compactMap { line -> String? in
+            let trimmed = line.trimmingCharacters(in: .whitespaces)
+            guard trimmed.hasPrefix("MARKETING_VERSION = ") else { return nil }
+            return String(trimmed.dropFirst("MARKETING_VERSION = ".count))
+                .trimmingCharacters(in: CharacterSet(charactersIn: ";"))
+                .trimmingCharacters(in: .whitespaces)
+        }
+        #expect(!versions.isEmpty, "GlassSolitaire.xcodeproj must set MARKETING_VERSION")
+        for version in versions {
+            #expect(version == WhatsNewRelease.currentID, "MARKETING_VERSION \(version) must match WhatsNewRelease.currentID (\(WhatsNewRelease.currentID))")
+        }
     }
 }

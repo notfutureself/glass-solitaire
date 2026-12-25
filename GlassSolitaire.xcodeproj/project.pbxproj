@@ -1,0 +1,589 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* GlassSolitaireEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A60000010000000000000001 /* GlassSolitaireEngine */; };
+		A10000020000000000000001 /* GlassSolitaireEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A60000020000000000000001 /* GlassSolitaireEngine */; };
+		A10000030000000000000001 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = A20000030000000000000001 /* AppIcon.icon */; };
+		A10000040000000000000001 /* ClassicDeck in Resources */ = {isa = PBXBuildFile; fileRef = A20000040000000000000001 /* ClassicDeck */; };
+		A10000050000000000000001 /* FriscoDeck in Resources */ = {isa = PBXBuildFile; fileRef = A20000050000000000000001 /* FriscoDeck */; };
+		A10000060000000000000001 /* DeckSounds in Resources */ = {isa = PBXBuildFile; fileRef = A20000060000000000000001 /* DeckSounds */; };
+		A10000070000000000000001 /* CasinoSounds in Resources */ = {isa = PBXBuildFile; fileRef = A20000070000000000000001 /* CasinoSounds */; };
+		A10000080000000000000001 /* VictorySounds in Resources */ = {isa = PBXBuildFile; fileRef = A20000080000000000000001 /* VictorySounds */; };
+		A10000090000000000000001 /* SolvableDeals in Resources */ = {isa = PBXBuildFile; fileRef = A20000090000000000000001 /* SolvableDeals */; };
+		A100000A0000000000000001 /* CREDITS.txt in Resources */ = {isa = PBXBuildFile; fileRef = A200000A0000000000000001 /* CREDITS.txt */; };
+		A100000B0000000000000001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A200000B0000000000000001 /* LICENSE */; };
+		A100000C0000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A200000C0000000000000001 /* InfoPlist.strings */; };
+		A100000D0000000000000001 /* GlassSolitaireEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A60000030000000000000001 /* GlassSolitaireEngine */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A30000010000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A90000010000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A50000010000000000000001;
+			remoteInfo = GlassSolitaire;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A20000010000000000000001 /* Glass Solitaire.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Glass Solitaire.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000020000000000000001 /* GlassSolitaireAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassSolitaireAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000030000000000000001 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Resources/AppIcon.icon; sourceTree = "<group>"; };
+		A20000040000000000000001 /* ClassicDeck */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/ClassicDeck; sourceTree = "<group>"; };
+		A20000050000000000000001 /* FriscoDeck */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/FriscoDeck; sourceTree = "<group>"; };
+		A20000060000000000000001 /* DeckSounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/DeckSounds; sourceTree = "<group>"; };
+		A20000070000000000000001 /* CasinoSounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/CasinoSounds; sourceTree = "<group>"; };
+		A20000080000000000000001 /* VictorySounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/VictorySounds; sourceTree = "<group>"; };
+		A20000090000000000000001 /* SolvableDeals */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Resources/SolvableDeals; sourceTree = "<group>"; };
+		A200000A0000000000000001 /* CREDITS.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = Resources/CREDITS.txt; sourceTree = "<group>"; };
+		A200000B0000000000000001 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		A200000D0000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Resources/en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A200000E0000000000000001 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Resources/pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		A200000F0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
+		A20000100000000000000001 /* GlassSolitaire.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Resources/GlassSolitaire.entitlements; sourceTree = "<group>"; };
+		A20000110000000000000001 /* GlassSolitaireEngineTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassSolitaireEngineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		A40000010000000000000001 /* GlassSolitaireApp */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Sources/GlassSolitaireApp;
+			sourceTree = "<group>";
+		};
+		A40000020000000000000001 /* GlassSolitaireAppTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests/GlassSolitaireAppTests;
+			sourceTree = "<group>";
+		};
+		A40000030000000000000001 /* GlassSolitaireEngineTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests/GlassSolitaireEngineTests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A70000010000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* GlassSolitaireEngine in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000020000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000020000000000000001 /* GlassSolitaireEngine in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000070000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A100000D0000000000000001 /* GlassSolitaireEngine in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A80000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A40000010000000000000001 /* GlassSolitaireApp */,
+				A40000020000000000000001 /* GlassSolitaireAppTests */,
+				A40000030000000000000001 /* GlassSolitaireEngineTests */,
+				A80000030000000000000001 /* Resources */,
+				A200000B0000000000000001 /* LICENSE */,
+				A80000020000000000000001 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A80000020000000000000001 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000001 /* Glass Solitaire.app */,
+				A20000020000000000000001 /* GlassSolitaireAppTests.xctest */,
+				A20000110000000000000001 /* GlassSolitaireEngineTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A80000030000000000000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				A200000F0000000000000001 /* Info.plist */,
+				A20000100000000000000001 /* GlassSolitaire.entitlements */,
+				A200000C0000000000000001 /* InfoPlist.strings */,
+				A20000030000000000000001 /* AppIcon.icon */,
+				A20000040000000000000001 /* ClassicDeck */,
+				A20000050000000000000001 /* FriscoDeck */,
+				A20000060000000000000001 /* DeckSounds */,
+				A20000070000000000000001 /* CasinoSounds */,
+				A20000080000000000000001 /* VictorySounds */,
+				A20000090000000000000001 /* SolvableDeals */,
+				A200000A0000000000000001 /* CREDITS.txt */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A50000010000000000000001 /* GlassSolitaire */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000020000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaire" */;
+			buildPhases = (
+				A70000030000000000000001 /* Sources */,
+				A70000010000000000000001 /* Frameworks */,
+				A70000040000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A40000010000000000000001 /* GlassSolitaireApp */,
+			);
+			name = GlassSolitaire;
+			packageProductDependencies = (
+				A60000010000000000000001 /* GlassSolitaireEngine */,
+			);
+			productName = "Glass Solitaire";
+			productReference = A20000010000000000000001 /* Glass Solitaire.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A50000020000000000000001 /* GlassSolitaireAppTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000030000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaireAppTests" */;
+			buildPhases = (
+				A70000050000000000000001 /* Sources */,
+				A70000020000000000000001 /* Frameworks */,
+				A70000060000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A30000020000000000000001 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A40000020000000000000001 /* GlassSolitaireAppTests */,
+			);
+			name = GlassSolitaireAppTests;
+			packageProductDependencies = (
+				A60000020000000000000001 /* GlassSolitaireEngine */,
+			);
+			productName = GlassSolitaireAppTests;
+			productReference = A20000020000000000000001 /* GlassSolitaireAppTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		A50000030000000000000001 /* GlassSolitaireEngineTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = AB0000040000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaireEngineTests" */;
+			buildPhases = (
+				A70000080000000000000001 /* Sources */,
+				A70000070000000000000001 /* Frameworks */,
+				A70000090000000000000001 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A40000030000000000000001 /* GlassSolitaireEngineTests */,
+			);
+			name = GlassSolitaireEngineTests;
+			packageProductDependencies = (
+				A60000030000000000000001 /* GlassSolitaireEngine */,
+			);
+			productName = GlassSolitaireEngineTests;
+			productReference = A20000110000000000000001 /* GlassSolitaireEngineTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A90000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					A50000010000000000000001 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+					A50000020000000000000001 = {
+						CreatedOnToolsVersion = 27.3;
+						TestTargetID = A50000010000000000000001;
+					};
+					A50000030000000000000001 = {
+						CreatedOnToolsVersion = 27.3;
+					};
+				};
+			};
+			buildConfigurationList = AB0000010000000000000001 /* Build configuration list for PBXProject "GlassSolitaire" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"pt-BR",
+			);
+			mainGroup = A80000010000000000000001;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AC0000010000000000000001 /* XCLocalSwiftPackageReference "." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A80000020000000000000001 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A50000010000000000000001 /* GlassSolitaire */,
+				A50000020000000000000001 /* GlassSolitaireAppTests */,
+				A50000030000000000000001 /* GlassSolitaireEngineTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A70000040000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000030000000000000001 /* AppIcon.icon in Resources */,
+				A10000040000000000000001 /* ClassicDeck in Resources */,
+				A10000050000000000000001 /* FriscoDeck in Resources */,
+				A10000060000000000000001 /* DeckSounds in Resources */,
+				A10000070000000000000001 /* CasinoSounds in Resources */,
+				A10000080000000000000001 /* VictorySounds in Resources */,
+				A10000090000000000000001 /* SolvableDeals in Resources */,
+				A100000A0000000000000001 /* CREDITS.txt in Resources */,
+				A100000B0000000000000001 /* LICENSE in Resources */,
+				A100000C0000000000000001 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000060000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000090000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A70000030000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000050000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A70000080000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A30000020000000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A50000010000000000000001 /* GlassSolitaire */;
+			targetProxy = A30000010000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		A200000C0000000000000001 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A200000D0000000000000001 /* en */,
+				A200000E0000000000000001 /* pt-BR */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		AA0000010000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.2;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				MTL_LANGUAGE_REVISION = Metal31;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		AA0000020000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 3;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 1.0.2;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				MTL_LANGUAGE_REVISION = Metal31;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		AA0000030000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APPINTENTS_METADATA_GENERATION = YES;
+				ENABLE_APP_SANDBOX = NO;
+				ENABLE_HARDENED_RUNTIME = NO;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				EXECUTABLE_NAME = GlassSolitaire;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac;
+				PRODUCT_MODULE_NAME = GlassSolitaireApp;
+				PRODUCT_NAME = "Glass Solitaire";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Debug;
+		};
+		AA0000040000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/GlassSolitaire.entitlements;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEPLOYMENT_POSTPROCESSING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APPINTENTS_METADATA_GENERATION = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				EXECUTABLE_NAME = GlassSolitaire;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac;
+				PRODUCT_MODULE_NAME = GlassSolitaireApp;
+				PRODUCT_NAME = "Glass Solitaire";
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_STYLE = "non-global";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = Release;
+		};
+		AA0000050000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Glass Solitaire.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassSolitaire";
+			};
+			name = Debug;
+		};
+		AA0000060000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Glass Solitaire.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassSolitaire";
+			};
+			name = Release;
+		};
+		AA0000070000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.engine.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		AA0000080000000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.engine.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		AB0000010000000000000001 /* Build configuration list for PBXProject "GlassSolitaire" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000010000000000000001 /* Debug */,
+				AA0000020000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AB0000020000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaire" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000030000000000000001 /* Debug */,
+				AA0000040000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AB0000030000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaireAppTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000050000000000000001 /* Debug */,
+				AA0000060000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		AB0000040000000000000001 /* Build configuration list for PBXNativeTarget "GlassSolitaireEngineTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				AA0000070000000000000001 /* Debug */,
+				AA0000080000000000000001 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AC0000010000000000000001 /* XCLocalSwiftPackageReference "." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = .;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		A60000010000000000000001 /* GlassSolitaireEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC0000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = GlassSolitaireEngine;
+		};
+		A60000020000000000000001 /* GlassSolitaireEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC0000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = GlassSolitaireEngine;
+		};
+		A60000030000000000000001 /* GlassSolitaireEngine */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AC0000010000000000000001 /* XCLocalSwiftPackageReference "." */;
+			productName = GlassSolitaireEngine;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = A90000010000000000000001 /* Project object */;
+}
