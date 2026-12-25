@@ -1076,6 +1076,20 @@ struct TableCanvas: View {
         scene.dealSerial = model.dealSerial
         scene.dealOrigin = dealOrigin(geometry: geometry)
         scene.dealStackedPiles = stackedReserveCards
+        if model.game.presentsStock, let talon = model.game.layout.talon.first,
+           piles.indices.contains(talon), piles[talon].kind == .talon,
+           let stockSlot = geometry.slots.first(where: { $0.pile == talon }) {
+            scene.stockPileIndex = talon
+            if piles[talon].cards.isEmpty {
+                scene.emptyStockBadge = TableDecorator(
+                    style: .pileBadge,
+                    text: "",
+                    center: SIMD2(Float(stockSlot.rect.midX), Float(stockSlot.rect.maxY + 8 * metrics.scale)),
+                    scale: Float(metrics.scale),
+                    pileIndex: talon
+                )
+            }
+        }
         scene.dealPlan = Self.cachedDealPlan(serial: model.dealSerial, gameID: model.game.metadata.id, dealNumber: model.game.state.dealNumber) {
             buildDealPlan(geometry: geometry, piles: piles)
         }

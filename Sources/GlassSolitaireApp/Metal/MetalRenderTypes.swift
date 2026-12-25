@@ -373,6 +373,12 @@ struct MetalTableScene: Equatable, Sendable {
     /// are included in the scene cards, and during the opening deal the pile's stack edges and
     /// count badge follow how many of these cards have landed.
     var dealStackedPiles: [Int: [Int32]] = [:]
+    /// Stock pile of a game that shows a stock, or -1 when the game has no visible stock.
+    /// During the opening deal its count badge also counts the dealt cards still waiting on it.
+    var stockPileIndex: Int = -1
+    /// Where the stock count badge sits when the stock ends the deal empty (no badge is built
+    /// for an empty stock), so the countdown can still be shown while dealt cards wait there.
+    var emptyStockBadge: TableDecorator? = nil
 }
 
 /// Decides when the display link runs. The table is static most of the time, so the link stays

@@ -261,6 +261,9 @@ final class CardMotionEngine {
         var dealLaunchOrder: Int = -1
         /// Deal stage (0 = face-down, 1 = face-up tableau, 2 = waste).
         var dealStage: UInt8 = 0
+        /// Card of the opening deal (not a later stock-row deal): counted by the stock badge
+        /// until it leaves the stock.
+        var openingDealCard = false
         /// Spawned card waiting out its stagger at its origin (drawn behind stationary cards).
         var waitsAsSpawn = false
         /// Face side the spawned card had before the move.
@@ -683,6 +686,7 @@ final class CardMotionEngine {
                 v.dealFlipPending = !down
                 v.dealLaunchOrder = scheduled.launchOrder
                 v.dealStage = scheduled.stage
+                v.openingDealCard = true
                 v.x.snap(to: origin.x)
                 v.y.snap(to: origin.y)
                 v.elevation.snap(to: 0)
@@ -788,6 +792,7 @@ final class CardMotionEngine {
         v.dealFlipPending = false
         v.dealLaunchOrder = -1
         v.dealStage = 0
+        v.openingDealCard = false
         v.waitsAsSpawn = false
     }
 
@@ -995,8 +1000,46 @@ final class CardMotionEngine {
     }
 
     /// Pile count badges adjusted for the victory cascade: counts shrink as cards launch off
-    /// each pile and disappear completely once a pile empties.
+    /// each pile and disappear completely once a pile empties. During the opening deal the stock
+    /// badge also counts the dealt cards that have not left the stock yet.
     func activePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
+        stockDealBadges(adjusting: basePileBadges(for: scene), scene: scene)
+    }
+
+    /// Opening-deal cards that are still on the stock: waiting for their turn, or just launched
+    /// but not yet moved off the stock position.
+    private func openingDealCardsOnStock(origin: SIMD2<Float>) -> Int {
+        var count = 0
+        for v in visuals.values where v.openingDealCard && v.dealLaunchOrder >= 0 {
+            if let arc = v.arc, arc.isWaiting {
+                count += 1
+                continue
+            }
+            let position = v.holdPosition ?? SIMD2(v.x.value, v.y.value)
+            if simd_distance(position, origin) < 1.0 {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func stockDealBadges(adjusting badges: [TableDecorator], scene: MetalTableScene) -> [TableDecorator] {
+        guard scene.stockPileIndex >= 0, let origin = scene.dealOrigin else { return badges }
+        let pending = openingDealCardsOnStock(origin: origin)
+        guard pending > 0 else { return badges }
+        var out = badges
+        if let index = out.firstIndex(where: { $0.style == .pileBadge && $0.pileIndex == scene.stockPileIndex }) {
+            let resting = Int(out[index].text) ?? 0
+            out[index].text = "\(resting + pending)"
+        } else if var badge = scene.emptyStockBadge {
+            // The stock ends the deal empty, so it has no badge of its own yet.
+            badge.text = "\(pending)"
+            out.append(badge)
+        }
+        return out
+    }
+
+    private func basePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
         let landedStacks = landedDealStackCounts(scene: scene)
         if !landedStacks.isEmpty {
             var out: [TableDecorator] = []
