@@ -299,9 +299,9 @@ struct GameCommands: Commands {
             }
             Divider()
             CardsetPicker(model: model)
-            TablePicker(model: model)
+            TableMenuPicker(model: model)
             CardSpacingPicker(model: model)
-            FriscoDeckOptions(model: model, inSidebar: true)
+            FriscoMenuOptions(model: model)
             Divider()
             SoundPicker(model: model)
             SoundSetPicker(model: model)

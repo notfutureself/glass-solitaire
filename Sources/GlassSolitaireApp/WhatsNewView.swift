@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "1.0.0"
+    static let currentID = "1.0.1"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.

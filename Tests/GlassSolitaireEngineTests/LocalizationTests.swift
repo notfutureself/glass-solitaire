@@ -7,7 +7,7 @@ import Testing
     #expect(StringCatalog.table(.ptBR)["app.title"] == "Glass Solitaire")
     #expect(StringCatalog.table(.en)["about.menu"] == "About Glass Solitaire")
     #expect(StringCatalog.table(.ptBR)["about.menu"] == "Sobre o Glass Solitaire")
-    #expect(StringCatalog.table(.en)["solver.asHint"] == "Use the solver as hint")
+    #expect(StringCatalog.table(.en)["solver.asHint"] == "Use Solver as Hint")
     #expect(StringCatalog.table(.ptBR)["solver.asHint"] == "Usar o solucionador como dica")
     #expect(StringCatalog.table(.en)["about.cards"]?.contains("Byron Knoll") == true)
     #expect(StringCatalog.table(.en)["about.sounds"]?.contains("Kenney") == true)

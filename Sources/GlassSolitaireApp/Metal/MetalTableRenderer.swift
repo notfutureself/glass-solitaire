@@ -1303,7 +1303,7 @@ final class MetalTableRenderer {
         return bytes
     }
 
-    /// Renders an offscreen Metal frame into a CGImage for AppKit cacheDisplay snapshots.
+    /// Renders an offscreen Metal frame into a CGImage for AppKit cacheDisplay and freeze snapshots.
     func renderCGImage(
         uniforms: FeltUniforms,
         tile: MTLTexture?,
@@ -1316,28 +1316,46 @@ final class MetalTableRenderer {
         contentClipPixels: MTLScissorRect?,
         pixelWidth: Int,
         pixelHeight: Int,
-        glass: GlassAppearance? = nil
+        glass: GlassAppearance? = nil,
+        opaque: Bool = false
     ) -> CGImage? {
-        guard pixelWidth > 0, pixelHeight > 0,
-              let bytes = renderOffscreen(
-                  uniforms: uniforms,
-                  tile: tile,
-                  slots: slots,
-                  slotGlyphs: slotGlyphs,
-                  cards: cards,
-                  pileBadges: pileBadges,
-                  cardAtlas: cardAtlas,
-                  canvasOrigin: canvasOrigin,
-                  contentClipPixels: contentClipPixels,
-                  pixelWidth: pixelWidth,
-                  pixelHeight: pixelHeight,
-                  glass: glass
-              ),
-              let space = CGColorSpace(name: CGColorSpace.sRGB),
-              let provider = CGDataProvider(data: Data(bytes) as CFData) else {
+        guard pixelWidth > 0, pixelHeight > 0 else { return nil }
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.pixelFormat, width: pixelWidth, height: pixelHeight, mipmapped: false)
+        td.usage = [.renderTarget, .shaderRead]
+        td.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: td),
+              let buffer = commandQueue.makeCommandBuffer(),
+              let space = CGColorSpace(name: CGColorSpace.sRGB) else {
             return nil
         }
-        let bitmapInfo = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue)
+        let points = CGSize(
+            width: CGFloat(pixelWidth) / CGFloat(max(uniforms.pixelsPerPoint, 1)),
+            height: CGFloat(pixelHeight) / CGFloat(max(uniforms.pixelsPerPoint, 1))
+        )
+        encode(
+            into: target,
+            commandBuffer: buffer,
+            uniforms: uniforms,
+            tile: tile,
+            slots: slots,
+            slotGlyphs: slotGlyphs,
+            cards: cards,
+            pileBadges: pileBadges,
+            cardAtlas: cardAtlas,
+            viewportPoints: points,
+            canvasOrigin: canvasOrigin,
+            contentClipPixels: contentClipPixels,
+            glass: glass
+        )
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        var data = Data(count: pixelWidth * pixelHeight * 4)
+        data.withUnsafeMutableBytes { raw in
+            target.getBytes(raw.baseAddress!, bytesPerRow: pixelWidth * 4, from: MTLRegionMake2D(0, 0, pixelWidth, pixelHeight), mipmapLevel: 0)
+        }
+        guard let provider = CGDataProvider(data: data as CFData) else { return nil }
+        let alphaInfo: CGImageAlphaInfo = opaque ? .noneSkipFirst : .premultipliedFirst
+        let bitmapInfo = CGBitmapInfo(rawValue: CGBitmapInfo.byteOrder32Little.rawValue | alphaInfo.rawValue)
         return CGImage(
             width: pixelWidth,
             height: pixelHeight,

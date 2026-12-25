@@ -1,6 +1,25 @@
 import AppKit
 import SwiftUI
 
+/// Canvas placement and clip, used to ignore layout passes that do not move the table.
+private struct CanvasRedrawGeometry: Equatable {
+    var frameInWindow: CGRect
+    var bounds: CGRect
+    var clipBounds: CGRect?
+    var clipFrameInWindow: CGRect?
+
+    @MainActor
+    static func capture(from view: NSView) -> CanvasRedrawGeometry {
+        let clip = view.enclosingScrollView?.contentView
+        return CanvasRedrawGeometry(
+            frameInWindow: view.convert(view.bounds, to: nil),
+            bounds: view.bounds,
+            clipBounds: clip?.bounds,
+            clipFrameInWindow: clip.map { $0.convert($0.bounds, to: nil) }
+        )
+    }
+}
+
 /// Fills the table canvas. Mouse events are converted through this view, whose origin is the
 /// same point the cards are laid out from. Hit testing returns nil so a button drawn above
 /// the table, such as the win banner, still receives the click.
@@ -15,6 +34,9 @@ final class TableCanvasAnchor: NSView {
     }
     private var reportQueued = false
     private var scrollObserver: NSObjectProtocol?
+    /// Last canvas geometry that asked Metal for a frame. Layout runs on unrelated SwiftUI
+    /// updates too, so a redraw is requested only when the canvas or its clip actually moved.
+    private var lastRedrawGeometry: CanvasRedrawGeometry?
 
     override var isFlipped: Bool { true }
 
@@ -39,6 +61,13 @@ final class TableCanvasAnchor: NSView {
     override func layout() {
         super.layout()
         scheduleReport()
+        requestRedrawIfGeometryChanged()
+    }
+
+    private func requestRedrawIfGeometryChanged() {
+        let geometry = CanvasRedrawGeometry.capture(from: self)
+        guard geometry != lastRedrawGeometry else { return }
+        lastRedrawGeometry = geometry
         metalBridge?.requestRedraw()
     }
 

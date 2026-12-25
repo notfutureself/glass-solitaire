@@ -115,8 +115,8 @@ import GlassSolitaireEngine
     #expect(model.game.state.dealNumber == 1)
     #expect(model.canStepToPreviousDeal)
     #expect(model.canStepToNextDeal)
-    #expect(StringCatalog.text("deal.previous", .en) == "Previous deal")
-    #expect(StringCatalog.text("deal.next", .en) == "Next deal")
+    #expect(StringCatalog.text("deal.previous", .en) == "Previous Deal")
+    #expect(StringCatalog.text("deal.next", .en) == "Next Deal")
     #expect(StringCatalog.text("deal.previous", .ptBR) == "Distribuição anterior")
     #expect(StringCatalog.text("deal.next", .ptBR) == "Próxima distribuição")
 

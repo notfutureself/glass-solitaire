@@ -111,6 +111,7 @@ enum GameWindows {
             MainActor.assumeIsolated {
                 guard let menu else { return }
                 removeTabCommands(from: menu)
+                Self.collapseDuplicateSeparators(in: menu)
             }
         }
     }
@@ -118,6 +119,29 @@ enum GameWindows {
     static func applyTabbing(_ window: NSWindow) {
         if window.tabbingMode != .disallowed {
             window.tabbingMode = .disallowed
+        }
+    }
+
+    /// SwiftUI closes the replaced New Item group with a separator, and AppKit puts its own
+    /// separator before Close, so File showed two lines between Back and Close. One stays.
+    static func collapseDuplicateSeparators(in menu: NSMenu) {
+        var index = menu.items.count - 1
+        while index > 0 {
+            if menu.items[index].isSeparatorItem, menu.items[index - 1].isSeparatorItem {
+                menu.removeItem(at: index)
+            }
+            index -= 1
+        }
+        while let first = menu.items.first, first.isSeparatorItem {
+            menu.removeItem(at: 0)
+        }
+        while let last = menu.items.last, last.isSeparatorItem {
+            menu.removeItem(at: menu.items.count - 1)
+        }
+        for item in menu.items {
+            if let submenu = item.submenu {
+                collapseDuplicateSeparators(in: submenu)
+            }
         }
     }
 

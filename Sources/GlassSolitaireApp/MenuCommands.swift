@@ -133,3 +133,92 @@ struct MenuKey: ViewModifier {
         }
     }
 }
+
+/// Deck, table, spacing, Frisco light, and ray tracing as menu-bar items.
+/// The Settings window keeps its form controls; a menu cannot host a segmented picker,
+/// a switch, or a caption, which is what made Internal Light a blank checkmark and
+/// Ray Tracing a gray row with a subtitle.
+struct TableMenuPicker: View {
+    @Bindable var model: AppModel
+
+    private static let customTag = "custom.image"
+
+    private var selection: Binding<String> {
+        Binding(
+            get: { model.hasCustomTableBackground ? Self.customTag : model.profile.tableID },
+            set: { id in
+                MainActor.assumeIsolated {
+                    if id == Self.customTag { return }
+                    if let theme = FeltTheme.allCases.first(where: { AppearanceID.felt($0.rawValue) == id }) {
+                        model.selectFelt(theme)
+                    } else if let tile = model.library.tiles.first(where: { AppearanceID.tile($0.id) == id }) {
+                        model.selectTile(tile)
+                    }
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        Picker(model.text("toolbar.table"), selection: selection) {
+            ForEach(FeltTheme.allCases) { theme in
+                Text(model.feltTitle(theme)).tag(AppearanceID.felt(theme.rawValue))
+            }
+            if !model.library.tiles.isEmpty {
+                Divider()
+                ForEach(model.library.tiles) { tile in
+                    Text(tile.name).tag(AppearanceID.tile(tile.id))
+                }
+            }
+            if model.hasCustomTableBackground {
+                Divider()
+                Text(model.text("settings.customTableImage")).tag(Self.customTag)
+            }
+        }
+        Button(model.text("settings.chooseTableImage")) {
+            model.chooseCustomTableBackground()
+        }
+        if model.hasCustomTableBackground {
+            Button(model.text("settings.removeTableImage")) {
+                model.clearCustomTableBackground()
+            }
+        }
+    }
+}
+
+/// Internal Light as a normal submenu, and Ray Tracing as a plain checkable item.
+/// Shown only while a Frisco deck is selected, matching Settings.
+struct FriscoMenuOptions: View {
+    @Bindable var model: AppModel
+
+    private var isFrisco: Bool {
+        AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck
+    }
+
+    var body: some View {
+        if isFrisco {
+            Picker(model.text("settings.friscoGlow"), selection: Binding(
+                get: { model.profile.friscoGlow },
+                set: { glow in MainActor.assumeIsolated { model.setFriscoGlow(glow) } }
+            )) {
+                ForEach(FriscoGlowColor.allCases, id: \.self) { glow in
+                    Text(model.text(glow.localizationKey)).tag(glow)
+                }
+            }
+            if model.profile.friscoGlow == .custom {
+                SettingsLink {
+                    Text(model.text("settings.chooseCustomColor"))
+                }
+            }
+            if model.supportsMetalRayTracing {
+                Toggle(
+                    model.text("settings.friscoRayTracing"),
+                    isOn: Binding(
+                        get: { model.profile.friscoRayTracing },
+                        set: { on in MainActor.assumeIsolated { model.setFriscoRayTracing(on) } }
+                    )
+                )
+            }
+        }
+    }
+}

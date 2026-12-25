@@ -98,7 +98,10 @@ private struct ColumnSpanProbe: NSViewRepresentable {
         nsView.onWindow = onWindow
         nsView.onSidebarHidden = onSidebarHidden
         nsView.scheduleSync()
-        nsView.wakeTracking()
+        // SwiftUI calls this for every state change. Wake the sidebar-width link only when
+        // the split view or the column frame actually moved; frame and split observers
+        // still wake it for sidebar slides that happen between updates.
+        nsView.wakeTrackingIfGeometryChanged()
     }
 
     static func dismantleNSView(_ nsView: ColumnSpanView, coordinator: ()) {
@@ -191,6 +194,31 @@ final class ColumnSpanView: NSView {
     override func viewDidEndLiveResize() {
         super.viewDidEndLiveResize()
         wakeTracking()
+    }
+
+    private var lastSwiftUIGeometry: [CGRect]?
+
+    /// Wakes the tracking link only when this view, its window, or an ancestor up to the
+    /// split view changed frame since the previous SwiftUI update.
+    func wakeTrackingIfGeometryChanged() {
+        let geometry = geometrySignature()
+        defer { lastSwiftUIGeometry = geometry }
+        guard geometry != lastSwiftUIGeometry else { return }
+        wakeTracking()
+    }
+
+    private func geometrySignature() -> [CGRect] {
+        var rects: [CGRect] = [frame]
+        if let window {
+            rects.append(window.frame)
+        }
+        var cursor: NSView? = superview
+        while let current = cursor {
+            rects.append(current.frame)
+            if current is NSSplitView { break }
+            cursor = current.superview
+        }
+        return rects
     }
 
     func wakeTracking(duration: CFTimeInterval = ColumnSpanView.settleWindow) {

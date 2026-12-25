@@ -179,7 +179,7 @@ import Testing
         defer { AppKitTurnstile.leave() }
         let view = MetalTableNSView(frame: NSRect(x: 0, y: 0, width: 320, height: 240))
         #expect(view.isFlipped)
-        let layer = try #require(view.layer as? CAMetalLayer)
+        let layer = try #require(view.metalLayer)
         #expect(layer.isOpaque)
         #expect(layer.pixelFormat == .bgra8Unorm_srgb)
         #expect(layer.presentsWithTransaction == false)

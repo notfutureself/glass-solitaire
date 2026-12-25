@@ -31,7 +31,7 @@
 
 Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
 
-1. Download `Glass-Solitaire-1.0.0.dmg`.
+1. Download `Glass-Solitaire-1.0.1.dmg`.
 2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
 3. Launch **Glass Solitaire** from Applications.
 
@@ -92,7 +92,7 @@ Build a drag-to-Applications `.dmg` installer:
 
 ### Profile & Data
 
-**Glass Solitaire 1.0.0** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder.
+**Glass Solitaire 1.0.1** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder.
 
 ---
 
