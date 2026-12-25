@@ -648,16 +648,30 @@ private struct GameRow: View {
     var model: AppModel
     var meta: GameMetadata
 
+    private var isCurrent: Bool { meta.id == model.game.metadata.id }
+
     var body: some View {
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.gameTitle(meta))
-                    .foregroundStyle(.primary)
-                Text(model.difficultyTitle(meta.difficulty))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            // A plain button, not a tap gesture: VoiceOver reads the row as a button and can
+            // press it, and keyboard focus can reach it. The look stays the plain two-line row.
+            Button {
+                model.selectGame(meta.id)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.gameTitle(meta))
+                        .foregroundStyle(.primary)
+                    Text(model.difficultyTitle(meta.difficulty))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            // SwiftUI does not expose the selected trait on a plain button, so the open game
+            // also says "Current Game" as its value.
+            .accessibilityValue(isCurrent ? model.text("sidebar.current") : "")
             Button {
                 model.toggleFavorite(meta.id)
             } label: {
