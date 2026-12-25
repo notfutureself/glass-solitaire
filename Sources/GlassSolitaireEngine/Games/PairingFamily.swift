@@ -994,7 +994,7 @@ enum PairingFamily {
             rules: "Um Ás abre a fundação. Dezessete pilhas de três cartas viradas para cima ficam ao redor. Jogue a carta de cima um valor acima ou abaixo, de qualquer naipe, e o Rei encontra o Ás. Nada se monta nas pilhas. Retire todas as cartas."
         ),
         "all-in-a-row": GameTranslation(
-            name: "Todos em Fila",
+            name: "Todas em uma Fila",
             rules: "Treze pilhas de quatro cartas viradas para cima. A primeira carta da fundação pode ser de qualquer valor. Depois, jogue a carta de cima um valor acima ou abaixo, de qualquer naipe, e o Rei encontra o Ás. Retire todas as cartas."
         ),
         "royal-marriage": GameTranslation(
@@ -1002,20 +1002,20 @@ enum PairingFamily {
             rules: "A Dama de Copas é a primeira carta e o Rei de Copas é a última. Distribua três cartas e depois uma de cada vez. Remova uma carta cujas vizinhas coincidam em naipe ou em valor. Duas cartas vizinhas também saem quando as cartas imediatamente de fora coincidem. Termine com duas cartas."
         ),
         "relaxed-golf": GameTranslation(
-            name: "Golf Relaxado",
-            rules: "Golf, e o Rei encontra o Ás. Sete colunas de cinco cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte, de qualquer naipe. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            name: "Golfe Relaxado",
+            rules: "Golfe, e o Rei encontra o Ás. Sete colunas de cinco cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte, de qualquer naipe. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
         ),
         "dead-king-golf": GameTranslation(
-            name: "Golf do Rei Morto",
-            rules: "Golf, mas um Rei nunca joga e nada joga sobre um Rei. Sete colunas de cinco cartas viradas para cima. As outras cartas jogam um valor acima ou abaixo sobre o descarte. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            name: "Golfe do Rei Morto",
+            rules: "Golfe, mas um Rei nunca joga e nada joga sobre um Rei. Sete colunas de cinco cartas viradas para cima. As outras cartas jogam um valor acima ou abaixo sobre o descarte. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
         ),
         "double-golf": GameTranslation(
-            name: "Golf Duplo",
+            name: "Golfe Duplo",
             rules: "Dois baralhos. Nove colunas de sete cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte. O Rei não encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
         ),
         "tripeaks-open": GameTranslation(
-            name: "Três Picos Aberto",
-            rules: "Três Picos com todas as cartas viradas para cima. Três picos ficam sobre uma fileira de dez. Uma carta joga quando as duas que a cobrem saíram, um valor acima ou abaixo do descarte, e o Rei encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie os picos."
+            name: "TriPeaks Aberto",
+            rules: "TriPeaks com todas as cartas viradas para cima. Três picos ficam sobre uma fileira de dez. Uma carta joga quando as duas que a cobrem saíram, um valor acima ou abaixo do descarte, e o Rei encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie os picos."
         ),
         "relaxed-accordion": GameTranslation(
             name: "Acordeão Relaxado",

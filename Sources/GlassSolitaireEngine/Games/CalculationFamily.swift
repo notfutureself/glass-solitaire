@@ -305,15 +305,15 @@ extension HoldingPileGame {
                 rules: "Dois baralhos. Oito fundações começam do Ás ao Oito e sobem de qualquer naipe, em passos de um a oito, dando a volta no Rei. Quatro pilhas guardam uma carta do descarte. O descarte tem uma carta. Sem nova distribuição."
             ),
             "numerica": GameTranslation(
-                name: "Numerica",
+                name: "Numérica",
                 rules: "Sir Tommy. Quatro fundações sobem a partir do Ás, de qualquer naipe, sem volta. Quatro pilhas guardam uma carta do descarte e não montam entre si. O descarte tem uma carta. Sem nova distribuição. Leve todas as cartas às fundações."
             ),
             "lady-betty": GameTranslation(
                 name: "Lady Betty",
-                rules: "Numerica com seis pilhas. As fundações sobem por naipe, a partir do Ás. Uma pilha guarda uma carta do descarte e não monta. O descarte tem uma carta. Sem nova distribuição."
+                rules: "Numérica com seis pilhas. As fundações sobem por naipe, a partir do Ás. Uma pilha guarda uma carta do descarte e não monta. O descarte tem uma carta. Sem nova distribuição."
             ),
             "numerica-2": GameTranslation(
-                name: "Numerica (2 Baralhos)",
+                name: "Numérica (2 Baralhos)",
                 rules: "Dois baralhos. Oito fundações sobem a partir do Ás, de qualquer naipe. Seis pilhas guardam uma carta do descarte e não montam. O descarte tem uma carta. Sem nova distribuição."
             )
         ]

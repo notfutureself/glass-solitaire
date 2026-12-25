@@ -6,9 +6,9 @@ public struct GameSearchEntry: Sendable, Equatable {
     public var id: String
     /// The name shown in the current interface language.
     public var displayName: String
-    /// Other names for the same game: the English canonical name, the pt-BR name, the identifier.
+    /// Other names for the same game: the English canonical name, the name in every supported language, the identifier.
     public var alternateNames: [String]
-    /// Category titles in the current language and in the other language.
+    /// Category titles in the current language and in every other supported language.
     public var categoryNames: [String]
 
     public init(id: String, displayName: String, alternateNames: [String], categoryNames: [String]) {
@@ -18,22 +18,24 @@ public struct GameSearchEntry: Sendable, Equatable {
         self.categoryNames = categoryNames
     }
 
-    /// Builds the entry for a catalog game. Names and categories come from the string catalog,
-    /// so both languages are always searchable whichever one the interface shows.
+    /// Builds the entry for a catalog game. Names and categories come from the string catalog in
+    /// every supported language (`CatalogLanguage.allCases`), so all of them are always searchable
+    /// whichever one the interface shows, and a language added later is picked up automatically.
     public static func catalog(_ meta: GameMetadata, language: CatalogLanguage) -> GameSearchEntry {
         let nameKey = "game.\(meta.id).name"
         let categoryKey = StringCatalog.categoryKey(for: meta.category)
         let display = StringCatalog.text(nameKey, language)
         var alternates: [String] = []
-        for candidate in [StringCatalog.text(nameKey, .en), StringCatalog.text(nameKey, .ptBR), meta.name,
-                          meta.id.replacingOccurrences(of: "-", with: " ")]
-        where candidate != display && !alternates.contains(candidate) {
+        // The base English catalog name first, then the name in each supported language, then the identifier.
+        let nameCandidates = [meta.name] + CatalogLanguage.allCases.map { StringCatalog.text(nameKey, $0) }
+            + [meta.id.replacingOccurrences(of: "-", with: " ")]
+        for candidate in nameCandidates where candidate != display && !alternates.contains(candidate) {
             alternates.append(candidate)
         }
         var categories: [String] = []
-        for candidate in [StringCatalog.text(categoryKey, language), StringCatalog.text(categoryKey, .en),
-                          StringCatalog.text(categoryKey, .ptBR)]
-        where !categories.contains(candidate) {
+        let categoryCandidates = [StringCatalog.text(categoryKey, language), meta.category]
+            + CatalogLanguage.allCases.map { StringCatalog.text(categoryKey, $0) }
+        for candidate in categoryCandidates where !categories.contains(candidate) {
             categories.append(candidate)
         }
         return GameSearchEntry(id: meta.id, displayName: display, alternateNames: alternates, categoryNames: categories)
@@ -126,7 +128,7 @@ public enum GameSearchEngine {
             return .nameSubstring
         }
 
-        // Alternate names and the identifier, in either language.
+        // Alternate names and the identifier, in any supported language.
         for alternate in entry.alternateNames {
             let other = field(alternate, locale: locale)
             if other.text.contains(query) || other.compact.contains(compactQuery)

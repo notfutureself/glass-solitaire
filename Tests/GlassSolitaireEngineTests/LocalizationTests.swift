@@ -46,7 +46,7 @@ import Testing
         categories.insert(meta.category)
     }
     #expect(categories.count >= 8)
-    #expect(StringCatalog.table(.ptBR)["game.klondike.name"] == "Klondike paciência")
+    #expect(StringCatalog.table(.ptBR)["game.klondike.name"] == "Paciência Klondike")
     #expect(StringCatalog.table(.ptBR)["category.klondike"] == "estilo Klondike")
     #expect(StringCatalog.table(.ptBR)["difficulty.veryHard"] == "Muito difícil")
     for difficulty in Difficulty.allCases {

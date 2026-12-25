@@ -796,7 +796,7 @@ extension OsmosisGame {
                 rules: "Quatro fileiras de quatro, três viradas para baixo. A primeira fundação recebe a carta seguinte e depois qualquer valor daquele naipe. Cada fundação seguinte começa com o primeiro valor da anterior e, depois, só aceita valores que essa fundação já mostra. Compre três cartas. Novas distribuições sem limite."
             ),
             "peek": GameTranslation(
-                name: "Espiar",
+                name: "Espiadinha",
                 rules: "Osmose com todas as cartas das fileiras viradas para cima. Compre três cartas. Novas distribuições sem limite."
             )
         ]

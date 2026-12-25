@@ -49,7 +49,7 @@ private func name(_ id: String, _ language: CatalogLanguage = .ptBR) -> String {
     }
 
     @Test func fortyThievesByNameWithoutAccents() {
-        #expect(ranked("40 ladroes").first == "forty-thieves")
+        #expect(ranked("quarenta ladroes").first == "forty-thieves")
         #expect(ranked("ladroes").contains("forty-thieves"))
     }
 

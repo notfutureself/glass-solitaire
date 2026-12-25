@@ -183,7 +183,7 @@ enum CanfieldFamily {
             foundationBase: .ace, reserveCards: 20, reserveFaceUp: true
         ),
         Portrait(
-            variant: .acme, id: "acme", name: "Acme", ptName: "Acme",
+            variant: .acme, id: "acme", name: "Acme", ptName: "Ápice",
             difficulty: .medium, columns: 4, foundations: 4, foundationCopies: 1, decks: 1,
             build: .sameSuit, group: .single, wrap: false, autoFill: true, draw: 1, rounds: 2,
             foundationBase: .dealt(.ace), reserveCards: 13, reserveFaceUp: false

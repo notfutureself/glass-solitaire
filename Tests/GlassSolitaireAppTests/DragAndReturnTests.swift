@@ -207,7 +207,7 @@ import GlassSolitaireEngine
     #expect(parked.state.moveCount == moves)
 
     model.setLanguage(.ptBR)
-    #expect(model.backHelp() == "Voltar para Klondike paciência")
+    #expect(model.backHelp() == "Voltar para Paciência Klondike")
     model.returnToPreviousGame()
     #expect(model.game.metadata.id == "klondike")
     #expect(model.game.state.piles == played)

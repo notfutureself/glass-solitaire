@@ -10,11 +10,11 @@ enum GameTranslations {
     static let games: [String: GameTranslation] = {
         var map: [String: GameTranslation] = [
         "klondike": GameTranslation(
-            name: "Klondike paciência",
+            name: "Paciência Klondike",
             rules: "Distribua sete colunas, com uma carta a mais em cada uma. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta do monte. O descarte pode ser virado sem limite."
         ),
         "klondike-draw3": GameTranslation(
-            name: "Klondike paciência (Comprar 3)",
+            name: "Paciência Klondike (3 Cartas)",
             rules: "A mesma distribuição do Klondike, mas o monte vira três cartas de cada vez. Só a carta de cima do descarte entra em jogo. O descarte pode ser virado sem limite."
         ),
         "freecell": GameTranslation(
@@ -22,19 +22,19 @@ enum GameTranslations {
             rules: "Todas as cartas são distribuídas viradas para cima em oito colunas. Quatro células livres guardam uma carta cada. Monte em ordem decrescente, alternando as cores. Mova uma sequência quando as células livres e as colunas vazias puderem recebê-la. As fundações sobem por naipe, a partir do Ás. Qualquer carta pode ocupar uma coluna vazia."
         ),
         "spider-1": GameTranslation(
-            name: "Paciência Spider (1 naipe)",
+            name: "Paciência Spider (1 Naipe)",
             rules: "Dois baralhos de Espadas e dez colunas. Monte em ordem decrescente, de qualquer naipe. Só uma sequência do mesmo naipe pode ser movida. Uma sequência de Rei a Ás do mesmo naipe sai da mesa. Distribua uma nova fileira quando nenhuma coluna estiver vazia."
         ),
         "spider-2": GameTranslation(
-            name: "Paciência Spider (2 naipes)",
+            name: "Paciência Spider (2 Naipes)",
             rules: "Spider jogado com Copas e Espadas. Monte em ordem decrescente. Mova apenas uma sequência do mesmo naipe. Naipes completos, de Rei a Ás, são removidos. Distribua uma fileira somente quando todas as colunas tiverem carta."
         ),
         "spider-4": GameTranslation(
-            name: "Paciência Spider (4 naipes)",
+            name: "Paciência Spider (4 Naipes)",
             rules: "Spider clássico com dois baralhos completos. Monte em ordem decrescente e mova apenas sequências do mesmo naipe. Oito naipes completos vencem o jogo. O monte distribui uma carta para cada coluna."
         ),
         "yukon": GameTranslation(
-            name: "Paciência Yukon",
+            name: "Yukon",
             rules: "Sete colunas. A carta virada que você pega leva todas as cartas acima dela, mesmo fora de sequência. A carta pega precisa montar em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Não há monte."
         ),
         "bakers-dozen": GameTranslation(
@@ -42,7 +42,7 @@ enum GameTranslations {
             rules: "Treze colunas de quatro cartas viradas para cima. Os Reis vão para baixo das outras cartas da coluna. Monte em ordem decrescente, uma carta de cada vez. Colunas vazias continuam vazias. As fundações sobem por naipe, a partir do Ás."
         ),
         "forty-thieves": GameTranslation(
-            name: "40 Ladrões",
+            name: "Quarenta Ladrões",
             rules: "Dois baralhos e dez colunas de quatro cartas viradas para cima. Monte em ordem decrescente por naipe, uma carta de cada vez. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
         ),
         "canfield": GameTranslation(
@@ -54,15 +54,15 @@ enum GameTranslations {
             rules: "Vinte e oito cartas formam uma pirâmide. Uma carta fica livre quando nada a cobre. Remova um Rei sozinho, ou duas cartas livres cujos valores somem 13, inclusive o descarte e a carta virada do monte. Compre o monte uma carta de cada vez. O descarte pode ser virado mais duas vezes, em três passagens no total. Retire todas as cartas."
         ),
         "golf": GameTranslation(
-            name: "Golf",
+            name: "Golfe",
             rules: "Sete colunas de cinco cartas, todas viradas para cima. Só a carta de cima de uma coluna joga, e apenas sobre o descarte, um valor acima ou abaixo, de qualquer naipe. O Rei não encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
         ),
         "tripeaks": GameTranslation(
-            name: "Três Picos",
+            name: "TriPeaks",
             rules: "Três picos ficam sobre uma fileira de dez cartas. Uma carta joga quando as duas cartas que a cobrem saíram. Ela precisa ser um valor acima ou abaixo do descarte, de qualquer naipe, e o Rei encontra o Ás. Cartas descobertas viram para cima. Compre uma carta. Sem nova distribuição. Esvazie os picos."
         ),
         "aces-up": GameTranslation(
-            name: "Ases para cima",
+            name: "Ases Solitários",
             rules: "Distribua quatro cartas. Descarte uma carta de cima quando outra carta de cima do mesmo naipe for maior. Os Ases são altos e não podem ser descartados. Mova uma carta de cima para uma coluna vazia. Distribua uma nova fileira de quatro. Termine com um Ás em cada coluna."
         ),
         "accordion": GameTranslation(
@@ -74,7 +74,7 @@ enum GameTranslations {
             rules: "Klondike em quatro colunas. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta. O descarte pode ser virado sem limite."
         ),
         "vegas-klondike": GameTranslation(
-            name: "Klondike Las Vegas",
+            name: "Paciência Klondike Vegas",
             rules: "Klondike com uma única passagem pelo monte. A pontuação começa negativa, no tamanho do baralho, e paga 5 por cada carta colocada numa fundação. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. Sem nova distribuição."
         ),
         "casino-klondike": GameTranslation(
@@ -102,20 +102,20 @@ enum GameTranslations {
             rules: "Whitehead, mas as colunas vazias recebem um Rei e o descarte pode ser virado mais duas vezes, em três passagens no total."
         ),
         "eastcliff": GameTranslation(
-            name: "Penhasco do Leste",
+            name: "Eastcliff",
             rules: "Sete colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
         ),
         "easthaven": GameTranslation(
-            name: "Porto do Leste",
-            rules: "Penhasco do Leste sem descarte. O monte distribui uma carta virada para cima em cada coluna, inclusive numa coluna vazia. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Sem nova distribuição."
+            name: "Easthaven",
+            rules: "Eastcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna, inclusive numa coluna vazia. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Sem nova distribuição."
         ),
         "westcliff": GameTranslation(
-            name: "Penhasco do Oeste",
+            name: "Westcliff",
             rules: "Dez colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Compre uma carta. Sem nova distribuição."
         ),
         "westhaven": GameTranslation(
-            name: "Porto do Oeste",
-            rules: "Penhasco do Oeste sem descarte. O monte distribui uma carta virada para cima em cada coluna. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Sem nova distribuição."
+            name: "Westhaven",
+            rules: "Westcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Sem nova distribuição."
         ),
         "gypsy": GameTranslation(
             name: "Cigana",
@@ -130,7 +130,7 @@ enum GameTranslations {
             rules: "A mesma distribuição do FreeCell. Monte em ordem decrescente por naipe, e mova uma sequência só quando as células livres e as colunas vazias puderem recebê-la. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás."
         ),
         "king-only-bakers-game": GameTranslation(
-            name: "Jogo do Padeiro Só com Reis",
+            name: "Jogo do Padeiro (Só Reis)",
             rules: "Jogo do Padeiro, mas uma coluna vazia recebe apenas um Rei. Uma sequência pode ter só uma carta a mais que o número de células livres vazias. Colunas vazias não aumentam esse limite."
         ),
         "forecell": GameTranslation(
@@ -138,7 +138,7 @@ enum GameTranslations {
             rules: "Oito colunas de seis cartas viradas para cima, e as quatro células livres começam ocupadas. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. Uma sequência pode ter só uma carta a mais que o número de células livres vazias."
         ),
         "eight-off": GameTranslation(
-            name: "Oito Livres",
+            name: "Oito Fora",
             rules: "Oito colunas de seis cartas viradas para cima. Oito células livres, quatro delas ocupadas no início. Monte em ordem decrescente por naipe. Colunas vazias recebem um Rei. Uma sequência pode ter só uma carta a mais que o número de células livres vazias."
         ),
         "seahaven-towers": GameTranslation(
@@ -150,7 +150,7 @@ enum GameTranslations {
             rules: "As quatro cartas de um valor formam a base. Três abrem as fundações e a quarta entra no tabuleiro. Sete colunas de sete cartas viradas para cima e sete células livres vazias. Monte em ordem decrescente por naipe, e o Ás encontra o Rei. Uma coluna vazia recebe o valor logo abaixo da base. As fundações sobem por naipe a partir da base, e uma carta colocada ali permanece."
         ),
         "spiderette": GameTranslation(
-            name: "Aranita",
+            name: "Spiderette",
             rules: "Um baralho em um triângulo de sete colunas, a última carta de cada coluna virada para cima. Monte em ordem decrescente, de qualquer naipe. Só uma sequência do mesmo naipe pode ser movida. Uma sequência de Rei a Ás de um naipe sai da mesa. Distribua uma nova fileira quando nenhuma coluna estiver vazia."
         ),
         "will-o-the-wisp": GameTranslation(
@@ -158,11 +158,11 @@ enum GameTranslations {
             rules: "Sete colunas de três cartas, a última virada para cima. Monte em ordem decrescente, de qualquer naipe. Só uma sequência do mesmo naipe pode ser movida. Uma sequência de Rei a Ás de um naipe sai da mesa. Distribua uma nova fileira quando nenhuma coluna estiver vazia."
         ),
         "simple-simon": GameTranslation(
-            name: "Simão Simples",
+            name: "Simple Simon",
             rules: "Um baralho, tudo virado para cima: três colunas de oito, depois de sete até uma. Sem monte. Monte em ordem decrescente, de qualquer naipe. Uma sequência só pode trocar de naipe tantas vezes quantas as colunas vazias permitem, e a coluna vazia de destino não conta. Uma sequência de Rei a Ás de um naipe sai da mesa."
         ),
         "mrs-mop": GameTranslation(
-            name: "Dona Mop",
+            name: "Sra. Mop",
             rules: "Dois baralhos distribuídos virados para cima em treze colunas de oito. Sem monte. Monte em ordem decrescente, de qualquer naipe. Só uma sequência do mesmo naipe pode ser movida. Uma sequência de Rei a Ás de um naipe sai da mesa. Qualquer carta pode ocupar uma coluna vazia."
         ),
         "scorpion": GameTranslation(
@@ -182,7 +182,7 @@ enum GameTranslations {
             rules: "A mesma distribuição do Yukon. Monte em ordem decrescente por naipe. A carta virada que você pega leva todas as cartas acima dela. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Não há monte."
         ),
         "moosehide": GameTranslation(
-            name: "Pele de Alce",
+            name: "Moosehide",
             rules: "A mesma distribuição do Yukon. Monte em ordem decrescente em qualquer naipe, menos o mesmo. A carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Não há monte."
         ),
         "odessa": GameTranslation(
@@ -234,12 +234,12 @@ enum GameTranslations {
             rules: "A distribuição de Queensland. Monte em ordem decrescente por valor, de qualquer naipe. A carta pega leva todas as cartas viradas acima dela. Qualquer carta pode ocupar uma coluna vazia. Não há monte."
         ),
         "yukon-cells": GameTranslation(
-            name: "Células Yukon",
+            name: "Células de Yukon",
             rules: "Yukon com duas células livres. Cada célula guarda uma carta. Monte em ordem decrescente, alternando as cores, e a carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. Não há monte."
         ),
         "russian-cell": GameTranslation(
             name: "Célula Russa",
-            rules: "Células Yukon montadas em ordem decrescente por naipe. Duas células livres guardam uma carta cada. A carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. Não há monte."
+            rules: "Células de Yukon montadas em ordem decrescente por naipe. Duas células livres guardam uma carta cada. A carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. Não há monte."
         ),
         "double-yukon": GameTranslation(
             name: "Yukon Duplo",
@@ -362,15 +362,15 @@ enum GameTranslations {
         "Fan type": "estilo Leque",
         "Beleaguered Castle type": "estilo Castelo Sitiado",
         "Raglan type": "estilo Raglan",
-        "Forty Thieves type": "estilo 40 Ladrões",
+        "Forty Thieves type": "estilo Quarenta Ladrões",
         "Canfield type": "estilo Canfield",
         "Pairing type": "estilo Emparelhar",
-        "Golf type": "estilo Golf",
-        "Aces Up type": "estilo Ases para cima",
+        "Golf type": "estilo Golfe",
+        "Aces Up type": "estilo Ases Solitários",
         "Accordion type": "estilo Acordeão",
         "Gypsy type": "estilo Cigana",
         "Calculation type": "estilo Cálculo",
-        "Numerica type": "estilo Numerica",
+        "Numerica type": "estilo Numérica",
         "Montana type": "estilo Montana",
         "Terrace type": "estilo Terraço",
         "Clock type": "estilo Relógio",
