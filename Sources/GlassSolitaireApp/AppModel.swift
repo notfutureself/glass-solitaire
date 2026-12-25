@@ -188,7 +188,7 @@ final class AppModel {
     @ObservationIgnored var solverUndoDebounce: Duration = .seconds(7)
     @ObservationIgnored private var lastUndoTime: CFTimeInterval = 0
     @ObservationIgnored private var lastRedoTime: CFTimeInterval = 0
-    @ObservationIgnored private var cachedLayout: (area: CGSize, basisHeight: CGFloat?, geometry: TableGeometry)?
+    @ObservationIgnored private var cachedLayout: (gameID: String, dealNumber: Int, area: CGSize, basisHeight: CGFloat?, geometry: TableGeometry)?
     @ObservationIgnored private var cachedLegalMoves: [Move] = []
     @ObservationIgnored private var legalMovesDirty = true
 
@@ -663,11 +663,17 @@ final class AppModel {
 
     func layout(in area: CGSize) -> TableGeometry {
         let basis = layoutAnchor.basisHeight
-        if let cached = cachedLayout, cached.area == area, cached.basisHeight == basis {
+        let gameID = game.metadata.id
+        let dealNumber = game.state.dealNumber
+        if let cached = cachedLayout,
+           cached.gameID == gameID,
+           cached.dealNumber == dealNumber,
+           cached.area == area,
+           cached.basisHeight == basis {
             return cached.geometry
         }
         let built = TableGeometry.fitted(game: game, area: area, basisHeight: basis, spacing: profile.cardSpacing)
-        cachedLayout = (area, basis, built)
+        cachedLayout = (gameID, dealNumber, area, basis, built)
         return built
     }
 
@@ -676,10 +682,18 @@ final class AppModel {
     }
 
     private func noteLayoutAnchor() {
-        let design = TableGeometry.build(game: game, metrics: .design, spacing: profile.cardSpacing)
+        noteLayoutAnchor(for: game)
+    }
+
+    /// Records the fit basis of `upcoming` before that game is published.
+    /// SwiftUI can lay the table out as soon as `game` changes. If the anchor still
+    /// describes the previous game, a taller board (Carpet) is scaled from the shorter
+    /// basis and the cards stay oversized until a later pass, such as Hint, rebuilds the scene.
+    private func noteLayoutAnchor(for upcoming: PlayableGame) {
+        let design = TableGeometry.build(game: upcoming, metrics: .design, spacing: profile.cardSpacing)
         layoutAnchor.note(
-            gameID: game.metadata.id,
-            dealNumber: game.state.dealNumber,
+            gameID: upcoming.metadata.id,
+            dealNumber: upcoming.state.dealNumber,
             designHeight: design.size.height,
             reset: true
         )
@@ -1358,8 +1372,11 @@ final class AppModel {
         // At the top of the allowed range the same number is dealt again instead of overflowing.
         let number = DealNumberLimits.adding(game.state.dealNumber, 1) ?? DealNumberLimits.clamp(game.state.dealNumber)
         clearMotion()
+        var next = game
+        next.newDeal(number: number)
+        noteLayoutAnchor(for: next)
         withAnimation(TableMotion.flight) {
-            game.newDeal(number: number)
+            game = next
         }
         profile.noteDeal(number, for: game.metadata.id)
         beginFreshDeal()
@@ -1384,8 +1401,11 @@ final class AppModel {
     func performRestartDeal() {
         closeDeal()
         clearMotion()
+        var next = game
+        next.restartDeal()
+        noteLayoutAnchor(for: next)
         withAnimation(TableMotion.flight) {
-            game.restartDeal()
+            game = next
         }
         beginFreshDeal()
     }
@@ -1425,8 +1445,11 @@ final class AppModel {
     func performCommitDealField(_ number: Int) {
         closeDeal()
         clearMotion()
+        var next = game
+        next.newDeal(number: number)
+        noteLayoutAnchor(for: next)
         withAnimation(TableMotion.flight) {
-            game.newDeal(number: number)
+            game = next
         }
         profile.noteDeal(number, for: game.metadata.id)
         beginFreshDeal()
@@ -1463,12 +1486,16 @@ final class AppModel {
         }
         parkCurrentDeal()
         let number = profile.dealNumber(for: id)
+        let next = Self.make(id: id, dealNumber: number)
+        // The basis has to belong to the incoming game before `game` changes, otherwise the
+        // first layout pass fits the new board with the previous game's height.
+        noteLayoutAnchor(for: next)
         // A different ruleset has a different pile count. Animating that swap keeps the old
         // slot views alive for a frame and they index the new, shorter pile array.
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
-            game = Self.make(id: id, dealNumber: number)
+            game = next
         }
         beginFreshDeal()
     }
@@ -2242,6 +2269,8 @@ final class AppModel {
             beginFreshDeal()
             return
         }
+        // Same ordering as a fresh selection: the restored board's basis is recorded first.
+        noteLayoutAnchor(for: restored)
         var transaction = Transaction()
         transaction.disablesAnimations = true
         dealSerial += 1
@@ -2553,6 +2582,7 @@ final class AppModel {
     }
 
     func installGame(_ game: PlayableGame) {
+        noteLayoutAnchor(for: game)
         self.game = game
         dealSerial += 1
         clearMotion()
