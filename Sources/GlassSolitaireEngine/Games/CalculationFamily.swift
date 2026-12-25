@@ -294,27 +294,27 @@ extension HoldingPileGame {
         [
             "calculation": GameTranslation(
                 name: "Cálculo",
-                rules: "As fundações começam com um Ás, um Dois, um Três e um Quatro. Elas sobem de qualquer naipe, de um, dois, três e quatro em quatro valores, dando a volta depois do Rei. Quatro pilhas guardam uma carta do descarte e não montam entre si. O descarte tem uma carta. Sem nova distribuição."
+                rules: "As fundações começam com um Ás, um Dois, um Três e um Quatro. Elas sobem de qualquer naipe, de um, dois, três e quatro em quatro valores, dando a volta depois do Rei. Quatro pilhas guardam uma carta do descarte e não montam entre si. O descarte tem uma carta. Sem redistribuição."
             ),
             "hopscotch": GameTranslation(
                 name: "Amarelinha",
-                rules: "Cálculo, mas o Ás, o Dois, o Três e o Quatro de Paus começam as fundações. Monte de qualquer naipe, em passos de um, dois, três e quatro. Quatro pilhas guardam uma carta do descarte. O descarte tem uma carta. Sem nova distribuição."
+                rules: "Cálculo, mas o Ás, o Dois, o Três e o Quatro de Paus começam as fundações. Monte de qualquer naipe, em passos de um, dois, três e quatro. Quatro pilhas guardam uma carta do descarte. O descarte tem uma carta. Sem redistribuição."
             ),
             "imaginary-thirteen": GameTranslation(
                 name: "Treze Imaginário",
-                rules: "Dois baralhos. Oito fundações começam do Ás ao Oito e sobem de qualquer naipe, em passos de um a oito, dando a volta no Rei. Quatro pilhas guardam uma carta do descarte. O descarte tem uma carta. Sem nova distribuição."
+                rules: "Dois baralhos. Oito fundações começam do Ás ao Oito e sobem de qualquer naipe, em passos de um a oito, dando a volta no Rei. Quatro pilhas guardam uma carta do descarte. O descarte tem uma carta. Sem redistribuição."
             ),
             "numerica": GameTranslation(
                 name: "Numérica",
-                rules: "Sir Tommy. Quatro fundações sobem a partir do Ás, de qualquer naipe, sem volta. Quatro pilhas guardam uma carta do descarte e não montam entre si. O descarte tem uma carta. Sem nova distribuição. Leve todas as cartas às fundações."
+                rules: "Sir Tommy. Quatro fundações sobem a partir do Ás, de qualquer naipe, sem volta. Quatro pilhas guardam uma carta do descarte e não montam entre si. O descarte tem uma carta. Sem redistribuição. Leve todas as cartas às fundações."
             ),
             "lady-betty": GameTranslation(
                 name: "Lady Betty",
-                rules: "Numérica com seis pilhas. As fundações sobem por naipe, a partir do Ás. Uma pilha guarda uma carta do descarte e não monta. O descarte tem uma carta. Sem nova distribuição."
+                rules: "Numérica com seis pilhas. As fundações sobem por naipe, a partir do Ás. Uma pilha guarda uma carta do descarte e não monta. O descarte tem uma carta. Sem redistribuição."
             ),
             "numerica-2": GameTranslation(
                 name: "Numérica (2 Baralhos)",
-                rules: "Dois baralhos. Oito fundações sobem a partir do Ás, de qualquer naipe. Seis pilhas guardam uma carta do descarte e não montam. O descarte tem uma carta. Sem nova distribuição."
+                rules: "Dois baralhos. Oito fundações sobem a partir do Ás, de qualquer naipe. Seis pilhas guardam uma carta do descarte e não montam. O descarte tem uma carta. Sem redistribuição."
             )
         ]
     }

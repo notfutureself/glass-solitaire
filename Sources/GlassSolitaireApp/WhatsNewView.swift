@@ -46,7 +46,7 @@ struct WhatsNewSheet: View {
         WhatsNewItem(id: "shortcuts", symbol: "command", tint: .indigo)
     ]
 
-    /// The PySol icon. Inside the app bundle this is the application icon; a test host has none,
+    /// The Glass Solitaire icon. Inside the app bundle this is the application icon; a test host has none,
     /// so fall back to the bundled icon file.
     static var appIcon: NSImage {
         if Bundle.main.bundleURL.pathExtension == "app", let icon = NSApplication.shared.applicationIconImage {

@@ -789,15 +789,15 @@ extension OsmosisGame {
             ),
             "osmium-2": GameTranslation(
                 name: "Ósmio II",
-                rules: "Ósmio com todas as cartas das fileiras viradas para cima. As fundações ainda copiam os valores da pilha mais longa. Compre uma carta. Novas distribuições sem limite."
+                rules: "Ósmio com todas as cartas das fileiras viradas para cima. As fundações ainda copiam os valores da pilha mais longa. Compre uma carta. Redistribuições sem limite."
             ),
             "osmosis": GameTranslation(
                 name: "Osmose",
-                rules: "Quatro fileiras de quatro, três viradas para baixo. A primeira fundação recebe a carta seguinte e depois qualquer valor daquele naipe. Cada fundação seguinte começa com o primeiro valor da anterior e, depois, só aceita valores que essa fundação já mostra. Compre três cartas. Novas distribuições sem limite."
+                rules: "Quatro fileiras de quatro, três viradas para baixo. A primeira fundação recebe a carta seguinte e depois qualquer valor daquele naipe. Cada fundação seguinte começa com o primeiro valor da anterior e, depois, só aceita valores que essa fundação já mostra. Compre três cartas. Redistribuições sem limite."
             ),
             "peek": GameTranslation(
                 name: "Espiadinha",
-                rules: "Osmose com todas as cartas das fileiras viradas para cima. Compre três cartas. Novas distribuições sem limite."
+                rules: "Osmose com todas as cartas das fileiras viradas para cima. Compre três cartas. Redistribuições sem limite."
             )
         ]
     }
@@ -808,7 +808,7 @@ extension CarpetGame {
         [
             "carpet": GameTranslation(
                 name: "Tapete",
-                rules: "Os Ases começam as fundações. Vinte cartas enchem o tapete. Um lugar vazio recebe uma carta do descarte ou de outro lugar. As fundações sobem por naipe. Compre uma carta. Sem nova distribuição."
+                rules: "Os Ases começam as fundações. Vinte cartas enchem o tapete. Um lugar vazio recebe uma carta do descarte ou de outro lugar. As fundações sobem por naipe. Compre uma carta. Sem redistribuição."
             )
         ]
     }

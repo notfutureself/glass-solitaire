@@ -323,19 +323,19 @@ extension MontanaGame {
         [
             "montana": GameTranslation(
                 name: "Montana",
-                rules: "Lacunas. Os Ases saem e deixam quatro espaços em quatro fileiras de treze. Monte do Dois ao Rei, por naipe, para a direita. Um espaço no começo da fileira recebe um Dois. Duas novas distribuições recolhem o que está fora de sequência, deixam o espaço logo depois de cada sequência e redistribuem o resto."
+                rules: "Lacunas. Os Ases saem e deixam quatro espaços em quatro fileiras de treze. Monte do Dois ao Rei, por naipe, para a direita. Um espaço no começo da fileira recebe um Dois. Duas redistribuições recolhem o que está fora de sequência, deixam o espaço logo depois de cada sequência e redistribuem o resto."
             ),
             "spaces": GameTranslation(
                 name: "Espaços",
-                rules: "Montana. Na nova distribuição, os quatro espaços são escolhidos entre as cartas fora de sequência, em vez de ficarem logo depois de cada sequência."
+                rules: "Montana. Na redistribuição, os quatro espaços são escolhidos entre as cartas fora de sequência, em vez de ficarem logo depois de cada sequência."
             ),
             "station": GameTranslation(
                 name: "Estação",
-                rules: "Montana. Na nova distribuição, o espaço de cada fileira fica no último lugar da fileira."
+                rules: "Montana. Na redistribuição, o espaço de cada fileira fica no último lugar da fileira."
             ),
             "blue-moon": GameTranslation(
                 name: "Lua Azul",
-                rules: "Quatro fileiras de catorze. Cada fileira começa com um Ás. Monte por naipe até o Rei. Um espaço recebe o valor seguinte à carta da esquerda, ou um Ás no começo da fileira. Duas novas distribuições."
+                rules: "Quatro fileiras de catorze. Cada fileira começa com um Ás. Monte por naipe até o Rei. Um espaço recebe o valor seguinte à carta da esquerda, ou um Ás no começo da fileira. Duas redistribuições."
             ),
             "red-moon": GameTranslation(
                 name: "Lua Vermelha",

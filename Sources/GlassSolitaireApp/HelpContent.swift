@@ -360,10 +360,10 @@ extension HelpContent {
     static func spokenShortcut(_ text: String, _ language: CatalogLanguage) -> String {
         let pt = language == .ptBR
         let names: [(String, String)] = [
-            ("⌃", pt ? "Control" : "Control"),
-            ("⌥", pt ? "Option" : "Option"),
+            ("⌃", pt ? "Controle" : "Control"),
+            ("⌥", pt ? "Opção" : "Option"),
             ("⇧", "Shift"),
-            ("⌘", pt ? "Command" : "Command"),
+            ("⌘", pt ? "Comando" : "Command"),
             ("␣", pt ? "Espaço" : "Space"),
             ("↩", "Return"),
             ("⌫", "Delete")

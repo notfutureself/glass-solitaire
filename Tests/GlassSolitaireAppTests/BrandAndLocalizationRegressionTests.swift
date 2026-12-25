@@ -109,8 +109,6 @@ struct BrandAndLocalizationRegressionTests {
             ("AboutView.swift", "PySol "),
             ("HelpStrings.swift", "PySolFC"),
             ("AppModel.swift", "PySolNative.felt"),
-            ("AppModel.swift", "pysol-help"),
-            ("GlassSolitaireApp.swift", "pysol-help"),
         ]
 
         let literalRegex = try NSRegularExpression(pattern: #""([^"\\]|\\.)*""#)

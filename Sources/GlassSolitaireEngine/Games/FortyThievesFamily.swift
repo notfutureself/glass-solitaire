@@ -194,13 +194,13 @@ enum FortyThievesFamily {
             switch (draw, rounds) {
             case (1, 1):
                 en += " Draw one card. No redeal."
-                pt += " Compre uma carta. Sem nova distribuição."
+                pt += " Compre uma carta. Sem redistribuição."
             case (1, 2):
                 en += " Draw one card. One redeal."
-                pt += " Compre uma carta. Uma nova distribuição."
+                pt += " Compre uma carta. Uma redistribuição."
             case (1, 3):
                 en += " Draw one card. Two redeals."
-                pt += " Compre uma carta. Duas novas distribuições."
+                pt += " Compre uma carta. Duas redistribuições."
             case (1, -1):
                 en += " Draw one card. The waste may be turned unlimited times."
                 pt += " Compre uma carta. O descarte pode ser virado sem limite."
@@ -219,8 +219,9 @@ enum FortyThievesFamily {
         }
 
         private static func cardsPT(_ count: Int, faceUp: Bool) -> String {
-            let side = faceUp ? "virada para cima" : "virada para baixo"
-            return count == 1 ? "1 carta \(side)" : "\(count) cartas \(side)"
+            let side = faceUp ? "para cima" : "para baixo"
+            if count == 1 { return "1 carta virada \(side)" }
+            return "\(count) cartas viradas \(side)"
         }
 
         private static func countWordEN(_ count: Int) -> String {

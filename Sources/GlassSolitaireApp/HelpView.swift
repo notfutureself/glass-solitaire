@@ -3,7 +3,7 @@ import SwiftUI
 import GlassSolitaireEngine
 
 enum HelpWindow {
-    static let sceneID = "pysol-help"
+    static let sceneID = "glass-solitaire-help"
     @MainActor private static var opener: (() -> Void)?
 
     @MainActor static func register(open: @escaping () -> Void) {

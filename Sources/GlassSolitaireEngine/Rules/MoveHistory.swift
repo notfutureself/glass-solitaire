@@ -160,31 +160,9 @@ public enum MoveHistory {
         "\(card.rank.symbol)\(card.suit.symbol)"
     }
 
-    /// Localized pile name. Uses the same names as hints, plus the labels hints never show.
+    /// Localized pile name. Same names as hints and the table accessibility labels.
     public static func pileName(_ pile: Pile, language: CatalogLanguage) -> String {
-        let label = pile.label
-        let known = PileTitle.localized(label, language: language)
-        if known != label { return known }
-        switch label {
-        case "Foundation": return StringCatalog.text("history.pile.foundation", language)
-        case "Redeal": return StringCatalog.text("history.pile.redeal", language)
-        case "Aces": return StringCatalog.text("history.pile.aces", language)
-        default: break
-        }
-        let numbered: [(String, String)] = [
-            ("Pile ", "history.pile.pile"),
-            ("Place ", "history.pile.place"),
-            ("Cell ", "history.pile.cell"),
-            ("Card ", "history.pile.card"),
-            ("Row ", "history.pile.row"),
-            ("Reserve ", "history.pile.reserve")
-        ]
-        for (prefix, key) in numbered where label.hasPrefix(prefix) {
-            if let number = Int(label.dropFirst(prefix.count)) {
-                return StringCatalog.format(key, language, number)
-            }
-        }
-        return label
+        PileTitle.localized(pile.label, language: language)
     }
 
     private static func ref(_ index: Int, _ piles: [Pile], language: CatalogLanguage) -> MoveHistoryPileRef? {

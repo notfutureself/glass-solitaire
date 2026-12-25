@@ -162,7 +162,7 @@ enum OpenTableauFamily {
             case .fan:
                 (
                     "Eighteen piles: seventeen of three face-up cards and one single card.",
-                    "Dezoito pilhas: dezessete com três cartas viradas para cima e um com uma só carta."
+                    "Dezoito pilhas: dezessete com três cartas viradas para cima e uma com uma só carta."
                 )
             case .rows(let count):
                 (

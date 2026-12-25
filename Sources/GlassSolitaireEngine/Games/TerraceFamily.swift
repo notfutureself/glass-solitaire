@@ -257,7 +257,7 @@ extension TerraceGame {
         [
             "terrace": GameTranslation(
                 name: "Terraço",
-                rules: "Dois baralhos. Onze cartas na reserva e uma carta em cada uma das quatro primeiras colunas. A primeira carta jogada de uma coluna define o valor das fundações e precisa ser do naipe daquela fundação. As fundações sobem alternando as cores e dão a volta. As colunas descem alternando as cores, uma carta de cada vez, e dão a volta. Colunas vazias e um descarte vazio se preenchem sozinhos. A reserva joga só nas fundações. Sem nova distribuição."
+                rules: "Dois baralhos. Onze cartas na reserva e uma carta em cada uma das quatro primeiras colunas. A primeira carta jogada de uma coluna define o valor das fundações e precisa ser do naipe daquela fundação. As fundações sobem alternando as cores e dão a volta. As colunas descem alternando as cores, uma carta de cada vez, e dão a volta. Colunas vazias e um descarte vazio se preenchem sozinhos. A reserva joga só nas fundações. Sem redistribuição."
             ),
             "queen-of-italy": GameTranslation(
                 name: "Rainha da Itália",

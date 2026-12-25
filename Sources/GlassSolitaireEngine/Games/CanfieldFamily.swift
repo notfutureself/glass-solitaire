@@ -120,7 +120,7 @@ enum CanfieldFamily {
                 roundPT = "O descarte pode ser virado sem limite."
             } else if rounds <= 1 {
                 roundEN = "No redeal."
-                roundPT = "Sem nova distribuição."
+                roundPT = "Sem redistribuição."
             } else if rounds == 2 {
                 roundEN = "The waste may be turned once more, for two passes in all."
                 roundPT = "O descarte pode ser virado mais uma vez, em duas passagens no total."

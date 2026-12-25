@@ -43,11 +43,11 @@ enum GameTranslations {
         ),
         "forty-thieves": GameTranslation(
             name: "Quarenta Ladrões",
-            rules: "Dois baralhos e dez colunas de quatro cartas viradas para cima. Monte em ordem decrescente por naipe, uma carta de cada vez. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "Dois baralhos e dez colunas de quatro cartas viradas para cima. Monte em ordem decrescente por naipe, uma carta de cada vez. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "canfield": GameTranslation(
             name: "Canfield",
-            rules: "A primeira carta define a base das fundações. Treze cartas formam a reserva. Quatro cartas do tabuleiro montam em ordem decrescente, alternando as cores, e o Ás continua no Rei. Mova uma carta, ou a coluna inteira quando ela for uma sequência correta. Colunas vazias são preenchidas pela reserva. Compre três cartas, com novas distribuições ilimitadas."
+            rules: "A primeira carta define a base das fundações. Treze cartas formam a reserva. Quatro cartas do tabuleiro montam em ordem decrescente, alternando as cores, e o Ás continua no Rei. Mova uma carta, ou a coluna inteira quando ela for uma sequência correta. Colunas vazias são preenchidas pela reserva. Compre três cartas, com redistribuições ilimitadas."
         ),
         "pyramid": GameTranslation(
             name: "Pirâmide",
@@ -55,11 +55,11 @@ enum GameTranslations {
         ),
         "golf": GameTranslation(
             name: "Golfe",
-            rules: "Sete colunas de cinco cartas, todas viradas para cima. Só a carta de cima de uma coluna joga, e apenas sobre o descarte, um valor acima ou abaixo, de qualquer naipe. O Rei não encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            rules: "Sete colunas de cinco cartas, todas viradas para cima. Só a carta de cima de uma coluna joga, e apenas sobre o descarte, um valor acima ou abaixo, de qualquer naipe. O Rei não encontra o Ás. Compre uma carta. Sem redistribuição. Esvazie as colunas."
         ),
         "tripeaks": GameTranslation(
             name: "TriPeaks",
-            rules: "Três picos ficam sobre uma fileira de dez cartas. Uma carta joga quando as duas cartas que a cobrem saíram. Ela precisa ser um valor acima ou abaixo do descarte, de qualquer naipe, e o Rei encontra o Ás. Cartas descobertas viram para cima. Compre uma carta. Sem nova distribuição. Esvazie os picos."
+            rules: "Três picos ficam sobre uma fileira de dez cartas. Uma carta joga quando as duas cartas que a cobrem saíram. Ela precisa ser um valor acima ou abaixo do descarte, de qualquer naipe, e o Rei encontra o Ás. Cartas descobertas viram para cima. Compre uma carta. Sem redistribuição. Esvazie os picos."
         ),
         "aces-up": GameTranslation(
             name: "Ases Solitários",
@@ -75,11 +75,11 @@ enum GameTranslations {
         ),
         "vegas-klondike": GameTranslation(
             name: "Paciência Klondike Vegas",
-            rules: "Klondike com uma única passagem pelo monte. A pontuação começa negativa, no tamanho do baralho, e paga 5 por cada carta colocada numa fundação. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. Sem nova distribuição."
+            rules: "Klondike com uma única passagem pelo monte. A pontuação começa negativa, no tamanho do baralho, e paga 5 por cada carta colocada numa fundação. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. Sem redistribuição."
         ),
         "casino-klondike": GameTranslation(
             name: "Klondike Cassino",
-            rules: "A pontuação de Las Vegas, com duas novas distribuições, três passagens no total. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta."
+            rules: "A pontuação de Las Vegas, com duas redistribuições, três passagens no total. Monte em ordem decrescente, alternando as cores. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta."
         ),
         "trigon": GameTranslation(
             name: "Trígono",
@@ -87,7 +87,7 @@ enum GameTranslations {
         ),
         "thumb-and-pouch": GameTranslation(
             name: "Polegar e Bolsa",
-            rules: "A distribuição triangular do Klondike. Monte em ordem decrescente em qualquer outro naipe, nunca no mesmo. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "A distribuição triangular do Klondike. Monte em ordem decrescente em qualquer outro naipe, nunca no mesmo. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "chinaman": GameTranslation(
             name: "Chinês",
@@ -95,7 +95,7 @@ enum GameTranslations {
         ),
         "whitehead": GameTranslation(
             name: "Whitehead",
-            rules: "As sete colunas são distribuídas viradas para cima. Monte em ordem decrescente por cor. Só uma sequência do mesmo naipe pode ser movida. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "As sete colunas são distribuídas viradas para cima. Monte em ordem decrescente por cor. Só uma sequência do mesmo naipe pode ser movida. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "smokey": GameTranslation(
             name: "Smokey",
@@ -103,23 +103,23 @@ enum GameTranslations {
         ),
         "eastcliff": GameTranslation(
             name: "Eastcliff",
-            rules: "Sete colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "Sete colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "easthaven": GameTranslation(
             name: "Easthaven",
-            rules: "Eastcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna, inclusive numa coluna vazia. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Sem nova distribuição."
+            rules: "Eastcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna, inclusive numa coluna vazia. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Sem redistribuição."
         ),
         "westcliff": GameTranslation(
             name: "Westcliff",
-            rules: "Dez colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Compre uma carta. Sem nova distribuição."
+            rules: "Dez colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Compre uma carta. Sem redistribuição."
         ),
         "westhaven": GameTranslation(
             name: "Westhaven",
-            rules: "Westcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Sem nova distribuição."
+            rules: "Westcliff sem descarte. O monte distribui uma carta virada para cima em cada coluna. As fundações sobem por naipe, a partir do Ás, e uma carta colocada ali permanece. Sem redistribuição."
         ),
         "gypsy": GameTranslation(
             name: "Cigana",
-            rules: "Dois baralhos e oito colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. O monte distribui uma carta virada para cima em cada coluna. Sem nova distribuição."
+            rules: "Dois baralhos e oito colunas de três cartas, a última virada para cima. Monte em ordem decrescente, alternando as cores. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. O monte distribui uma carta virada para cima em cada coluna. Sem redistribuição."
         ),
         "relaxed-freecell": GameTranslation(
             name: "FreeCell Relaxado",
@@ -199,11 +199,11 @@ enum GameTranslations {
         ),
         "australian-patience": GameTranslation(
             name: "Paciência Australiana",
-            rules: "Quatro cartas viradas para cima em cada uma de sete colunas. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "Quatro cartas viradas para cima em cada uma de sete colunas. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. As fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "outback-patience": GameTranslation(
             name: "Paciência do Outback",
-            rules: "Dois baralhos e oito colunas de sete cartas viradas para cima. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "Dois baralhos e oito colunas de sete cartas viradas para cima. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Colunas vazias recebem um Rei. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "tasmanian-patience": GameTranslation(
             name: "Paciência da Tasmânia",
@@ -211,15 +211,15 @@ enum GameTranslations {
         ),
         "canberra": GameTranslation(
             name: "Canberra",
-            rules: "Paciência Australiana com uma nova distribuição, duas passagens no total. Monte em ordem decrescente por naipe. Colunas vazias recebem um Rei. Compre uma carta."
+            rules: "Paciência Australiana com uma redistribuição, duas passagens no total. Monte em ordem decrescente por naipe. Colunas vazias recebem um Rei. Compre uma carta."
         ),
         "raw-prawn": GameTranslation(
             name: "Camarão Cru",
-            rules: "Paciência Australiana, mas qualquer carta pode ocupar uma coluna vazia. Monte em ordem decrescente por naipe. Compre uma carta. Sem nova distribuição."
+            rules: "Paciência Australiana, mas qualquer carta pode ocupar uma coluna vazia. Monte em ordem decrescente por naipe. Compre uma carta. Sem redistribuição."
         ),
         "bim-bom": GameTranslation(
             name: "Bim Bom",
-            rules: "Dois baralhos e oito colunas de cinco cartas viradas para cima. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem nova distribuição."
+            rules: "Dois baralhos e oito colunas de cinco cartas viradas para cima. Monte em ordem decrescente por naipe, e a carta pega leva todas as cartas viradas acima dela. Qualquer carta pode ocupar uma coluna vazia. Oito fundações sobem por naipe, a partir do Ás. Compre uma carta. Sem redistribuição."
         ),
         "geoffrey": GameTranslation(
             name: "Geoffrey",

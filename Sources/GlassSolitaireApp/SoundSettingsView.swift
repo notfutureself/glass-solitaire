@@ -1,7 +1,7 @@
 import SwiftUI
 import GlassSolitaireEngine
 
-/// Native Settings window (PySol > Settings, or the app menu's Settings item).
+/// Native Settings window (Glass Solitaire > Settings, or the app menu's Settings item).
 struct SettingsWindowView: View {
     @Bindable var model: AppModel
 

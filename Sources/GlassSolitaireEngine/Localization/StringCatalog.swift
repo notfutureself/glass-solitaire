@@ -118,7 +118,7 @@ enum InterfaceCopy {
         LocalizedLine(key: "rules.sameDeal", en: "A deal number always deals the same cards in this app.", ptBR: "Um número de distribuição sempre reparte as mesmas cartas neste aplicativo."),
         LocalizedLine(key: "stats.title", en: "Statistics", ptBR: "Estatísticas"),
         LocalizedLine(key: "stats.game", en: "Game", ptBR: "Jogo"),
-        LocalizedLine(key: "stats.played", en: "Played", ptBR: "Jogadas"),
+        LocalizedLine(key: "stats.played", en: "Played", ptBR: "Partidas"),
         LocalizedLine(key: "stats.won", en: "Won", ptBR: "Vitórias"),
         LocalizedLine(key: "stats.winRate", en: "Win rate", ptBR: "Aproveitamento"),
         LocalizedLine(key: "stats.bestTime", en: "Best time", ptBR: "Melhor tempo"),
@@ -358,6 +358,9 @@ enum InterfaceCopy {
         LocalizedLine(key: "history.pile.card", en: "Card %d", ptBR: "Carta %d"),
         LocalizedLine(key: "history.pile.row", en: "Row %d", ptBR: "Fileira %d"),
         LocalizedLine(key: "history.pile.reserve", en: "Reserve %d", ptBR: "Reserva %d"),
+        LocalizedLine(key: "history.pile.kings", en: "Kings", ptBR: "Reis"),
+        LocalizedLine(key: "history.pile.sultan", en: "Sultan", ptBR: "Sultão"),
+        LocalizedLine(key: "history.pile.clock", en: "Clock %d", ptBR: "Relógio %d"),
         LocalizedLine(key: "history.csv.move", en: "move", ptBR: "jogada"),
         LocalizedLine(key: "history.csv.game", en: "game", ptBR: "jogo"),
         LocalizedLine(key: "history.csv.seed", en: "seed", ptBR: "semente"),
@@ -508,6 +511,11 @@ public enum PileTitle {
         case "Discard": return StringCatalog.text("pile.discard", language)
         case "Reserve": return StringCatalog.text("pile.reserve", language)
         case "Row": return StringCatalog.text("pile.row", language)
+        case "Foundation": return StringCatalog.text("history.pile.foundation", language)
+        case "Redeal": return StringCatalog.text("history.pile.redeal", language)
+        case "Aces": return StringCatalog.text("history.pile.aces", language)
+        case "Kings": return StringCatalog.text("history.pile.kings", language)
+        case "Sultan": return StringCatalog.text("history.pile.sultan", language)
         default: break
         }
         if let number = integer(after: "Column ", in: label) {
@@ -521,6 +529,20 @@ public enum PileTitle {
         }
         if let number = integer(after: "Peak ", in: label) {
             return StringCatalog.format("pile.peak", language, number)
+        }
+        let numbered: [(String, String)] = [
+            ("Pile ", "history.pile.pile"),
+            ("Place ", "history.pile.place"),
+            ("Cell ", "history.pile.cell"),
+            ("Card ", "history.pile.card"),
+            ("Row ", "history.pile.row"),
+            ("Reserve ", "history.pile.reserve"),
+            ("Clock ", "history.pile.clock")
+        ]
+        for (prefix, key) in numbered {
+            if let number = integer(after: prefix, in: label) {
+                return StringCatalog.format(key, language, number)
+            }
         }
         if label.hasPrefix("Foundation ") {
             let rest = String(label.dropFirst("Foundation ".count))

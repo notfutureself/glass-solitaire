@@ -1003,19 +1003,19 @@ enum PairingFamily {
         ),
         "relaxed-golf": GameTranslation(
             name: "Golfe Relaxado",
-            rules: "Golfe, e o Rei encontra o Ás. Sete colunas de cinco cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte, de qualquer naipe. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            rules: "Golfe, e o Rei encontra o Ás. Sete colunas de cinco cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte, de qualquer naipe. Compre uma carta. Sem redistribuição. Esvazie as colunas."
         ),
         "dead-king-golf": GameTranslation(
             name: "Golfe do Rei Morto",
-            rules: "Golfe, mas um Rei nunca joga e nada joga sobre um Rei. Sete colunas de cinco cartas viradas para cima. As outras cartas jogam um valor acima ou abaixo sobre o descarte. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            rules: "Golfe, mas um Rei nunca joga e nada joga sobre um Rei. Sete colunas de cinco cartas viradas para cima. As outras cartas jogam um valor acima ou abaixo sobre o descarte. Compre uma carta. Sem redistribuição. Esvazie as colunas."
         ),
         "double-golf": GameTranslation(
             name: "Golfe Duplo",
-            rules: "Dois baralhos. Nove colunas de sete cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte. O Rei não encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie as colunas."
+            rules: "Dois baralhos. Nove colunas de sete cartas viradas para cima. Jogue a carta de cima um valor acima ou abaixo sobre o descarte. O Rei não encontra o Ás. Compre uma carta. Sem redistribuição. Esvazie as colunas."
         ),
         "tripeaks-open": GameTranslation(
             name: "TriPeaks Aberto",
-            rules: "TriPeaks com todas as cartas viradas para cima. Três picos ficam sobre uma fileira de dez. Uma carta joga quando as duas que a cobrem saíram, um valor acima ou abaixo do descarte, e o Rei encontra o Ás. Compre uma carta. Sem nova distribuição. Esvazie os picos."
+            rules: "TriPeaks com todas as cartas viradas para cima. Três picos ficam sobre uma fileira de dez. Uma carta joga quando as duas que a cobrem saíram, um valor acima ou abaixo do descarte, e o Rei encontra o Ás. Compre uma carta. Sem redistribuição. Esvazie os picos."
         ),
         "relaxed-accordion": GameTranslation(
             name: "Acordeão Relaxado",

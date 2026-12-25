@@ -149,7 +149,7 @@ private func helpModel(_ tag: String) throws -> (AppModel, URL) {
 
     @Test func voiceOverReadsShortcutSymbolsAsWords() {
         #expect(HelpContent.spokenShortcut("⇧⌘Z", .en) == "Shift Command Z")
-        #expect(HelpContent.spokenShortcut("⌥⌘C", .ptBR) == "Option Command C")
+        #expect(HelpContent.spokenShortcut("⌥⌘C", .ptBR) == "Opção Comando C")
         #expect(HelpContent.spokenShortcut("⌃⌘S", .en) == "Control Command S")
         #expect(HelpContent.spokenShortcut("␣", .ptBR) == "Espaço")
         #expect(HelpContent.spokenShortcut("pressione ␣ para comprar", .ptBR) == "pressione Espaço para comprar")
