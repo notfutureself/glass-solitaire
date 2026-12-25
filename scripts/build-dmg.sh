@@ -5,18 +5,20 @@
 #   scripts/build-dmg.sh <Glass Solitaire.app> <output.dmg>
 #
 # The window shows Glass Solitaire.app on the left and the Applications shortcut on the right,
-# over the game's Classic Green felt, with 128 pt icons, card-slot outlines around each
-# icon and an arrow pointing from the app to Applications. The mounted volume uses the
-# app icon.
+# over the game's Lawn (Gramado) table, rendered by the app's own Metal table renderer at
+# 1x and 2x, with 128 pt icons and one clean arrow pointing from the app to Applications.
+# The mounted volume uses the app icon.
 #
 # Optional environment variables:
 #   CODESIGN_IDENTITY        identity used to sign the .dmg (left unsigned when unset or "-")
-#   NOTARY_KEYCHAIN_PROFILE  notarytool Keychain profile; when set and the .dmg is signed,
+#   NOTARY_PROFILE           notarytool Keychain profile (NOTARY_KEYCHAIN_PROFILE is also
+#                            accepted, matching scripts/build-app.sh); when set and the .dmg is signed,
 #                            the .dmg is also notarized and stapled
-#   DMG_VOLUME_NAME          volume name (default: "Glass Solitaire <version>")
+#   DMG_VOLUME_NAME          volume name (default: "Glass Solitaire")
 #   DMG_BACKGROUND_TIFF      prebuilt background TIFF to use instead of rendering one
 #
-# Only macOS tools are needed: hdiutil, osascript (Finder, System Events), tiffutil, swift.
+# Only macOS tools and Xcode are needed: hdiutil, osascript (Finder, System Events),
+# tiffutil, swiftc, and the Metal compiler that builds the app's default.metallib.
 
 set -euo pipefail
 
@@ -28,23 +30,24 @@ fi
 app="$1"
 output="$2"
 script_dir="$(cd "$(dirname "$0")" && pwd)"
+root="$(cd "$script_dir/.." && pwd)"
 
 if [[ ! -d "$app" ]]; then
     echo "App bundle not found: $app" >&2
     exit 1
 fi
 
-version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")"
-volume_name="${DMG_VOLUME_NAME:-Glass Solitaire $version}"
+volume_name="${DMG_VOLUME_NAME:-Glass Solitaire}"
 
 # Window and icon geometry in points, relative to the Finder content area (top-left origin).
-# Must match Layout in draw-dmg-background.swift.
-content_width=540
-content_height=380
+# Must match the arrow placement in render-dmg-background.swift (arrow centered horizontally,
+# vertically on the icon centers).
+content_width=660
+content_height=400
 icon_size=128
-app_icon_x=150
-apps_icon_x=390
-icon_center_y=160
+app_icon_x=176
+apps_icon_x=484
+icon_center_y=168
 
 work="$(mktemp -d "${TMPDIR:-/tmp}/glass-solitaire-dmg.XXXXXX")"
 mount_point="$work/mount"
@@ -60,13 +63,47 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# Renders the Lawn (Gramado) background with the app's real Metal table renderer.
+# The renderer lives in the app sources, so they are compiled together with
+# scripts/render-dmg-background.swift into a temporary tool (the @main entry point of the
+# app is dropped from a temporary copy). The tool loads the default.metallib that
+# scripts/build-app.sh put in the app bundle, so the background is the same shader build.
+render_metal_background() {
+    local out1x="$1" out2x="$2"
+    local tool_dir="$work/renderer"
+    mkdir -p "$tool_dir"
+    local metallib="$app/Contents/Resources/default.metallib"
+    if [[ ! -f "$metallib" ]]; then
+        echo "Missing $metallib; build the app with scripts/build-app.sh first." >&2
+        exit 1
+    fi
+    cp "$metallib" "$tool_dir/default.metallib"
+
+    local engine_sources=() app_sources=()
+    while IFS= read -r f; do engine_sources+=("$f"); done < <(find "$root/Sources/GlassSolitaireEngine" -name '*.swift' | sort)
+    while IFS= read -r f; do app_sources+=("$f"); done < <(find "$root/Sources/GlassSolitaireApp" -name '*.swift' ! -name 'GlassSolitaireApp.swift' | sort)
+    sed 's/^@main$//' "$root/Sources/GlassSolitaireApp/GlassSolitaireApp.swift" > "$tool_dir/GlassSolitaireApp-nomain.swift"
+
+    swiftc -O -swift-version 6 -parse-as-library -emit-module -emit-library \
+        -module-name GlassSolitaireEngine -target arm64-apple-macosx27.0 \
+        "${engine_sources[@]}" \
+        -emit-module-path "$tool_dir/GlassSolitaireEngine.swiftmodule" \
+        -o "$tool_dir/libGlassSolitaireEngine.dylib"
+    swiftc -O -swift-version 6 -parse-as-library -target arm64-apple-macosx27.0 \
+        -I "$tool_dir" -L "$tool_dir" -lGlassSolitaireEngine -Xlinker -rpath -Xlinker "$tool_dir" \
+        "${app_sources[@]}" "$tool_dir/GlassSolitaireApp-nomain.swift" \
+        "$script_dir/render-dmg-background.swift" -o "$tool_dir/render-dmg-background"
+
+    (cd "$tool_dir" && ./render-dmg-background "$out1x" "$content_width" "$content_height" 1 "$icon_center_y" \
+        && ./render-dmg-background "$out2x" "$content_width" "$content_height" 2 "$icon_center_y")
+}
+
 # 1. Background: 1x and 2x renderings combined into one Retina TIFF.
 background="$work/background.tiff"
 if [[ -n "${DMG_BACKGROUND_TIFF:-}" ]]; then
     cp "$DMG_BACKGROUND_TIFF" "$background"
 else
-    swift "$script_dir/draw-dmg-background.swift" "$work/background-1x.png" "$work/background-2x.png" \
-        "$content_width" "$content_height"
+    render_metal_background "$work/background-1x.png" "$work/background-2x.png"
     tiffutil -cathidpicheck "$work/background-1x.png" "$work/background-2x.png" -out "$background" >/dev/null
 fi
 
@@ -307,8 +344,9 @@ identity="${CODESIGN_IDENTITY:-}"
 if [[ -n "$identity" && "$identity" != "-" ]]; then
     codesign --force --timestamp --sign "$identity" "$output"
     codesign --verify --verbose=2 "$output"
-    if [[ -n "${NOTARY_KEYCHAIN_PROFILE:-}" ]]; then
-        xcrun notarytool submit "$output" --keychain-profile "$NOTARY_KEYCHAIN_PROFILE" --wait
+    notary_profile="${NOTARY_PROFILE:-${NOTARY_KEYCHAIN_PROFILE:-}}"
+    if [[ -n "$notary_profile" ]]; then
+        xcrun notarytool submit "$output" --keychain-profile "$notary_profile" --wait
         xcrun stapler staple "$output"
         xcrun stapler validate "$output"
     fi
