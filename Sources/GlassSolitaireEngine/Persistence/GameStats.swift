@@ -11,6 +11,8 @@ public struct GameStats: Codable, Equatable, Sendable {
     /// Moves and time of the most recent recorded win, used to pick the special win sound.
     public var lastWinMoves: Int?
     public var lastWinSeconds: Double?
+    /// When this game's record last changed. Missing in profiles saved by v1.0.x; filled on the next save.
+    public var modifiedAt: Date?
 
     public init(
         played: Int = 0,
@@ -20,7 +22,8 @@ public struct GameStats: Codable, Equatable, Sendable {
         currentStreak: Int = 0,
         bestStreak: Int = 0,
         lastWinMoves: Int? = nil,
-        lastWinSeconds: Double? = nil
+        lastWinSeconds: Double? = nil,
+        modifiedAt: Date? = nil
     ) {
         self.played = played
         self.won = won
@@ -30,6 +33,7 @@ public struct GameStats: Codable, Equatable, Sendable {
         self.bestStreak = bestStreak
         self.lastWinMoves = lastWinMoves
         self.lastWinSeconds = lastWinSeconds
+        self.modifiedAt = modifiedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -42,6 +46,7 @@ public struct GameStats: Codable, Equatable, Sendable {
         let bestStreak = try container.decode(Int.self, forKey: .bestStreak)
         let lastWinMoves = try? container.decodeIfPresent(Int.self, forKey: .lastWinMoves)
         let lastWinSeconds = (try? container.decodeIfPresent(Double.self, forKey: .lastWinSeconds)) ?? nil
+        let modifiedAt = (try? container.decodeIfPresent(Date.self, forKey: .modifiedAt)) ?? nil
         self.init(
             played: played,
             won: won,
@@ -50,8 +55,21 @@ public struct GameStats: Codable, Equatable, Sendable {
             currentStreak: currentStreak,
             bestStreak: bestStreak,
             lastWinMoves: lastWinMoves ?? nil,
-            lastWinSeconds: lastWinSeconds
+            lastWinSeconds: lastWinSeconds,
+            modifiedAt: modifiedAt ?? nil
         )
+    }
+
+    /// Same recorded results, ignoring when the record last changed.
+    public func hasSameResults(as other: GameStats) -> Bool {
+        played == other.played
+            && won == other.won
+            && bestTimeSeconds == other.bestTimeSeconds
+            && fewestMoves == other.fewestMoves
+            && currentStreak == other.currentStreak
+            && bestStreak == other.bestStreak
+            && lastWinMoves == other.lastWinMoves
+            && lastWinSeconds == other.lastWinSeconds
     }
 
     public var winRate: Double {

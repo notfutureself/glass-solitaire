@@ -394,7 +394,14 @@ enum InterfaceCopy {
         LocalizedLine(key: "diagnostics.offAlert.message", en: "Continuous diagnostic logging is turned off by default to respect your privacy. You can export the current technical snapshot now, or open Settings to turn local logging on first.", ptBR: "O registro contínuo de diagnóstico vem desativado por padrão para respeitar sua privacidade. Você pode exportar agora apenas o resumo técnico atual ou abrir os Ajustes para ativar o registro local primeiro."),
         LocalizedLine(key: "diagnostics.offAlert.exportSnapshot", en: "Export Snapshot Only", ptBR: "Exportar só o resumo"),
         LocalizedLine(key: "diagnostics.offAlert.openSettings", en: "Open Settings…", ptBR: "Abrir Ajustes…"),
-        LocalizedLine(key: "diagnostics.offAlert.cancel", en: "Cancel", ptBR: "Cancelar")
+        LocalizedLine(key: "diagnostics.offAlert.cancel", en: "Cancel", ptBR: "Cancelar"),
+        LocalizedLine(key: "settings.data.section", en: "Data", ptBR: "Dados"),
+        LocalizedLine(key: "settings.eraseLocalData", en: "Erase Local Data…", ptBR: "Apagar dados locais…"),
+        LocalizedLine(key: "settings.eraseLocalData.caption", en: "Removes saved games, statistics, favorites, preferences, and local configuration from this Mac.", ptBR: "Remove deste Mac os jogos salvos, as estatísticas, os favoritos, as preferências e a configuração local."),
+        LocalizedLine(key: "settings.eraseLocalData.title", en: "Erase local data?", ptBR: "Apagar dados locais?"),
+        LocalizedLine(key: "settings.eraseLocalData.message", en: "This removes saved games, statistics, favorites, preferences, and local configuration from this Mac and returns Glass Solitaire to its original settings. This action cannot be undone.", ptBR: "Isso remove deste Mac os jogos salvos, as estatísticas, os favoritos, as preferências e a configuração local e devolve o Glass Solitaire aos ajustes originais. Esta ação não pode ser desfeita."),
+        LocalizedLine(key: "settings.eraseLocalData.confirm", en: "Erase Local Data", ptBR: "Apagar dados locais"),
+        LocalizedLine(key: "settings.eraseLocalData.cancel", en: "Cancel", ptBR: "Cancelar")
     ]
 }
 

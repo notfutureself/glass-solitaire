@@ -107,7 +107,11 @@ import Testing
     #expect(raw.contains("\"gameID\""))
 
     let loaded = try store.loadSession()
-    #expect(loaded == session)
+    // Saving stamps modifiedAt, so compare the saved content with that stamp copied over.
+    var expectedSession = session
+    expectedSession.modifiedAt = loaded?.modifiedAt
+    #expect(loaded?.modifiedAt != nil)
+    #expect(loaded == expectedSession)
 
     var fresh = GameCatalog.make(id: "klondike", dealNumber: 1)!
     #expect(loaded?.apply(to: &fresh) == true)
@@ -126,8 +130,12 @@ import Testing
     profile.toggleFavorite("pyramid")
     profile.noteDeal(15, for: "pyramid")
     profile.noteResult(gameID: "pyramid", won: true, moves: 60, seconds: 300)
-    try store.saveProfile(profile)
-    #expect(try store.loadProfile() == profile)
+    let writtenProfile = try store.saveProfile(profile)
+    let loadedProfile = try store.loadProfile()
+    #expect(loadedProfile == writtenProfile)
+    #expect(loadedProfile.hasSameContent(as: profile))
+    #expect(loadedProfile.favorites == profile.favorites)
+    #expect(loadedProfile.stats == writtenProfile.stats)
 
     try store.clearSession()
     #expect(try store.loadSession() == nil)
@@ -145,7 +153,11 @@ import Testing
 
     session.version = SavedSession.currentVersion
     try store.savePreviousSession(session)
-    #expect(try store.loadPreviousSession() == session)
+    let loadedPrevious = try store.loadPreviousSession()
+    var expectedPrevious = session
+    expectedPrevious.modifiedAt = loadedPrevious?.modifiedAt
+    #expect(loadedPrevious?.modifiedAt != nil)
+    #expect(loadedPrevious == expectedPrevious)
     try store.clearPreviousSession()
     #expect(try store.loadPreviousSession() == nil)
 

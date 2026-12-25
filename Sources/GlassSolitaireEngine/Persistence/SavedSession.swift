@@ -18,6 +18,8 @@ public struct SavedSession: Codable, Equatable, Sendable {
     public var resultRecorded: Bool
     /// How many times the player pressed Undo in this deal. Older saves do not have it and load as 0.
     public var undoCount: Int
+    /// When this saved deal was last written. Missing in saves from v1.0.x.
+    public var modifiedAt: Date?
 
     public init(
         version: Int = SavedSession.currentVersion,
@@ -27,7 +29,8 @@ public struct SavedSession: Codable, Equatable, Sendable {
         nextMoveID: Int,
         elapsedSeconds: Double,
         resultRecorded: Bool,
-        undoCount: Int = 0
+        undoCount: Int = 0,
+        modifiedAt: Date? = nil
     ) {
         self.version = version
         self.gameID = gameID
@@ -37,6 +40,7 @@ public struct SavedSession: Codable, Equatable, Sendable {
         self.elapsedSeconds = elapsedSeconds
         self.resultRecorded = resultRecorded
         self.undoCount = max(0, undoCount)
+        self.modifiedAt = modifiedAt
     }
 
     public init(game: PlayableGame, elapsedSeconds: Double, resultRecorded: Bool = false, undoCount: Int = 0) {
@@ -52,7 +56,7 @@ public struct SavedSession: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case version, gameID, state, history, nextMoveID, elapsedSeconds, resultRecorded, undoCount
+        case version, gameID, state, history, nextMoveID, elapsedSeconds, resultRecorded, undoCount, modifiedAt
     }
 
     public init(from decoder: Decoder) throws {
@@ -65,6 +69,7 @@ public struct SavedSession: Codable, Equatable, Sendable {
         elapsedSeconds = try container.decode(Double.self, forKey: .elapsedSeconds)
         resultRecorded = try container.decode(Bool.self, forKey: .resultRecorded)
         undoCount = max(0, (try? container.decodeIfPresent(Int.self, forKey: .undoCount)) ?? 0)
+        modifiedAt = (try? container.decodeIfPresent(Date.self, forKey: .modifiedAt)) ?? nil
     }
 
     /// True when no card id appears twice across the piles.

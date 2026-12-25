@@ -375,6 +375,10 @@ enum HelpContent {
         HelpSection(id: "diag.export", titleKey: "help.diag.export.title", blocks: [
             .paragraph("help.diag.export.p1"),
             .paragraph("help.diag.export.p2")
+        ]),
+        HelpSection(id: "diag.erase", titleKey: "help.diag.erase.title", blocks: [
+            .paragraph("help.diag.erase.p1"),
+            .callout("help.diag.erase.callout", symbol: "exclamationmark.triangle")
         ])
     ]
 

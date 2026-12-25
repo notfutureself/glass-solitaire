@@ -48,8 +48,20 @@ public struct GameStore: Sendable {
         }
     }
 
-    public func saveProfile(_ profile: PlayerProfile) throws {
-        try write(profile, to: directory.appendingPathComponent(Self.profileFileName))
+    /// Writes the profile with its sync metadata brought up to date (schema version, installation
+    /// identifier, change dates) by comparing it with the profile already on disk.
+    /// Returns the profile as written.
+    @discardableResult
+    public func saveProfile(_ profile: PlayerProfile) throws -> PlayerProfile {
+        var prepared = profile
+        let url = directory.appendingPathComponent(Self.profileFileName)
+        var previous: PlayerProfile?
+        if FileManager.default.fileExists(atPath: url.path), let data = try? Self.readBounded(url) {
+            previous = try? Self.decoder.decode(PlayerProfile.self, from: data)
+        }
+        prepared.prepareForSave(previous: previous)
+        try write(prepared, to: url)
+        return prepared
     }
 
     public func loadSession() throws -> SavedSession? {
@@ -57,7 +69,7 @@ public struct GameStore: Sendable {
     }
 
     public func saveSession(_ session: SavedSession) throws {
-        try write(session, to: directory.appendingPathComponent(Self.sessionFileName))
+        try write(Self.stamped(session), to: directory.appendingPathComponent(Self.sessionFileName))
     }
 
     public func clearSession() throws {
@@ -88,7 +100,7 @@ public struct GameStore: Sendable {
     }
 
     public func savePreviousSession(_ session: SavedSession) throws {
-        try write(session, to: directory.appendingPathComponent(Self.previousSessionFileName))
+        try write(Self.stamped(session), to: directory.appendingPathComponent(Self.previousSessionFileName))
     }
 
     public func clearPreviousSession() throws {
@@ -134,6 +146,35 @@ public struct GameStore: Sendable {
         let data = try Data(contentsOf: url)
         guard data.count <= limit else { throw GameStoreError.invalidDocument }
         return data
+    }
+
+    private static func stamped(_ session: SavedSession, at now: Date = Date()) -> SavedSession {
+        var copy = session
+        copy.modifiedAt = now
+        return copy
+    }
+
+    /// File names of the player's own table background image.
+    public static let customBackgroundFileNames = ["heic", "jpg", "jpeg"].map { "custom-table-background.\($0)" }
+    /// Folder of solvable-deal lists found by the player's own searches.
+    public static let localSolvableDealsFolderName = "solvable-deals"
+
+    /// Removes every file this app saved in its folder: profile (with statistics, favorites,
+    /// removal records, preferences, and installation identifier), quarantined copies, the current
+    /// and previous saved deals, the player's table background image, and locally found solvable deals.
+    /// Bundled resources are outside this folder and are not touched.
+    public func eraseAllLocalData(fileManager: FileManager = .default) throws {
+        let names = [
+            Self.profileFileName, Self.invalidProfileFileName,
+            Self.sessionFileName, Self.invalidSessionFileName,
+            Self.previousSessionFileName, Self.localSolvableDealsFolderName
+        ] + Self.customBackgroundFileNames
+        for name in names {
+            let url = directory.appendingPathComponent(name)
+            if fileManager.fileExists(atPath: url.path) {
+                try fileManager.removeItem(at: url)
+            }
+        }
     }
 
     private func remove(_ fileName: String) throws {
@@ -220,5 +261,58 @@ extension GameStore {
             }
         }
         return false
+    }
+}
+
+/// Player profile storage, separate from the app and engine state.
+/// The file store is the only implementation in v1.1.0; a later sync layer can wrap it
+/// or observe its writes without changing how the app reads and saves.
+public protocol ProfileStoring: Sendable {
+    func loadProfile() throws -> PlayerProfile
+    @discardableResult
+    func saveProfile(_ profile: PlayerProfile) throws -> PlayerProfile
+    func quarantineProfile()
+}
+
+/// Saved-deal storage for the current deal and the deal left behind.
+public protocol SessionStoring: Sendable {
+    func loadSession() throws -> SavedSession?
+    func saveSession(_ session: SavedSession) throws
+    func clearSession() throws
+    func quarantineSession()
+    func loadPreviousSession() throws -> SavedSession?
+    func savePreviousSession(_ session: SavedSession) throws
+    func clearPreviousSession() throws
+}
+
+/// All local game data in one place, including erasing it.
+public protocol LocalGameStoring: ProfileStoring, SessionStoring {
+    var directory: URL { get }
+    func eraseAllLocalData(fileManager: FileManager) throws
+}
+
+extension GameStore: LocalGameStoring {}
+
+/// Theme keys that older builds (v1.0.x and earlier names) kept in UserDefaults.
+/// The profile is now the only place the table choice is saved; these keys are read once,
+/// copied into the profile, and removed.
+public enum LegacyThemeDefaults {
+    public static let themeKey = "GlassSolitaire.felt"
+    public static let legacyThemeKey = "PySolNative.felt"
+
+    /// The felt saved by an older build, if either key is present.
+    public static func storedFeltRawValue(in defaults: UserDefaults) -> String? {
+        let raw = defaults.string(forKey: themeKey) ?? defaults.string(forKey: legacyThemeKey)
+        guard let raw, !raw.isEmpty else { return nil }
+        return raw
+    }
+
+    public static func hasStoredTheme(in defaults: UserDefaults) -> Bool {
+        defaults.object(forKey: themeKey) != nil || defaults.object(forKey: legacyThemeKey) != nil
+    }
+
+    public static func removeStoredTheme(from defaults: UserDefaults) {
+        defaults.removeObject(forKey: themeKey)
+        defaults.removeObject(forKey: legacyThemeKey)
     }
 }

@@ -169,6 +169,12 @@ enum CardMotionBoard {
 @Observable
 final class AppModel {
     let store: GameStore
+    /// Preferences domain holding older builds' theme keys and other local app settings.
+    @ObservationIgnored private let defaults: UserDefaults
+    /// Older builds kept the felt in UserDefaults. Read once from the real app folder, or from
+    /// a preferences domain a test passes in; tests with their own folder never touch the app's.
+    @ObservationIgnored private let readsLegacyThemeDefaults: Bool
+    @ObservationIgnored private let usesAppSupportFolder: Bool
     private var clock: Task<Void, Never>?
     private var clickTask: Task<Void, Never>?
     private var pendingHit: TableHit?
@@ -394,10 +400,15 @@ final class AppModel {
 
     init(
         storeDirectory: URL = GameStore.applicationSupportDirectory(),
-        legacyStoreDirectories: [URL]? = nil
+        legacyStoreDirectories: [URL]? = nil,
+        defaults: UserDefaults? = nil
     ) {
+        let usesAppFolder = storeDirectory.standardizedFileURL == GameStore.applicationSupportDirectory().standardizedFileURL
+        self.defaults = defaults ?? .standard
+        self.readsLegacyThemeDefaults = defaults != nil || usesAppFolder
+        self.usesAppSupportFolder = usesAppFolder
         let legacyDirs = legacyStoreDirectories
-            ?? (storeDirectory == GameStore.applicationSupportDirectory() ? GameStore.legacyDirectories() : [])
+            ?? (usesAppFolder ? GameStore.legacyDirectories() : [])
         if !legacyDirs.isEmpty {
             GameStore.migrateLegacyStoreIfNeeded(to: storeDirectory, legacyDirectories: legacyDirs)
         }
@@ -418,7 +429,12 @@ final class AppModel {
             loaded = PlayerProfile()
         }
         loaded.clampDealNumbers()
-        let savedThemeRaw = UserDefaults.standard.string(forKey: Self.themeKey) ?? UserDefaults.standard.string(forKey: Self.legacyThemeKey) ?? ""
+        // The profile is the only source of truth for the table. Older builds also saved the felt
+        // in UserDefaults: copy that choice into the profile once, then remove the old keys.
+        let legacyThemePresent = readsLegacyThemeDefaults && LegacyThemeDefaults.hasStoredTheme(in: self.defaults)
+        let savedThemeRaw = legacyThemePresent
+            ? (LegacyThemeDefaults.storedFeltRawValue(in: self.defaults) ?? "")
+            : (loaded.lastFeltID ?? "")
         let savedTheme = FeltTheme(persistedRawValue: savedThemeRaw) ?? .lawn
         if loaded.tableID == AppearanceID.defaultTable, savedTheme != .lawn {
             loaded.tableID = AppearanceID.felt(savedTheme.rawValue)
@@ -474,8 +490,19 @@ final class AppModel {
             restoredRecorded = false
             restoredUndoCount = 0
         }
+        loaded.lastFeltID = (Self.felt(in: loaded.tableID) ?? savedTheme).rawValue
+        let needsInstallID = loaded.installId.isEmpty
         profile = loaded
         theme = Self.felt(in: loaded.tableID) ?? savedTheme
+        if legacyThemePresent || needsInstallID || loaded.schemaVersion < PlayerProfile.currentSchemaVersion {
+            // Save the migrated profile before dropping the old keys, so a failed write loses nothing.
+            if (try? store.saveProfile(loaded)) != nil {
+                profile = (try? store.loadProfile()) ?? loaded
+                if legacyThemePresent {
+                    LegacyThemeDefaults.removeStoredTheme(from: self.defaults)
+                }
+            }
+        }
         sounds.enabled = loaded.soundEnabled
         sounds.useDeck(DeckSounds.locate())
         sounds.useCasino(CasinoSounds.locate())
@@ -1027,7 +1054,7 @@ final class AppModel {
         }
         self.theme = theme
         profile.tableID = AppearanceID.felt(theme.rawValue)
-        UserDefaults.standard.set(theme.rawValue, forKey: Self.themeKey)
+        profile.lastFeltID = theme.rawValue
         persist()
     }
 
@@ -2165,9 +2192,6 @@ final class AppModel {
     var rulesMetadata: GameMetadata {
         GameCatalog.metadata(id: rulesTarget) ?? game.metadata
     }
-
-    private static let themeKey = "GlassSolitaire.felt"
-    private static let legacyThemeKey = "PySolNative.felt"
 
     private static func make(id: String, dealNumber: Int) -> PlayableGame {
         if let game = GameCatalog.make(id: id, dealNumber: dealNumber) {
@@ -3416,6 +3440,104 @@ final class AppModel {
         SavedSession(game: game, elapsedSeconds: elapsed, resultRecorded: resultRecorded, undoCount: undoCount)
     }
 
+    /// Erases everything the app saved on this Mac and returns the running app to a fresh install:
+    /// profile (statistics, favorites, removal records, preferences, theme, installation identifier),
+    /// saved deals, the player's table image, locally found solvable deals, and the app's preferences.
+    /// A new random installation identifier is created. Cannot be undone.
+    func eraseLocalData() {
+        // Stop background work that could write old state back after the files are gone.
+        persistDebounceTask?.cancel()
+        persistDebounceTask = nil
+        persistGeneration &+= 1
+        persistenceGate.advance(to: persistGeneration)
+        persistenceQueue.sync {}
+        cancelReplay()
+        cancelSolverSearch()
+        stopSolvableSearch()
+        clickTask?.cancel()
+        clickTask = nil
+
+        try? store.eraseAllLocalData(fileManager: .default)
+        LegacyThemeDefaults.removeStoredTheme(from: defaults)
+        defaults.removeObject(forKey: DiagnosticsService.enabledDefaultsKey)
+        defaults.removeObject(forKey: WhatsNewRelease.defaultsKey)
+        // Tests run against their own folder and must not touch the real app's diagnostic logs.
+        if usesAppSupportFolder {
+            DiagnosticsService.shared.setEnabled(false)
+            DiagnosticsService.shared.clearLogs()
+        }
+
+        customBackgroundLoadTask?.cancel()
+        customBackgroundLoadTask = nil
+        customBackgroundLoadingKey = nil
+        customBackgroundCache = nil
+        customBackgroundVersion &+= 1
+
+        var fresh = PlayerProfile()
+        fresh.cardsetID = Self.defaultCardsetForFreshInstall(
+            fresh.cardsetID, classicDeckURL: classicDeckURL, friscoDeckURL: friscoDeckURL
+        )
+        fresh.lastFeltID = FeltTheme.lawn.rawValue
+        if (try? store.saveProfile(fresh)) != nil, let reloaded = try? store.loadProfile() {
+            profile = reloaded
+        } else {
+            profile = fresh
+        }
+        theme = .lawn
+        sounds.enabled = profile.soundEnabled
+        sounds.select(pack: profile.soundSet)
+        sounds.settings = profile.soundSettings
+        sounds.stopPlayback()
+
+        parkedSession = nil
+        searchText = ""
+        favoritesOnly = false
+        selection = nil
+        drag = nil
+        pendingHit = nil
+        statusNote = nil
+        showStats = false
+        confirmDealAction = false
+        pendingDealConfirmation = nil
+        dealSerial += 1
+        moveSoundClips = [:]
+        specialVictoryForCurrentDeal = false
+        victoryCelebrationVisible = false
+        victoryCelebrationPending = false
+        victoryCelebratedForCurrentDeal = false
+        let id = "klondike"
+        game = Self.make(id: id, dealNumber: profile.dealNumber(for: id))
+        elapsed = 0
+        resultRecorded = false
+        undoCount = 0
+        clearMotion()
+        clearHint()
+        dealField = String(game.state.dealNumber)
+        rulesTarget = game.metadata.id
+        sidebarPage = .games
+        localSolvableDeals = [:]
+        reloadMoves()
+        noteLayoutAnchor()
+        loadSolvableDeals()
+        scheduleAutomaticSolver()
+    }
+
+    /// Same deck choice a fresh install makes when the default deck is not bundled.
+    private static func defaultCardsetForFreshInstall(
+        _ cardsetID: String,
+        classicDeckURL: URL?,
+        friscoDeckURL: URL?
+    ) -> String {
+        var id = cardsetID
+        if id == AppearanceID.builtinCardset {
+            id = friscoDeckURL != nil ? AppearanceID.friscoClassic : AppearanceID.classicCardset
+        }
+        if id == AppearanceID.classicCardset, classicDeckURL == nil, friscoDeckURL != nil {
+            id = AppearanceID.friscoClassic
+        }
+        return id
+    }
+
     /// Synchronous flush for deal transitions, shutdown, and tests.
     /// Serialized through `persistenceQueue` with a monotonic generation counter so a previously
     /// queued async snapshot can never overwrite this newer write.
@@ -3434,7 +3556,7 @@ final class AppModel {
         persistenceQueue.sync {
             guard gate.isCurrent(generation) else { return }
             try? store.saveSession(sessionSnapshot)
-            try? store.saveProfile(profileSnapshot)
+            _ = try? store.saveProfile(profileSnapshot)
         }
     }
 
@@ -3458,7 +3580,7 @@ final class AppModel {
             self.persistenceQueue.async {
                 guard gate.isCurrent(generation) else { return }
                 try? store.saveSession(sessionSnapshot)
-                try? store.saveProfile(profileSnapshot)
+                _ = try? store.saveProfile(profileSnapshot)
             }
         }
     }

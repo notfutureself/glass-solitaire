@@ -214,6 +214,23 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     /// File name (inside the app's Application Support folder) of the player's own table
     /// background image, a HEIC or JPEG copied there by "Choose Image from Mac…". nil uses the felt.
     public var customTableBackground: String?
+    /// Layout of the saved profile. Profiles from v1.0.x have no value and read as 1.
+    public var schemaVersion: Int
+    /// Random identifier for this installation, created once and kept locally. Contains no personal data.
+    /// Empty until the store assigns one.
+    public var installId: String
+    /// When any part of the profile last changed.
+    public var modifiedAt: Date?
+    /// When appearance, sound, play settings, language, deal numbers, or the table image last changed.
+    public var preferencesModifiedAt: Date?
+    /// When favorites or their removal records last changed.
+    public var favoritesModifiedAt: Date?
+    /// When each removed favorite was removed, so a later merge can keep the removal
+    /// instead of bringing the favorite back from an older copy.
+    public var favoriteTombstones: [String: Date]
+    /// The felt last chosen, kept while a tile or the player's own image is the table background,
+    /// so the felt returns when that background is removed.
+    public var lastFeltID: String?
     public var cardMotion: CardMotionStyle {
         get { .overlap }
         set { _ = newValue }
@@ -236,7 +253,14 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
         friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
         customTableBackground: String? = nil,
-        cardMotion: CardMotionStyle = .overlap
+        cardMotion: CardMotionStyle = .overlap,
+        schemaVersion: Int = PlayerProfile.currentSchemaVersion,
+        installId: String = "",
+        modifiedAt: Date? = nil,
+        preferencesModifiedAt: Date? = nil,
+        favoritesModifiedAt: Date? = nil,
+        favoriteTombstones: [String: Date] = [:],
+        lastFeltID: String? = nil
     ) {
         self.stats = stats
         self.favorites = favorites
@@ -255,9 +279,21 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             ?? FriscoGlowColor.defaultCustomHex
         self.friscoRayTracing = friscoRayTracing
         self.customTableBackground = customTableBackground
+        self.schemaVersion = schemaVersion
+        self.installId = installId
+        self.modifiedAt = modifiedAt
+        self.preferencesModifiedAt = preferencesModifiedAt
+        self.favoritesModifiedAt = favoritesModifiedAt
+        self.favoriteTombstones = favoriteTombstones
+        self.lastFeltID = lastFeltID
         self.cardMotion = .overlap
         _ = cardMotion
     }
+
+    /// Version written by this build.
+    public static let currentSchemaVersion = 2
+    /// Version assumed for profiles saved before schemaVersion existed (v1.0.x).
+    public static let legacySchemaVersion = 1
 
     private enum CodingKeys: String, CodingKey {
         case stats
@@ -278,6 +314,13 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case friscoCustomGlowHex
         case friscoRayTracing
         case customTableBackground
+        case schemaVersion
+        case installId
+        case modifiedAt
+        case preferencesModifiedAt
+        case favoritesModifiedAt
+        case favoriteTombstones
+        case lastFeltID
         // Legacy keys from earlier builds (read-only migration)
         case legacySanFranciscoGlow = "sanFranciscoGlow"
         case legacySanFranciscoCustomGlowHex = "sanFranciscoCustomGlowHex"
@@ -324,6 +367,17 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         if (try? container.decodeIfPresent(String.self, forKey: .cardMotion)) == nil {
             _ = try? container.decodeIfPresent(String.self, forKey: .cardMotionStyle)
         }
+        schemaVersion = (try? container.decodeIfPresent(Int.self, forKey: .schemaVersion)) ?? PlayerProfile.legacySchemaVersion
+        let decodedInstall = (try? container.decodeIfPresent(String.self, forKey: .installId)) ?? nil
+        installId = decodedInstall.flatMap { UUID(uuidString: $0)?.uuidString } ?? ""
+        modifiedAt = (try? container.decodeIfPresent(Date.self, forKey: .modifiedAt)) ?? nil
+        preferencesModifiedAt = (try? container.decodeIfPresent(Date.self, forKey: .preferencesModifiedAt)) ?? nil
+        favoritesModifiedAt = (try? container.decodeIfPresent(Date.self, forKey: .favoritesModifiedAt)) ?? nil
+        favoriteTombstones = ((try? container.decodeIfPresent([String: Date].self, forKey: .favoriteTombstones)) ?? nil) ?? [:]
+        // A game that is a favorite is not recorded as removed.
+        for id in favorites { favoriteTombstones.removeValue(forKey: id) }
+        let decodedFelt = (try? container.decodeIfPresent(String.self, forKey: .lastFeltID)) ?? nil
+        lastFeltID = decodedFelt.flatMap { $0.isEmpty ? nil : $0 }
         cardMotion = .overlap
     }
 
@@ -346,6 +400,17 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(friscoRayTracing, forKey: .friscoRayTracing)
         try container.encodeIfPresent(customTableBackground, forKey: .customTableBackground)
         try container.encode(CardMotionStyle.overlap, forKey: .cardMotion)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        if !installId.isEmpty {
+            try container.encode(installId, forKey: .installId)
+        }
+        try container.encodeIfPresent(modifiedAt, forKey: .modifiedAt)
+        try container.encodeIfPresent(preferencesModifiedAt, forKey: .preferencesModifiedAt)
+        try container.encodeIfPresent(favoritesModifiedAt, forKey: .favoritesModifiedAt)
+        if !favoriteTombstones.isEmpty {
+            try container.encode(favoriteTombstones, forKey: .favoriteTombstones)
+        }
+        try container.encodeIfPresent(lastFeltID, forKey: .lastFeltID)
     }
 
     public func isFavorite(_ gameID: String) -> Bool {
@@ -353,13 +418,106 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     }
 
     /// Appends a new favorite. Toggling an existing favorite removes it and keeps the rest in order.
-    public mutating func toggleFavorite(_ gameID: String) {
+    public mutating func toggleFavorite(_ gameID: String, at date: Date = Date()) {
         if let index = favorites.firstIndex(of: gameID) {
             favorites.remove(at: index)
+            favoriteTombstones[gameID] = date
         } else {
             favorites.append(gameID)
+            favoriteTombstones.removeValue(forKey: gameID)
         }
     }
+
+    /// When this game was removed from favorites, if it is not a favorite now.
+    public func favoriteRemovedAt(_ gameID: String) -> Date? {
+        guard !favorites.contains(gameID) else { return nil }
+        return favoriteTombstones[gameID]
+    }
+
+    /// True when appearance, sound, play settings, language, deal numbers, or the table image differ.
+    /// Same saved content, ignoring schema version, installation identifier, and change dates.
+    public func hasSameContent(as other: PlayerProfile) -> Bool {
+        !preferencesDiffer(from: other)
+            && favorites == other.favorites
+            && favoriteTombstones == other.favoriteTombstones
+            && stats.count == other.stats.count
+            && stats.allSatisfy { id, record in
+                other.stats[id].map { record.hasSameResults(as: $0) } ?? false
+            }
+    }
+
+    public func preferencesDiffer(from other: PlayerProfile) -> Bool {
+        language != other.language
+            || cardsetID != other.cardsetID
+            || tableID != other.tableID
+            || soundEnabled != other.soundEnabled
+            || soundSet != other.soundSet
+            || soundSettings != other.soundSettings
+            || automaticHints != other.automaticHints
+            || automaticSolver != other.automaticSolver
+            || cardSpacing != other.cardSpacing
+            || friscoGlow != other.friscoGlow
+            || friscoCustomGlowHex != other.friscoCustomGlowHex
+            || friscoRayTracing != other.friscoRayTracing
+            || customTableBackground != other.customTableBackground
+            || dealNumbers != other.dealNumbers
+            || lastFeltID != other.lastFeltID
+    }
+
+    /// Prepares the profile for writing: current schema version, an installation identifier,
+    /// and change dates. A section's date moves only when that section changed since the profile
+    /// already on disk, so saving an unchanged profile keeps its dates. Sections saved by v1.0.x
+    /// have no date yet and receive one on this save.
+    public mutating func prepareForSave(previous: PlayerProfile?, at now: Date = Date()) {
+        schemaVersion = max(schemaVersion, PlayerProfile.currentSchemaVersion)
+        if installId.isEmpty || UUID(uuidString: installId) == nil {
+            if let kept = previous?.installId, UUID(uuidString: kept) != nil {
+                installId = kept
+            } else {
+                installId = UUID().uuidString
+            }
+        }
+        var preferencesChanged = preferencesModifiedAt == nil
+        var favoritesChanged = favoritesModifiedAt == nil
+        if let previous {
+            if preferencesDiffer(from: previous) { preferencesChanged = true }
+            if favorites != previous.favorites || favoriteTombstones != previous.favoriteTombstones {
+                favoritesChanged = true
+            }
+        }
+        if preferencesChanged {
+            preferencesModifiedAt = now
+        }
+        if favoritesChanged {
+            favoritesModifiedAt = now
+        }
+
+        var statsChanged = false
+        for (id, record) in stats {
+            var updated = record
+            if let old = previous?.stats[id] {
+                if !record.hasSameResults(as: old) {
+                    updated.modifiedAt = now
+                    statsChanged = true
+                } else if updated.modifiedAt == nil {
+                    updated.modifiedAt = old.modifiedAt ?? now
+                    if old.modifiedAt == nil { statsChanged = true }
+                }
+            } else {
+                if updated.modifiedAt == nil { updated.modifiedAt = now }
+                statsChanged = true
+            }
+            stats[id] = updated
+        }
+        if let previous, previous.stats.keys.contains(where: { stats[$0] == nil }) {
+            statsChanged = true
+        }
+
+        if modifiedAt == nil || preferencesChanged || favoritesChanged || statsChanged {
+            modifiedAt = now
+        }
+    }
+
 
     public func dealNumber(for gameID: String) -> Int {
         DealNumberLimits.clamp(dealNumbers[gameID] ?? 1)

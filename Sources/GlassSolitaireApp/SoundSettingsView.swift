@@ -89,6 +89,7 @@ struct DiagnosticsSettingsTab: View {
 /// The appearance and play settings, the same ones the sidebar's Settings page shows.
 struct GeneralSettingsTab: View {
     @Bindable var model: AppModel
+    @State private var confirmsEraseLocalData = false
 
     var body: some View {
         Form {
@@ -101,8 +102,31 @@ struct GeneralSettingsTab: View {
             Section(model.text("settings.play")) {
                 HintModePicker(model: model)
             }
+            Section(model.text("settings.data.section")) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(model.text("settings.eraseLocalData.caption"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 12)
+                    Button(model.text("settings.eraseLocalData"), role: .destructive) {
+                        confirmsEraseLocalData = true
+                    }
+                }
+            }
         }
         .formStyle(.grouped)
+        .alert(
+            model.text("settings.eraseLocalData.title"),
+            isPresented: $confirmsEraseLocalData
+        ) {
+            Button(model.text("settings.eraseLocalData.confirm"), role: .destructive) {
+                model.eraseLocalData()
+            }
+            Button(model.text("settings.eraseLocalData.cancel"), role: .cancel) {}
+        } message: {
+            Text(model.text("settings.eraseLocalData.message"))
+        }
     }
 }
 

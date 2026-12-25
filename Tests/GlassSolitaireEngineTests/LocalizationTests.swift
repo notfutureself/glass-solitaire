@@ -102,8 +102,11 @@ import Testing
         .appendingPathComponent("pysol-native-lang-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let store = GameStore(directory: directory)
-    try store.saveProfile(chosen)
-    #expect(try store.loadProfile() == chosen)
+    let written = try store.saveProfile(chosen)
+    let loaded = try store.loadProfile()
+    #expect(loaded == written)
+    #expect(loaded.language == chosen.language)
+    #expect(loaded.hasSameContent(as: chosen))
 }
 
 @Test func multiCardHintsNameTheFirstCardOfTheGroup() throws {
