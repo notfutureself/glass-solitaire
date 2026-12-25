@@ -16,6 +16,13 @@
   <em>Full-width table view with The Bay internal light on the Obsidian brushed-titanium metallic table.</em>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/glass-solitaire-itanhaem.png" alt="Glass Solitaire playing Klondike with the Frisco Liquid Glass deck and Fog City internal light on the Itanhaém metallic table" width="840" />
+</p>
+<p align="center">
+  <em>Klondike with the Frisco — Classic Liquid Glass deck (Fog City internal light) on the Itanhaém coastal-sunset metallic table.</em>
+</p>
+
 > **Localization & App Store Note:** The application name is **Glass Solitaire** in both English and Brazilian Portuguese. For Brazilian Portuguese Mac App Store discovery, the App Store subtitle and keywords include *paciência*.
 
 ---
