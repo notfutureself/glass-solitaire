@@ -315,7 +315,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         let customBackground = (try? container.decodeIfPresent(String.self, forKey: .customTableBackground)) ?? nil
         customTableBackground = customBackground.flatMap { name in
             // Only a plain file name inside the app folder is accepted.
-            guard !name.isEmpty, !name.contains("/"), !name.contains("..") else { return nil }
+            guard !name.isEmpty, !name.hasPrefix("."), !name.contains("/"), !name.contains(".."),
+                  !name.contains("\\"), !name.contains(":"), !name.contains("\0") else { return nil }
             return name
         }
         // Older builds saved "fade" (or used the key cardMotionStyle). Both read without error,

@@ -171,10 +171,10 @@ public struct MontanaGame: SolitaireGame {
             cards.append(contentsOf: state.piles[pile].cards)
             state.piles[pile].cards = []
         }
-        var rng = SeededRNG(seed: state.seed &+ UInt64(state.round) &* 0x9E37_79B9_7F4A_7C15)
+        var rng = SeededRNG(seed: state.seed &+ UInt64(bitPattern: Int64(state.round)) &* 0x9E37_79B9_7F4A_7C15)
         let spaces = redealSpaces(in: broken, using: &rng)
         rng.shuffle(&cards)
-        state.round += 1
+        state.round = DealNumberLimits.incremented(state.round)
         for pile in broken where !spaces.contains(pile) {
             guard !cards.isEmpty else { break }
             state.piles[pile].cards = [ClassicCards.faceUp(cards.removeLast())]

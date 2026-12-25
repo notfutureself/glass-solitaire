@@ -844,11 +844,7 @@ final class AppModel {
     /// Decodes a validated HEIC/JPEG image capped to `maxCustomBackgroundPixelSize` and applies
     /// its EXIF orientation, safe to call off the main thread.
     nonisolated static func decodeFullResolutionCGImage(at url: URL) -> CGImage? {
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
-           let fileSize = (attrs[.size] as? NSNumber)?.intValue,
-           fileSize > Self.maxCustomBackgroundFileBytes {
-            return nil
-        }
+        guard Self.isRegularFile(at: url, noLargerThan: Self.maxCustomBackgroundFileBytes) else { return nil }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               CGImageSourceGetCount(source) > 0 else { return nil }
         if let typeID = CGImageSourceGetType(source) as String?,
@@ -876,6 +872,15 @@ final class AppModel {
         return NSImage(cgImage: cg, size: NSSize(width: cg.width, height: cg.height))
     }
 
+    /// True when the path is a regular file of at most the given byte limit.
+    /// Callers that accept a symlink chosen by the player pass the resolved path.
+    nonisolated static func isRegularFile(at url: URL, noLargerThan limit: Int) -> Bool {
+        guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+              (attrs[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attrs[.size] as? NSNumber)?.int64Value else { return false }
+        return size <= Int64(limit)
+    }
+
     /// Accepts only HEIC and JPEG files (PNG is not offered).
     nonisolated static func isSupportedCustomBackground(_ url: URL) -> Bool {
         guard let type = UTType(filenameExtension: url.pathExtension.lowercased()) else { return false }
@@ -896,11 +901,9 @@ final class AppModel {
         storeDirectory: URL
     ) -> PreparedCustomBackground? {
         guard Self.isSupportedCustomBackground(source) else { return nil }
-        if let attrs = try? FileManager.default.attributesOfItem(atPath: source.path),
-           let fileSize = (attrs[.size] as? NSNumber)?.intValue,
-           fileSize > Self.maxCustomBackgroundFileBytes {
-            return nil
-        }
+        // attributesOfItem does not follow symlinks, so measure the file the link points to.
+        let measured = source.resolvingSymlinksInPath()
+        guard Self.isRegularFile(at: measured, noLargerThan: Self.maxCustomBackgroundFileBytes) else { return nil }
         let ext = source.pathExtension.lowercased() == "jpeg" ? "jpeg" : (source.pathExtension.lowercased() == "jpg" ? "jpg" : "heic")
         let name = "\(Self.customTableBackgroundBaseName).\(ext)"
         let destination = storeDirectory.appendingPathComponent(name, isDirectory: false)
@@ -1527,7 +1530,7 @@ final class AppModel {
 
     func undo() {
         guard canUndo else { return }
-        undoCount += 1
+        undoCount = DealNumberLimits.incremented(undoCount)
         if isReplaying { cancelReplay() }
         let now = CACurrentMediaTime()
         let isRapidBurst = (now - lastUndoTime) < 0.16

@@ -153,7 +153,7 @@ public struct ApophisGame: SolitaireGame {
                 }
             }
             state.piles[PyramidGame.talonIndex].cards = gathered
-            state.round += 1
+            state.round = DealNumberLimits.incremented(state.round)
         }
         dealOntoReserves()
         recomputeScore()

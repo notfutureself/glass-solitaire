@@ -131,7 +131,7 @@ public struct TriPeaksGame: SolitaireGame {
             guard var card = state.piles[from].cards.popLast() else { return }
             card.faceUp = true
             state.piles[to].cards.append(card)
-            state.sequence += 1
+            state.sequence = DealNumberLimits.incremented(state.sequence)
             revealUncovered()
             recomputeScore()
         default:

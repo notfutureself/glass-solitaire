@@ -216,3 +216,101 @@ import Testing
     let decoded = try JSONDecoder().decode(GameStats.self, from: Data(rawStats.utf8))
     #expect(decoded.bestTimeSeconds == nil)
 }
+
+@Test func savedSessionWithRepeatedCardIDsIsRejected() {
+    var klondike = GameCatalog.make(id: "klondike", dealNumber: 3)!
+    let original = klondike.state
+    let donor = original.piles.flatMap(\.cards)[0]
+
+    // Same card id placed in a second pile.
+    var duplicated = original
+    let emptyOrOther = duplicated.piles.indices.first { $0 != duplicated.piles.firstIndex { $0.cards.contains(donor) } }!
+    duplicated.piles[emptyOrOther].cards.append(donor)
+    let badState = SavedSession(
+        gameID: "klondike",
+        state: duplicated,
+        history: UndoRedoStack(),
+        nextMoveID: 1,
+        elapsedSeconds: 3,
+        resultRecorded: false
+    )
+    #expect(badState.apply(to: &klondike) == false)
+    #expect(klondike.state == original)
+
+    // Repeated id hidden in an undo checkpoint.
+    var badHistory = UndoRedoStack<Move>()
+    let badCheckpoint = StateCheckpoint(
+        piles: duplicated.piles,
+        moveCount: 0,
+        score: 0,
+        round: 1,
+        baseRank: nil,
+        won: false,
+        sequence: 0
+    )
+    badHistory.push(Move(id: 1, action: .stockDeal, label: "Deal", checkpointBefore: badCheckpoint, checkpointAfter: nil))
+    let badUndo = SavedSession(
+        gameID: "klondike",
+        state: original,
+        history: badHistory,
+        nextMoveID: 2,
+        elapsedSeconds: 3,
+        resultRecorded: false
+    )
+    #expect(badUndo.apply(to: &klondike) == false)
+    #expect(klondike.state == original)
+
+    // The untouched deal still restores.
+    let good = SavedSession(game: klondike, elapsedSeconds: 3)
+    #expect(good.apply(to: &klondike) == true)
+}
+
+@Test func oversizedOrNonRegularSavedFilesAreTreatedAsUnreadable() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("glass-saved-file-guards-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let store = GameStore(directory: directory)
+
+    // A valid session saved normally still loads.
+    let game = GameCatalog.make(id: "klondike", dealNumber: 2)!
+    try store.saveSession(SavedSession(game: game, elapsedSeconds: 1))
+    #expect(try store.loadSession() != nil)
+
+    // A session file larger than the limit is refused before it is read.
+    let sessionURL = directory.appendingPathComponent(GameStore.sessionFileName)
+    let handle = try FileHandle(forWritingTo: sessionURL)
+    try handle.truncate(atOffset: UInt64(GameStore.maxSavedFileBytes + 1))
+    try handle.close()
+    var sessionRejected = false
+    do { _ = try store.loadSession() } catch let error as GameStoreError { sessionRejected = error == .invalidDocument }
+    #expect(sessionRejected)
+
+    // A profile that is a symlink is refused, even when it points at valid JSON.
+    let realProfile = directory.appendingPathComponent("elsewhere.json")
+    try JSONEncoder().encode(PlayerProfile()).write(to: realProfile)
+    let profileURL = directory.appendingPathComponent(GameStore.profileFileName)
+    try FileManager.default.createSymbolicLink(at: profileURL, withDestinationURL: realProfile)
+    var profileRejected = false
+    do { _ = try store.loadProfile() } catch let error as GameStoreError { profileRejected = error == .invalidDocument }
+    #expect(profileRejected)
+
+    // A profile that is a folder is refused too.
+    try FileManager.default.removeItem(at: profileURL)
+    try FileManager.default.createDirectory(at: profileURL, withIntermediateDirectories: true)
+    var folderRejected = false
+    do { _ = try store.loadProfile() } catch { folderRejected = true }
+    #expect(folderRejected)
+}
+
+@Test func customBackgroundNameRejectsPathsAndHiddenNames() throws {
+    func decoded(_ name: String) throws -> String? {
+        let json = try JSONSerialization.data(withJSONObject: ["customTableBackground": name])
+        return try JSONDecoder().decode(PlayerProfile.self, from: json).customTableBackground
+    }
+    #expect(try decoded("custom-table-background.heic") == "custom-table-background.heic")
+    #expect(try decoded("../outside.jpg") == nil)
+    #expect(try decoded(".hidden.jpg") == nil)
+    #expect(try decoded("folder\\file.jpg") == nil)
+    #expect(try decoded("a:b.jpg") == nil)
+}

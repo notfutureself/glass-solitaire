@@ -67,6 +67,17 @@ public struct SavedSession: Codable, Equatable, Sendable {
         undoCount = max(0, (try? container.decodeIfPresent(Int.self, forKey: .undoCount)) ?? 0)
     }
 
+    /// True when no card id appears twice across the piles.
+    static func hasUniqueCardIDs(_ piles: [Pile]) -> Bool {
+        var seen = Set<Int>()
+        for pile in piles {
+            for card in pile.cards where !seen.insert(card.id).inserted {
+                return false
+            }
+        }
+        return true
+    }
+
     /// Copies the saved position onto a game of the same id after validating pile counts,
     /// undo/redo checkpoints, and elapsed duration so corrupt files cannot crash-loop on launch.
     @discardableResult
@@ -78,13 +89,14 @@ public struct SavedSession: Codable, Equatable, Sendable {
               game.layout.isConsistent(pileCount: state.piles.count) else {
             return false
         }
-        for move in history.undoStack {
-            if let before = move.checkpointBefore, before.piles.count != expectedPiles { return false }
-            if let after = move.checkpointAfter, after.piles.count != expectedPiles { return false }
-        }
-        for move in history.redoStack {
-            if let before = move.checkpointBefore, before.piles.count != expectedPiles { return false }
-            if let after = move.checkpointAfter, after.piles.count != expectedPiles { return false }
+        // A card id names one card. Drawing code keys frames by card id, so a file that repeats
+        // an id (in the position or in any undo/redo checkpoint) is rejected instead of restored.
+        guard Self.hasUniqueCardIDs(state.piles) else { return false }
+        for move in history.undoStack + history.redoStack {
+            for checkpoint in [move.checkpointBefore, move.checkpointAfter].compactMap({ $0 }) {
+                guard checkpoint.piles.count == expectedPiles,
+                      Self.hasUniqueCardIDs(checkpoint.piles) else { return false }
+            }
         }
         var restoredState = state
         restoredState.dealNumber = DealNumberLimits.clamp(restoredState.dealNumber)

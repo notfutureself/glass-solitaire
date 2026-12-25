@@ -856,7 +856,7 @@ extension TableauGame {
             collected.append(contentsOf: state.piles[column].cards)
             state.piles[column].cards = []
         }
-        var rng = SeededRNG(seed: state.seed &+ UInt64(state.round) &* 0x9E37_79B9_7F4A_7C15)
+        var rng = SeededRNG(seed: state.seed &+ UInt64(bitPattern: Int64(state.round)) &* 0x9E37_79B9_7F4A_7C15)
         rng.shuffle(&collected)
         let width = layout.tableau.count
         let dealing = min(collected.count, 3 * width)
@@ -874,7 +874,7 @@ extension TableauGame {
             down.faceUp = false
             return down
         }
-        state.round += 1
+        state.round = DealNumberLimits.incremented(state.round)
     }
 
     /// Cruel gathers cards one at a time, repacks them by fours, and deals those packs back. It does not shuffle.
@@ -922,7 +922,7 @@ extension TableauGame {
             down.faceUp = false
             return down
         }
-        state.round += 1
+        state.round = DealNumberLimits.incremented(state.round)
     }
 
     private mutating func dealSpiderRow() {
@@ -949,7 +949,7 @@ extension TableauGame {
                 card.faceUp = false
                 state.piles[talon].cards.append(card)
             }
-            state.round += 1
+            state.round = DealNumberLimits.incremented(state.round)
         }
     }
 

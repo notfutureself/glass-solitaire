@@ -40,7 +40,7 @@ public struct GameStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return PlayerProfile()
         }
-        let data = try Data(contentsOf: url)
+        let data = try Self.readBounded(url)
         do {
             return try Self.decoder.decode(PlayerProfile.self, from: data)
         } catch {
@@ -100,7 +100,7 @@ public struct GameStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             return nil
         }
-        let data = try Data(contentsOf: url)
+        let data = try Self.readBounded(url)
         let session: SavedSession
         do {
             session = try Self.decoder.decode(SavedSession.self, from: data)
@@ -114,6 +114,26 @@ public struct GameStore: Sendable {
             throw GameStoreError.invalidDocument
         }
         return session
+    }
+
+    /// Largest saved profile or session the app reads. Real files are a few hundred kilobytes
+    /// even with a long undo history; anything bigger is treated as unreadable and quarantined.
+    public static let maxSavedFileBytes = 64 * 1024 * 1024
+
+    /// Reads a saved file only when it is a regular file (not a folder, device, or symlink)
+    /// no larger than the limit, so a planted or damaged file cannot exhaust memory
+    /// or make the app read somewhere else.
+    static func readBounded(_ url: URL, limit: Int = GameStore.maxSavedFileBytes) throws -> Data {
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        guard (attributes[.type] as? FileAttributeType) == .typeRegular else {
+            throw GameStoreError.invalidDocument
+        }
+        if let size = (attributes[.size] as? NSNumber)?.int64Value, size > Int64(limit) {
+            throw GameStoreError.invalidDocument
+        }
+        let data = try Data(contentsOf: url)
+        guard data.count <= limit else { throw GameStoreError.invalidDocument }
+        return data
     }
 
     private func remove(_ fileName: String) throws {
@@ -171,7 +191,7 @@ extension GameStore {
         for legacy in legacyDirectories {
             let legacyProfileURL = legacy.appendingPathComponent(Self.profileFileName)
             guard fileManager.fileExists(atPath: legacyProfileURL.path),
-                  let data = try? Data(contentsOf: legacyProfileURL),
+                  let data = try? Self.readBounded(legacyProfileURL),
                   let migratedProfile = try? JSONDecoder().decode(PlayerProfile.self, from: data) else {
                 continue
             }

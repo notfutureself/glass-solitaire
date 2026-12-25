@@ -238,7 +238,8 @@ final class MetalTableRenderer {
         tableRayTracePipeline = supportsRayTracing
             ? try? pipeline(vertex: "fullscreenCopyVertex", fragment: "glassTableRayTraceFragment", blend: true)
             : nil
-        dummyRTBuffer = device.makeBuffer(length: 256, options: .storageModeShared)!
+        guard let dummy = device.makeBuffer(length: 256, options: .storageModeShared) else { throw MetalTableError.noDevice }
+        dummyRTBuffer = dummy
         decoratorAtlas = TableDecoratorAtlas(device: device)
 
         let clamp = MTLSamplerDescriptor()

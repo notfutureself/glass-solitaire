@@ -29,7 +29,7 @@ enum StockCycling {
                 card.faceUp = false
                 state.piles[talon].cards.append(card)
             }
-            state.round += 1
+            state.round = DealNumberLimits.incremented(state.round)
         }
         if keepTalonTopFaceUp, let top = state.piles[talon].cards.indices.last {
             state.piles[talon].cards[top].faceUp = true

@@ -1220,7 +1220,7 @@ struct TableCanvas: View {
         let piles = model.game.state.piles
         let metrics = geometry.metrics
         let drawnCountsByPile = Dictionary(grouping: geometry.cards, by: \.pile).mapValues(\.count)
-        let frameByCardID = Dictionary(uniqueKeysWithValues: geometry.cards.map { ($0.cardID, $0) })
+        let frameByCardID = Dictionary(geometry.cards.map { ($0.cardID, $0) }, uniquingKeysWith: { first, _ in first })
 
         func makeVictoryPile(index: Int, pile: Pile) -> VictoryPile? {
             let slot = geometry.slots.first { $0.pile == index }
