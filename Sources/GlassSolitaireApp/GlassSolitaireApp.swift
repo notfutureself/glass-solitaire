@@ -43,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let menu = NSApp.mainMenu {
             GameWindows.removeTabCommands(from: menu)
         }
+        DiagnosticsService.shared.startMonitoring()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -316,6 +317,8 @@ struct GameCommands: Commands {
             HelpMenuButton(model: model)
             Divider()
             Button(model.text("whatsNew.menu")) { model.showWhatsNew = true }
+            Divider()
+            Button(model.text("diagnostics.exportMenu")) { model.exportDiagnostics() }
         }
     }
 }
@@ -324,6 +327,7 @@ struct GameCommands: Commands {
 /// so the new window shows the deal that was already in progress.
 private struct GameWindowBridge: View {
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.openSettings) private var openSettings
 
     var body: some View {
         Color.clear
@@ -335,6 +339,9 @@ private struct GameWindowBridge: View {
                 }
                 HelpWindow.register {
                     openWindow(id: HelpWindow.sceneID)
+                }
+                SettingsWindowOpener.register {
+                    openSettings()
                 }
             }
     }

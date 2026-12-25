@@ -9,6 +9,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
     case hintsSolver
     case math
     case appearance
+    case diagnostics
     case rules
 
     var id: String { rawValue }
@@ -22,6 +23,7 @@ enum HelpTopic: String, CaseIterable, Identifiable, Hashable, Sendable {
         case .hintsSolver: "lightbulb"
         case .math: "function"
         case .appearance: "paintpalette"
+        case .diagnostics: "stethoscope"
         case .rules: "book.closed"
         }
     }
@@ -120,6 +122,7 @@ enum HelpContent {
         case .hintsSolver: hintsSolver
         case .math: math
         case .appearance: appearance
+        case .diagnostics: diagnostics
         case .rules: rules
         }
     }
@@ -343,6 +346,35 @@ enum HelpContent {
         ]),
         HelpSection(id: "look.metal", titleKey: "help.look.metal.title", blocks: [
             .paragraph("help.look.metal.p1")
+        ])
+    ]
+
+    private static let diagnostics: [HelpSection] = [
+        HelpSection(id: "diag.privacy", titleKey: "help.diag.privacy.title", blocks: [
+            .paragraph("help.diag.privacy.p1"),
+            .callout("help.diag.privacy.callout", symbol: "lock.shield")
+        ]),
+        HelpSection(id: "diag.captured", titleKey: "help.diag.captured.title", blocks: [
+            .paragraph("help.diag.captured.p1"),
+            .bullets([
+                "help.diag.captured.hardware",
+                "help.diag.captured.window",
+                "help.diag.captured.metal",
+                "help.diag.captured.hangs"
+            ])
+        ]),
+        HelpSection(id: "diag.storage", titleKey: "help.diag.storage.title", blocks: [
+            .paragraph("help.diag.storage.p1"),
+            .bullets([
+                "help.diag.storage.folder",
+                "help.diag.storage.oslog",
+                "help.diag.storage.limit",
+                "help.diag.storage.control"
+            ])
+        ]),
+        HelpSection(id: "diag.export", titleKey: "help.diag.export.title", blocks: [
+            .paragraph("help.diag.export.p1"),
+            .paragraph("help.diag.export.p2")
         ])
     ]
 

@@ -1256,20 +1256,71 @@ final class AppModel {
         }
     }
 
-    /// Favorites filter applied, in catalog order.
-    private var browsableGames: [GameMetadata] {
-        GameCatalog.allMetadata.filter { !(favoritesOnly && !profile.isFavorite($0.id)) }
+    /// What the games sidebar shows, computed once per change of the search text, the favorites
+    /// filter, the favorites themselves or the interface language. Reading it never searches again.
+    struct SidebarSnapshot {
+        /// Games in display order: catalog order, or best match first while searching.
+        var visibleGames: [GameMetadata]
+        /// Categories in order of first appearance in `visibleGames`.
+        var visibleCategories: [String]
+        /// Games of each visible category, keeping the order of `visibleGames`.
+        var gamesByCategory: [String: [GameMetadata]]
+
+        static let empty = SidebarSnapshot(visibleGames: [], visibleCategories: [], gamesByCategory: [:])
+    }
+
+    private struct SidebarSnapshotKey: Equatable {
+        var searchText: String
+        var favoritesOnly: Bool
+        var favorites: [String]
+        var language: CatalogLanguage
+    }
+
+    /// Ignored by observation: it is only a memo of values derived from tracked properties,
+    /// which `sidebarSnapshot()` reads on every call so SwiftUI still refreshes the sidebar.
+    @ObservationIgnored private var sidebarCache: (key: SidebarSnapshotKey, snapshot: SidebarSnapshot)?
+    /// Number of times the sidebar snapshot was recomputed (tests read it).
+    @ObservationIgnored private(set) var sidebarSnapshotBuildCount = 0
+
+    private func sidebarSnapshot() -> SidebarSnapshot {
+        let language = catalogLanguage
+        let favorites = profile.favorites
+        let key = SidebarSnapshotKey(
+            searchText: searchText,
+            favoritesOnly: favoritesOnly,
+            favorites: favoritesOnly ? favorites : [],
+            language: language
+        )
+        if let sidebarCache, sidebarCache.key == key { return sidebarCache.snapshot }
+
+        let favoriteSet = Set(favorites)
+        let pool = GameCatalog.allMetadata.filter { !(favoritesOnly && !favoriteSet.contains($0.id)) }
+        let games: [GameMetadata]
+        if isSearching {
+            // Ranking does not depend on the other entries, so searching the full catalog index
+            // and keeping the favorites gives the same order as searching the filtered pool.
+            let byID = Dictionary(pool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            games = GameSearchIndex.catalog(language: language).rankedIDs(searchText).compactMap { byID[$0] }
+        } else {
+            games = pool
+        }
+        var categories: [String] = []
+        var grouped: [String: [GameMetadata]] = [:]
+        for meta in games {
+            if grouped[meta.category] == nil { categories.append(meta.category) }
+            grouped[meta.category, default: []].append(meta)
+        }
+        let snapshot = SidebarSnapshot(visibleGames: games, visibleCategories: categories, gamesByCategory: grouped)
+        sidebarCache = (key, snapshot)
+        sidebarSnapshotBuildCount += 1
+        return snapshot
     }
 
     /// Games shown in the sidebar. With no search text this is the catalog order; while searching,
-    /// matches come best first from `GameSearchEngine`, so the intended game is the top row.
+    /// matches come best first from the pre-normalized search index, so the intended game is the top row.
+    /// Results stay grouped by category.
     var visibleGames: [GameMetadata] {
-        let pool = browsableGames
-        guard isSearching else { return pool }
-        let language = catalogLanguage
-        let entries = pool.map { GameSearchEntry.catalog($0, language: language) }
-        let byID = Dictionary(pool.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return GameSearchEngine.rankedIDs(searchText, in: entries, locale: language.locale).compactMap { byID[$0] }
+        sidebarSnapshot().visibleGames
     }
 
     /// True while the search field holds something other than whitespace.
@@ -1278,15 +1329,11 @@ final class AppModel {
     }
 
     var visibleCategories: [String] {
-        var seen: [String] = []
-        for meta in visibleGames where !seen.contains(meta.category) {
-            seen.append(meta.category)
-        }
-        return seen
+        sidebarSnapshot().visibleCategories
     }
 
     func games(in category: String) -> [GameMetadata] {
-        visibleGames.filter { $0.category == category }
+        sidebarSnapshot().gamesByCategory[category] ?? []
     }
 
     /// The Won card's New Deal. The game is already finished, so cancel any lingering replay

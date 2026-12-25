@@ -13,9 +13,76 @@ struct SettingsWindowView: View {
             Tab(model.text("toolbar.sound"), systemImage: "speaker.wave.2") {
                 SoundSettingsTab(model: model)
             }
+            Tab(model.text("settings.diagnostics"), systemImage: "stethoscope") {
+                DiagnosticsSettingsTab(model: model)
+            }
         }
         .frame(width: 560, height: 520)
         .scenePadding()
+    }
+}
+
+/// Opt-in, local-only diagnostics & privacy controls.
+struct DiagnosticsSettingsTab: View {
+    @Bindable var model: AppModel
+    @State private var loggingEnabled: Bool = DiagnosticsService.shared.isEnabled
+    @State private var hasLogFiles: Bool = DiagnosticsService.shared.hasLogFiles
+
+    var body: some View {
+        Form {
+            Section(model.text("settings.diagnostics")) {
+                Toggle(model.text("diagnostics.toggle.title"), isOn: Binding(
+                    get: { loggingEnabled },
+                    set: { value in
+                        DiagnosticsService.shared.setEnabled(value)
+                        loggingEnabled = value
+                        hasLogFiles = DiagnosticsService.shared.hasLogFiles
+                    }
+                ))
+                .toggleStyle(.switch)
+
+                Text(model.text("diagnostics.toggle.caption"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Section(model.text("diagnostics.storage.section")) {
+                LabeledContent(model.text("diagnostics.storage.folder")) {
+                    Text(DiagnosticsService.shared.displayLogsDirectoryPath)
+                        .font(.system(.caption, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+
+                Text(model.text("diagnostics.storage.retention"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 10) {
+                    Button(model.text("diagnostics.actions.export")) {
+                        model.exportDiagnostics()
+                        hasLogFiles = DiagnosticsService.shared.hasLogFiles
+                    }
+                    Button(model.text("diagnostics.actions.reveal")) {
+                        DiagnosticsService.revealLogsFolder()
+                    }
+                    Spacer()
+                    Button(model.text("diagnostics.actions.clear"), role: .destructive) {
+                        DiagnosticsService.shared.clearLogs()
+                        hasLogFiles = DiagnosticsService.shared.hasLogFiles
+                    }
+                    .disabled(!hasLogFiles)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            loggingEnabled = DiagnosticsService.shared.isEnabled
+            hasLogFiles = DiagnosticsService.shared.hasLogFiles
+        }
     }
 }
 

@@ -84,10 +84,10 @@ struct BrandAndLocalizationRegressionTests {
     func consistentShortcutsAndGameCount() {
         for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
             let table = StringCatalog.table(lang)
-            #expect(table["whatsNew.help.body"]?.contains("⌘?") == true)
-            #expect(table["whatsNew.shortcuts.body"]?.contains("␣") == true)
-            #expect(table["whatsNew.shortcuts.body"]?.contains("Espaço") == false)
-            #expect(table["whatsNew.shortcuts.body"]?.contains("Space") == false)
+            #expect(table["whatsNew.gamemode.body"]?.isEmpty == false)
+            #expect(table["whatsNew.search.body"]?.isEmpty == false)
+            #expect(table["whatsNew.diagnostics.body"]?.contains("⌘,") == true)
+            #expect(table["whatsNew.diagnostics.body"]?.contains("Command") == false)
             #expect(HelpContent.text("help.math.credits.p1", lang).contains("220"))
         }
     }

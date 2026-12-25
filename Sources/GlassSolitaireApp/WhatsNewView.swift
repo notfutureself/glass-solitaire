@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "1.0.1"
+    static let currentID = "1.0.2"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -40,10 +40,9 @@ struct WhatsNewSheet: View {
     @Environment(\.openWindow) private var openWindow
 
     private let items: [WhatsNewItem] = [
-        WhatsNewItem(id: "sounds", symbol: "speaker.wave.2.fill", tint: .pink),
-        WhatsNewItem(id: "settings", symbol: "gearshape.fill", tint: .gray),
-        WhatsNewItem(id: "help", symbol: "questionmark.circle.fill", tint: .blue),
-        WhatsNewItem(id: "shortcuts", symbol: "command", tint: .indigo)
+        WhatsNewItem(id: "gamemode", symbol: "headphones", tint: .pink),
+        WhatsNewItem(id: "search", symbol: "magnifyingglass", tint: .blue),
+        WhatsNewItem(id: "diagnostics", symbol: "stethoscope", tint: .teal)
     ]
 
     /// The Glass Solitaire icon. Inside the app bundle this is the application icon; a test host has none,

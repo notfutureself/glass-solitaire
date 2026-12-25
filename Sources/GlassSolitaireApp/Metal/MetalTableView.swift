@@ -287,6 +287,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
             MainActor.assumeIsolated {
                 guard let self else { return }
                 if self.window?.occlusionState.contains(.visible) == true {
+                    DiagnosticsService.shared.recordWindowEvent("window visible")
                     if self.isFrozen {
                         if NSApp.isActive {
                             self.thawMetalSurface()
@@ -295,6 +296,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
                         self.redrawIfSurfaceNeedsIt()
                     }
                 } else {
+                    DiagnosticsService.shared.recordWindowEvent("window occluded")
                     self.freezeMetalSurface()
                 }
             }
@@ -322,6 +324,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         })
         observers.append(center.addObserver(forName: NSWindow.didEnterFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                DiagnosticsService.shared.recordWindowEvent("entered native full screen")
                 self?.endFullScreenTransition()
             }
         })
@@ -332,6 +335,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         })
         observers.append(center.addObserver(forName: NSWindow.didExitFullScreenNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
+                DiagnosticsService.shared.recordWindowEvent("exited native full screen")
                 self?.endFullScreenTransition()
             }
         })
@@ -569,6 +573,8 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         isFrozen = true
         pausedForInactiveApp = true
         freezeWhenMotionSettles = false
+        DiagnosticsService.shared.flushMetalSummary()
+        DiagnosticsService.shared.recordWindowEvent("metal surface frozen")
     }
 
     /// Creates a fresh live CAMetalLayer behind the static snapshot, renders one synchronous
@@ -600,6 +606,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         isFrozen = false
         pausedForInactiveApp = false
         freezeWhenMotionSettles = false
+        DiagnosticsService.shared.recordWindowEvent("metal surface thawed")
 
         startDisplayLinkIfNeeded()
         displayLink?.isPaused = !(redrawPending || motion.hasActiveMotion || !scheduler.isPaused)
@@ -734,6 +741,8 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
 
     private func draw(drawable: CAMetalDrawable, transactional: Bool, presentationTime: CFTimeInterval = CACurrentMediaTime()) {
         guard let renderer = MetalTableSupport.renderer, let metalLayer else { return }
+        let recordDiagnostics = DiagnosticsService.shared.isEnabled
+        let frameEncodeStart = recordDiagnostics ? CACurrentMediaTime() : 0
         inFlightSemaphore.wait()
         if metalLayer.presentsWithTransaction != transactional {
             metalLayer.presentsWithTransaction = transactional
@@ -785,6 +794,27 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
             contentClipPixels: clipPixels,
             glass: scene.glassAppearance
         )
+        if recordDiagnostics {
+            let cpuEncodeMs = max(0, (CACurrentMediaTime() - frameEncodeStart) * 1000.0)
+            let rayTracingActive = scene.glassAppearance.rayTracing && renderer.supportsRayTracing
+            let drawableWidth = drawable.texture.width
+            let drawableHeight = drawable.texture.height
+            commandBuffer.addCompletedHandler { buffer in
+                let gpuMs: Double
+                if buffer.gpuEndTime > buffer.gpuStartTime {
+                    gpuMs = (buffer.gpuEndTime - buffer.gpuStartTime) * 1000.0
+                } else {
+                    gpuMs = 0
+                }
+                DiagnosticsService.shared.recordMetalFrame(
+                    gpuMs: gpuMs,
+                    cpuEncodeMs: cpuEncodeMs,
+                    rayTracing: rayTracingActive,
+                    drawableWidth: drawableWidth,
+                    drawableHeight: drawableHeight
+                )
+            }
+        }
         if transactional {
             commandBuffer.commit()
             commandBuffer.waitUntilScheduled()

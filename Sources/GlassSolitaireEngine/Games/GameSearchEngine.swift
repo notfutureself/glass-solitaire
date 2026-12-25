@@ -2,7 +2,7 @@ import Foundation
 import NaturalLanguage
 
 /// One catalog game as the sidebar search sees it.
-public struct GameSearchEntry: Sendable, Equatable {
+public struct GameSearchEntry: Sendable, Equatable, Hashable {
     public var id: String
     /// The name shown in the current interface language.
     public var displayName: String
@@ -31,6 +31,10 @@ public struct GameSearchEntry: Sendable, Equatable {
             + [meta.id.replacingOccurrences(of: "-", with: " ")]
         for candidate in nameCandidates where candidate != display && !alternates.contains(candidate) {
             alternates.append(candidate)
+        }
+        // Popular aliases ("Aranha" for Spider, "Patience" for Klondike), in English and pt-BR.
+        for alias in GameSearchAliases.aliases(for: meta.id) where alias != display && !alternates.contains(alias) {
+            alternates.append(alias)
         }
         var categories: [String] = []
         let categoryCandidates = [StringCatalog.text(categoryKey, language), meta.category]
@@ -69,7 +73,9 @@ public struct GameSearchHit: Sendable, Equatable {
 public enum GameSearchEngine {
     /// Matches for query, best first. Ties keep the catalog order of entries.
     /// An empty or blank query returns every entry in its original order.
-    public static func search(_ query: String, in entries: [GameSearchEntry], locale: Locale = Locale(identifier: "pt_BR")) -> [GameSearchHit] {
+    /// Reference implementation kept for parity tests: normalizes and tokenizes every field of
+    /// every entry on each call. `search` returns the same hits through the pre-normalized index.
+    static func referenceSearch(_ query: String, in entries: [GameSearchEntry], locale: Locale = Locale(identifier: "pt_BR")) -> [GameSearchHit] {
         let foldedQuery = normalize(query, locale: locale)
         let queryTokens = tokens(foldedQuery)
         guard !foldedQuery.isEmpty, !queryTokens.isEmpty else {
@@ -90,6 +96,12 @@ public enum GameSearchEngine {
             return $0.index < $1.index
         }
         return scored.map(\.hit)
+    }
+
+    /// Matches for query, best first, through a pre-normalized index of `entries` (cached).
+    /// An empty or blank query returns every entry in its original order.
+    public static func search(_ query: String, in entries: [GameSearchEntry], locale: Locale = Locale(identifier: "pt_BR")) -> [GameSearchHit] {
+        GameSearchIndex.cached(for: entries, locale: locale).search(query)
     }
 
     /// Ranked identifiers, best first.

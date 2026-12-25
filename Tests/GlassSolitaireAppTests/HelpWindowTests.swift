@@ -14,7 +14,7 @@ private func helpModel(_ tag: String) throws -> (AppModel, URL) {
 
 @Suite struct HelpWindowTests {
     @Test func everyTopicHasATitleAndContentInBothLanguages() {
-        #expect(HelpTopic.allCases.count == 6)
+        #expect(HelpTopic.allCases.count == 7)
         for language in CatalogLanguage.allCases {
             for topic in HelpTopic.allCases {
                 let title = HelpContent.text(topic.titleKey, language)
