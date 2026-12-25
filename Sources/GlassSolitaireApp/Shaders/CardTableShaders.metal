@@ -1203,11 +1203,19 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             float2 lensOff = -edgeN * rimT * (0.013 * in.cardScale) * dispScale;
             float2 inwardBias = -edgeN * (stackFactor * 0.022 * (0.35 + 0.65 * rimT));
             float2 baseUV = screenUV + inwardBias;
+            // Wide band near the silhouette where thick-stack refraction stays as calm as before,
+            // so the extra prismatic scatter never reaches the felt outside the pile.
+            float edgeCalm = pow(clamp(1.0 - inside / (rimLensW * 3.0), 0.0, 1.0), 1.2);
 
-            // Chromatic dispersion along the curved bevel rim (R/G/B slightly separated)
-            float2 uvR = clamp(baseUV + orgOff + lensOff * 1.18, 0.002, 0.998);
+            // Chromatic dispersion along the curved bevel rim (R/G/B slightly separated).
+            // Thick stacks split R/B further, and add a fine crystal-facet offset, so the
+            // glass stays prismatic instead of hiding the cards below under white milk.
+            float prismSpread = 0.18 * (1.0 + stackFactor * 2.4 * (1.0 - edgeCalm));
+            float2 facetDir = ng2.yz / max(length(ng2.yz), 0.0001);
+            float2 facetOff = (facetDir * (stackFactor * 0.0075) + ng1.yz * (stackFactor * 0.0045)) * (1.0 - edgeCalm);
+            float2 uvR = clamp(baseUV + orgOff + lensOff * (1.0 + prismSpread) + facetOff, 0.002, 0.998);
             float2 uvG = clamp(baseUV + orgOff + lensOff * 1.00, 0.002, 0.998);
-            float2 uvB = clamp(baseUV + orgOff + lensOff * 0.82, 0.002, 0.998);
+            float2 uvB = clamp(baseUV + orgOff + lensOff * (1.0 - prismSpread) - facetOff, 0.002, 0.998);
             float3 frostedMid = float3(
                 backdropBlur.sample(backdropSampler, uvR).r,
                 backdropBlur.sample(backdropSampler, uvG).g,
@@ -1215,7 +1223,10 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             );
 
             // Wide 4-tap scatter so stacked cards beneath dissolve into lush shifting color washes
-            float2 scatter = float2(0.011, 0.011 * (viewportPixels.x / max(viewportPixels.y, 1.0))) * dispScale;
+            // Wider frosted scatter on thick stacks, but only away from the rim, so the
+            // inward edge bias still keeps bare felt from leaking in at the silhouette.
+            float scatterWiden = 1.0 + stackFactor * 2.2 * (1.0 - edgeCalm);
+            float2 scatter = float2(0.011, 0.011 * (viewportPixels.x / max(viewportPixels.y, 1.0))) * dispScale * scatterWiden;
             float3 frostedWide = (
                 backdropBlur.sample(backdropSampler, clamp(uvG + float2( scatter.x,  scatter.y), 0.002, 0.998)).rgb +
                 backdropBlur.sample(backdropSampler, clamp(uvG + float2(-scatter.x,  scatter.y), 0.002, 0.998)).rgb +
@@ -1223,7 +1234,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 backdropBlur.sample(backdropSampler, clamp(uvG + float2(-scatter.x, -scatter.y), 0.002, 0.998)).rgb
             ) * 0.25;
 
-            float3 transmitted = mix(frostedMid, frostedWide, 0.32);
+            float3 transmitted = mix(frostedMid, frostedWide, mix(0.32, 0.68, stackFactor));
             // Energy-conserving adaptive transmission: gently lifts dark felt backdrops while
             // absorbing slightly on already-bright stacked cards so multi-card cascades NEVER
             // compound past 1.0 or pop to flat opaque white!
@@ -1236,7 +1247,12 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             // 2. Milky frosted Liquid Glass body (thickens naturally as cards stack in a pile,
             // while letting light pass cleanly through overlapping cascade cards without compounding).
             float3 milkLin = srgbToLinear3(float3(0.915, 0.938, 0.955));
-            float baseMilk = mix(0.26, 0.53, pow(stackFactor, 1.4));
+            // Thick stacks no longer ramp toward opaque white milk; the prismatic split and
+            // wider scatter above obscure the cards underneath without shifting the hue.
+            // The center of a thick stack drops the white milk; the rim keeps the old
+            // thickness so the curved edge still hides the felt outside the silhouette.
+            float thickMilk = mix(0.03, 0.53, rimT);
+            float baseMilk = mix(0.26, thickMilk, pow(stackFactor, 1.4));
             float milk = baseMilk * mix(1.0, 0.44, brightBackdrop * (1.0 - stackFactor));
             float3 body = mix(transmitted, milkLin, milk);
             body *= (1.0 + 0.026 * undul);
@@ -1407,8 +1423,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 float bleedFactor = 1.0 - exp(-underBleed * 0.075);
                 body += (goldCore * 0.125 + goldWarm * 0.055) * bleedFactor;
             }
-            // Filmic highlight roll-off so multi-card stacks glow richly without clipping to milky white.
-            body = body / (1.0 + max(body - 0.80, 0.0) * 0.80);
+            // Chroma-preserving highlight roll-off: compress by the brightest channel so
+            // bright gold, teal, and mist keep their hue instead of washing toward white.
+            float bodyPeak = max(body.r, max(body.g, body.b));
+            float bodyRolled = bodyPeak / (1.0 + max(bodyPeak - 0.80, 0.0) * 0.80);
+            body *= bodyRolled / max(bodyPeak, 1e-4);
 
             // 6. Foreground layer (indices, pips, court art, or card back).
             // Frisco Classic & Monochrome: glossy Onyx / Colored Liquid Glass ON TOP of the glass!
