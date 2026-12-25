@@ -1245,7 +1245,79 @@ final class CardMotionEngine {
         }
         var composed = waitingDeal + stationary + movingDeal.map(\.card) + movingOther + cascade.instances()
         restoreLandedStackVolume(scene: scene, cards: &composed)
+        liftLandedCascadeChildren(scene: scene, cards: &composed)
         return composed
+    }
+
+    /// A multi-card flight (undo, redo, click moves, drop settle) staggers its cards, so the
+    /// lower cards of a cascade can land while the cards above them are still flying. The
+    /// landed children lose `flagMoving` and would be drawn in the stationary pass, under
+    /// every card still in flight, so their still-flying parents painted over them.
+    /// Such a landed child is moved into the moving section, right after the nearest cascade
+    /// card above it, and flagged `flagDrawWithMoving` so the renderer keeps it there without
+    /// changing its resting lighting. Cascade order comes from the scene order (layout z).
+    private func liftLandedCascadeChildren(scene: MetalTableScene, cards: inout [CardInstance]) {
+        guard cards.contains(where: { ($0.flags & CardInstance.flagMoving) != 0 }) else { return }
+        var rank: [Int32: Int] = [:]
+        var sceneCenter: [Int32: SIMD2<Float>] = [:]
+        for (index, card) in scene.cards.enumerated() where card.cardID != CardInstance.noCardID {
+            if rank[card.cardID] == nil {
+                rank[card.cardID] = index
+                sceneCenter[card.cardID] = card.center
+            }
+        }
+        // Deal flights (opening deal, stock draws, Spider rows) have their own peel order and
+        // waiting cards that must stay behind the stock, so they never take part here.
+        func isDealCard(_ id: Int32) -> Bool {
+            guard let v = visuals[id] else { return false }
+            return v.dealLaunchOrder >= 0 || v.openingDealCard || v.waitsAsSpawn || v.arc?.isDealFlight == true
+        }
+        func isCascadeCard(_ card: CardInstance) -> Bool {
+            card.cardID != CardInstance.noCardID
+                && (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0
+                && rank[card.cardID] != nil
+                && !isDealCard(card.cardID)
+        }
+        func overlaps(_ a: CardInstance, _ b: CardInstance) -> Bool {
+            let hw = (a.size.x * max(a.scaleX, 0.05) + b.size.x * max(b.scaleX, 0.05)) * 0.5
+            let hh = (a.size.y * max(a.scaleY, 0.05) + b.size.y * max(b.scaleY, 0.05)) * 0.5
+            return abs(a.center.x - b.center.x) < hw && abs(a.center.y - b.center.y) < hh
+        }
+        // Same cascade: the scene lays both cards out in one column (same scene x), so a card
+        // flying across another column never lifts that column's resting cards.
+        func sameColumn(_ a: CardInstance, _ b: CardInstance) -> Bool {
+            guard let ca = sceneCenter[a.cardID], let cb = sceneCenter[b.cardID] else { return false }
+            return abs(ca.x - cb.x) < a.size.x * 0.45
+        }
+        // Work by card identity: indices shift as landed children are moved.
+        let candidates = cards.filter { card in
+            isCascadeCard(card) && (card.flags & CardInstance.movingPassMask) == 0
+        }.map(\.cardID).sorted { (rank[$0] ?? 0) < (rank[$1] ?? 0) }
+        for candidateID in candidates {
+            guard let candidate = cards.firstIndex(where: { $0.cardID == candidateID && ($0.flags & CardInstance.movingPassMask) == 0 }) else { continue }
+            let child = cards[candidate]
+            guard let childRank = rank[child.cardID] else { continue }
+            // Nearest cascade card above this one (largest scene rank below the child's) that is
+            // still in the moving pass and overlaps it.
+            var anchorID: Int32?
+            var anchorRank = -1
+            for other in cards where other.cardID != candidateID && isCascadeCard(other) {
+                guard (other.flags & CardInstance.movingPassMask) != 0,
+                      let otherRank = rank[other.cardID], otherRank < childRank, otherRank > anchorRank,
+                      sameColumn(child, other), overlaps(child, other) else { continue }
+                anchorID = other.cardID
+                anchorRank = otherRank
+            }
+            guard let anchorID else { continue }
+            var lifted = child
+            lifted.flags |= CardInstance.flagDrawWithMoving
+            cards.remove(at: candidate)
+            guard let anchorNow = cards.firstIndex(where: { $0.cardID == anchorID && ($0.flags & CardInstance.movingPassMask) != 0 }) else {
+                cards.insert(child, at: min(candidate, cards.count))
+                continue
+            }
+            cards.insert(lifted, at: anchorNow + 1)
+        }
     }
 
     /// Stack edges and their resting counts are built from cards the model still marks

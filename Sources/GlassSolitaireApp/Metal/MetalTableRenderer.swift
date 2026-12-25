@@ -460,7 +460,7 @@ final class MetalTableRenderer {
         stationaryScratch.removeAll(keepingCapacity: true)
         movingScratch.removeAll(keepingCapacity: true)
         for card in cards {
-            if (card.flags & CardInstance.flagMoving) == 0 {
+            if (card.flags & CardInstance.movingPassMask) == 0 {
                 stationaryScratch.append(card)
             } else {
                 movingScratch.append(card)
@@ -799,6 +799,11 @@ final class MetalTableRenderer {
         }
         for var card in cards {
             if (card.flags & CardInstance.flagMoving) == 0 {
+                // Landed cascade children drawn in the moving pass keep their resting look.
+                if (card.flags & CardInstance.flagDrawWithMoving) != 0 {
+                    movingScratch.append(card)
+                    continue
+                }
                 if (card.flags & CardInstance.flagStackEdge) == 0 {
                     var edgeHits = 0
                     var restingCards = 0

@@ -121,6 +121,12 @@ struct CardInstance: Equatable, Sendable {
     static let flagUnderStackFace: UInt32 = 1 << 5
     /// Frisco stack-edge slice drawn as a translucent glass rim instead of a paper slab.
     static let flagGlassEdge: UInt32 = 1 << 6
+    /// Landed card of a cascade whose parent cards are still flying: it has settled (not moving,
+    /// so lighting and shadows stay at rest) but must be drawn in the moving pass, in cascade
+    /// order, so a parent still in flight never paints over its already-landed children.
+    static let flagDrawWithMoving: UInt32 = 1 << 7
+    /// Cards drawn after the pile count badges: flying / held cards and landed cascade children.
+    static let movingPassMask: UInt32 = flagMoving | flagDrawWithMoving
     /// Bits 8...12: resting card count of the pile this card tops (0 = unknown / single).
     static let stackCountMask: UInt32 = 0x1F << 8
     /// No card identity (tests, anonymous instances). The motion engine draws these as given.
