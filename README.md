@@ -2,7 +2,31 @@
 
 **Glass Solitaire** is a native macOS solitaire application built from scratch in **Swift 6**, **SwiftUI**, and **Metal 3** for Apple Silicon, featuring **220 solitaire games**, real-time **Liquid Glass** cards, optional hardware **Metal Ray Tracing**, an on-device **winnability solver**, and full **English** and **Brazilian Portuguese (`pt-BR`)** localization.
 
+<p align="center">
+  <img src="docs/screenshots/glass-solitaire-klondike.png" alt="Glass Solitaire playing Klondike with the Frisco Liquid Glass deck and Golden Gate internal light on the Lawn metallic table" width="840" />
+</p>
+<p align="center">
+  <em>Klondike with the Frisco — Classic Liquid Glass deck (Golden Gate internal light) on the Lawn metallic table and native Liquid Glass sidebar.</em>
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/glass-solitaire-obsidian.png" alt="Glass Solitaire full-width table view with Frisco Liquid Glass cards and The Bay internal light on the Obsidian metallic table" width="840" />
+</p>
+<p align="center">
+  <em>Full-width table view with The Bay internal light on the Obsidian brushed-titanium metallic table.</em>
+</p>
+
 > **Localization & App Store Note:** The application name is **Glass Solitaire** in both English and Brazilian Portuguese. For Brazilian Portuguese Mac App Store discovery, the App Store subtitle and keywords include *paciência*.
+
+---
+
+## Download
+
+Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
+
+1. Download `Glass-Solitaire-1.0.0.dmg`.
+2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
+3. Launch **Glass Solitaire** from Applications.
 
 ---
 
@@ -20,7 +44,7 @@
     - **Custom** / *Personalizada* (`ColorPicker` + `#HEX` code)
   - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows (automatically enabled on GPUs that support Metal ray tracing).
 - **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain). The Frisco decks' faces, court artwork, and corner rank masks are derived from the same CC0 artwork.
-- **Custom Table Backgrounds:** Felt colors, table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
+- **Custom Table Backgrounds:** Procedural metallic table collections (*Lawn*, *Resonance*, *Waves*, *Forbidden Fruit*, *Obsidian*, *Itanhaém*), table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
 - **CC0 Sound Engine:** Bundled *Deck* and *Casino* card sound packs, per-event customization, victory fanfares, and reversed-undo audio.
 - **On-Device Winnability Solver & Hints:** Deterministic deals, cycling hints (`H`), move history with JSON export, and background solvability checks (`⌥⌘C`).
 - **Apple Native Experience:** 0% idle GPU usage (renders on demand up to 120 Hz on ProMotion displays), native Liquid Glass toolbar & sidebar, full Apple HIG keyboard shortcut symbols (`⌘ ⇧ ⌥ ⌃ ␣`), and VoiceOver accessibility.
@@ -29,7 +53,7 @@
 
 ## Requirements
 
-- **macOS** on Apple Silicon (Xcode with Swift 6.0+ toolchain)
+- **macOS** on Apple Silicon (Xcode with Swift 6.0+ toolchain to build from source)
 
 ## Building & Testing
 
@@ -49,7 +73,7 @@ Optional Developer ID signing and Apple notarization are configured purely via e
 
 ```bash
 CODESIGN_IDENTITY="Developer ID Application: ..." \
-NOTARY_KEYCHAIN_PROFILE="your-keychain-profile" \
+NOTARY_PROFILE="your-keychain-profile" \
 ./scripts/build-app.sh
 ```
 
@@ -59,9 +83,9 @@ Build a drag-to-Applications `.dmg` installer:
 ./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire.dmg"
 ```
 
+### Profile & Data
 
-### Sandboxed Profile & Data
-**Glass Solitaire 1.0.0** runs inside its own macOS App Sandbox container (`io.glasssolitaire.mac`) and starts with a fresh player profile. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder.
+**Glass Solitaire 1.0.0** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder.
 
 ---
 
