@@ -1,5 +1,5 @@
-Sound credits for Glass Solitaire
-=================================
+Credits for Glass Solitaire
+===========================
 
 Every sound in this app is released under Creative Commons Zero (CC0 1.0,
 public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
@@ -66,7 +66,7 @@ Vector playing card artwork by Byron Knoll:
 https://code.google.com/archive/p/vector-playing-cards/
 License: Public Domain (CC0 1.0)
 
-Frisco deck: faces and corner rank masks derived from Byron Knoll's
+Frisco deck: faces, court artwork, and corner rank masks derived from Byron Knoll's
 vector playing cards (CC0 1.0). The Liquid Glass bevels and the card back
 (back.png) are original artwork made for this app.
 
@@ -81,9 +81,6 @@ Graphics techniques
   https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
 - Triangular-PDF dithering: Mikkel Gjoel and others.
 
-Solver inspiration: oXyFlow.Solitaire pull request 250 by beoArcha
-(guided phase search for Spider). No code was copied.
-
 Solitaire heritage & inspiration: PySolFC
 -----------------------------------------
 Glass Solitaire is an original native macOS solitaire application written from
@@ -92,3 +89,69 @@ were inspired by PySolFC (https://github.com/shlomif/PySolFC,
 https://pysolfc.sourceforge.io/), and we gratefully acknowledge the PySol /
 PySolFC authors and community. No PySolFC code or audio/image assets are
 bundled in Glass Solitaire.
+
+Main authors
+
+  Markus Franz Xaver Johannes Oberhumer (https://www.oberhumer.com/)
+      Author of PySol
+  T. Kirk
+      Author of Ultrasol
+  Skomoroh (https://sourceforge.net/u/skomoroh/profile/)
+      Author of PySolFC
+  Brian Lenihan (https://sourceforge.net/u/brianl/profile/)
+      macOS package maintainer
+  Shlomi Fish (https://www.shlomifish.org/)
+      Continued PySolFC maintenance, port to Python 3, test suite
+  lufebe16 (https://github.com/lufebe16)
+      Added the Kivy toolkit and the Android app code and build procedures
+  Roderik Ploszek (https://github.com/Programator2)
+      Fixes and enhancements
+  Joe R. (https://github.com/joeraz)
+      Many new games and continued PySolFC maintenance and development
+
+Games contributors
+
+  Mark Andrews
+  Galen Brooks <galen@nine.com>
+  Andrew Csillag <drew@thecsillags.com>
+  Michael Foord
+  Matthew Hohlfeld <hohlfeld@cs.ucsd.edu>
+  Nicola Larosa
+  John Stoneham <obijohn99@aol.com>
+  David Svoboda <svoboda@users.sourceforge.net>
+
+Translations
+
+  PySolFC on Weblate (https://hosted.weblate.org/projects/pysolfc/)
+  Holger Schäkel <Holger@Schaekel-row.de> (de)
+  Jerzy Trzeciak <artusek@wp.pl> (pl)
+
+
+Solver research references
+--------------------------
+The winnability solver in Glass Solitaire was written from scratch in Swift.
+Its design was informed by published solitaire solver research:
+
+- Charles Blake and Ian P. Gent, "The Winnability of Klondike Solitaire and
+  Many Other Patience Games", JAIR vol. 85 (2026), the Solvitaire solver.
+  https://www.jair.org/index.php/jair/article/view/17167
+- Shlomi Fish, Freecell Solver (fc-solve) and Black Hole Solver.
+  https://fc-solve.shlomifish.org/
+  https://www.shlomifish.org/open-source/projects/black-hole-solitaire-solver/
+- Don Woods, FreeCell solvers.
+  https://fc-solve.shlomifish.org/don_woods.html
+- Dealbreaker, a solver that describes each game as data.
+  https://github.com/aceshighlabs/dealbreaker
+- Luc Longpré and Pierre McKenzie, "The complexity of Solitaire",
+  Theoretical Computer Science (2009).
+  https://dl.acm.org/doi/10.1016/j.tcs.2009.08.027
+- Guided multi-phase weighted best-first and beam search inspiration from
+  oXyFlow.Solitaire pull request 250 by beoArcha (no code copied).
+  https://github.com/beoArcha/oXyFlow.Solitaire/pull/250
+
+
+Apple frameworks and documentation
+----------------------------------
+Built natively with Apple Swift 6, SwiftUI, AppKit, Metal 3 (including Metal
+Ray Tracing), AVFoundation, and CoreGraphics, following Apple Human Interface
+Guidelines.

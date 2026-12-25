@@ -19,7 +19,7 @@
     - **Fog City** (`#F0EEE9`)
     - **Custom** / *Personalizada* (`ColorPicker` + `#HEX` code)
   - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows (automatically enabled on GPUs that support Metal ray tracing).
-- **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain).
+- **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain). The Frisco decks' faces, court artwork, and corner rank masks are derived from the same CC0 artwork.
 - **Custom Table Backgrounds:** Felt colors, table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
 - **CC0 Sound Engine:** Bundled *Deck* and *Casino* card sound packs, per-event customization, victory fanfares, and reversed-undo audio.
 - **On-Device Winnability Solver & Hints:** Deterministic deals, cycling hints (`H`), move history with JSON export, and background solvability checks (`⌥⌘C`).
@@ -72,6 +72,9 @@ The source code in this repository is licensed under the **GNU Affero General Pu
 
 ### Dual-Licensing & Mac App Store Distribution
 All original code and artwork in Glass Solitaire are copyright of the project author. In addition to the open-source AGPLv3 release in this repository, **dual-licensing and Mac App Store distribution rights are reserved by the copyright holder** for free distribution of **Glass Solitaire** on the Mac App Store.
+
+### Source Code
+The source code is published at [github.com/notfutureself/glass-solitaire](https://github.com/notfutureself/glass-solitaire).
 
 ### Third-Party Assets & Credits
 All bundled third-party artwork and audio assets are released under **CC0 1.0 (Public Domain)**, and the app has zero external SwiftPM dependencies. See [`CREDITS.md`](CREDITS.md) and [`Resources/CREDITS.txt`](Resources/CREDITS.txt) for complete attribution, including generous credit to **PySolFC** for solitaire rule heritage and inspiration.

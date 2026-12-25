@@ -12,9 +12,28 @@ Key PySol / PySolFC authors and contributors:
 - Markus Franz Xaver Johannes Oberhumer (Author of PySol) — https://www.oberhumer.com/
 - T. Kirk (Author of Ultrasol)
 - Skomoroh (Author of PySolFC) — https://sourceforge.net/u/skomoroh/profile/
-- Brian Lenihan (macOS package maintainer)
+- Brian Lenihan (macOS package maintainer) — https://sourceforge.net/u/brianl/profile/
 - Shlomi Fish (PySolFC maintenance, Python 3 port, test suite) — https://www.shlomifish.org/
-- lufebe16, Roderik Ploszek, Joe R., and the PySolFC games and translation contributors.
+- lufebe16 (Kivy toolkit and Android app) — https://github.com/lufebe16
+- Roderik Ploszek (fixes and enhancements) — https://github.com/Programator2
+- Joe R. (many new games, continued maintenance) — https://github.com/joeraz
+
+PySolFC games contributors:
+
+- Mark Andrews
+- Galen Brooks <galen@nine.com>
+- Andrew Csillag <drew@thecsillags.com>
+- Michael Foord
+- Matthew Hohlfeld <hohlfeld@cs.ucsd.edu>
+- Nicola Larosa
+- John Stoneham <obijohn99@aol.com>
+- David Svoboda <svoboda@users.sourceforge.net>
+
+PySolFC translations:
+
+- PySolFC on Weblate — https://hosted.weblate.org/projects/pysolfc/
+- Holger Schäkel <Holger@Schaekel-row.de> (de)
+- Jerzy Trzeciak <artusek@wp.pl> (pl)
 
 No code or audio/image assets from PySolFC are bundled in Glass Solitaire.
 
