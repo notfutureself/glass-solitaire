@@ -35,6 +35,9 @@ struct GlassSolitaireMainApp: App {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationWillFinishLaunching(_ notification: Notification) {
+        if WhatsNewRelease.isRunningTests {
+            NSApp.setActivationPolicy(.accessory)
+        }
         GameWindows.disallowTabbing()
     }
 
