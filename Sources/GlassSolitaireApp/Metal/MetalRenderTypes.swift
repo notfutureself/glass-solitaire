@@ -339,7 +339,7 @@ struct GlassUniforms {
     var instanceCount: Float
     var foregroundOnTop: Float = 1
     var maxCardZ: Float = 0
-    var pad0: SIMD2<Float> = .zero
+    var movingInfoRange: SIMD2<Float> = .zero
     /// Canvas points (minX, minY, maxX, maxY) outside which no card can cast shadow or AO on the felt.
     var rtShadowBounds: SIMD4<Float> = SIMD4(-1e9, -1e9, 1e9, 1e9)
 }
@@ -352,6 +352,9 @@ struct MetalTableScene: Equatable, Sendable {
     /// All visible cards in draw order. Stationary cards come first, then cards flagged
     /// `flagMoving` (dragged and flying cards).
     var cards: [CardInstance] = []
+    /// Logical pile index for each cardID in `cards`. Used by the motion engine so cascade
+    /// z-ordering only couples cards that belong to the same logical pile.
+    var cardPiles: [Int32: Int] = [:]
     /// Pile count badges, drawn after stationary cards and before moving cards.
     var pileBadges: [TableDecorator] = []
     /// The game is won: the motion engine runs the bouncing-card victory cascade.

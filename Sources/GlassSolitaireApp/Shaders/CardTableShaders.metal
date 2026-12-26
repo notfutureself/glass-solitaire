@@ -884,7 +884,7 @@ struct GlassUniforms {
     float instanceCount;
     float foregroundOnTop;  // 1 for Frisco Classic & Monochrome (onyx/colored glass on top), 0 for Frisco Etched (center art inside glass)
     float maxCardZ;         // highest card plane in the TLAS (points); nothing can occlude a point at/above it
-    float2 _pad0;
+    float2 movingInfoRange;
     float4 rtShadowBounds;  // canvas points: minX, minY, maxX, maxY where a card can cast shadow/AO
 };
 
@@ -966,7 +966,8 @@ static RTHit rtTrace(instance_acceleration_structure scene,
                      float minDistance,
                      float maxDistance,
                      uint skip,
-                     thread bool &hitTable) {
+                     thread bool &hitTable,
+                     uint instanceMask = 0xFFu) {
     RTHit out;
     out.hit = false;
     out.instance = 0;
@@ -981,7 +982,7 @@ static RTHit rtTrace(instance_acceleration_structure scene,
     // Rounded-corner misses re-trace at most once or twice; 3 steps is plenty.
     for (int step = 0; step < 3; step++) {
         ray r(origin, direction, tMin, maxDistance);
-        intersection_result<triangle_data, instancing> result = tracer.intersect(r, scene);
+        intersection_result<triangle_data, instancing> result = tracer.intersect(r, scene, instanceMask);
         if (result.type == intersection_type::none) {
             return out;
         }
@@ -1018,7 +1019,8 @@ static float rtVisibility(instance_acceleration_structure scene,
                           float3 P,
                           uint skip,
                           float2 pixel,
-                          float scale) {
+                          float scale,
+                          uint instanceMask = 0xFFu) {
     float3 L = rtLightDirection();
     float3 up = float3(0.0, 0.0, 1.0);
     float3 T = normalize(cross(up, L));
@@ -1034,7 +1036,7 @@ static float rtVisibility(instance_acceleration_structure scene,
         float rad = 0.07 + 0.05 * fi;
         float3 dir = normalize(L + (T * cos(ang) + B * sin(ang)) * rad);
         bool table = false;
-        RTHit h = rtTrace(scene, infos, P + float3(0.0, 0.0, 0.15 * scale), dir, 0.05, 900.0 * scale, skip, table);
+        RTHit h = rtTrace(scene, infos, P + float3(0.0, 0.0, 0.15 * scale), dir, 0.05, 900.0 * scale, skip, table, instanceMask);
         if (h.hit && !table) {
             // Closer occluders cast darker, tighter shadows.
             float dz = max(h.position.z - P.z, 0.0);
@@ -1050,7 +1052,7 @@ static float rtVisibility(instance_acceleration_structure scene,
         float ang = 2.0 + float(i) * 3.1415926;
         float3 dir = normalize(float3(cos(ang) * 0.75, sin(ang) * 0.75, 0.66));
         bool table = false;
-        RTHit h = rtTrace(scene, infos, P + float3(0.0, 0.0, 0.15 * scale), dir, 0.05, 26.0 * scale, skip, table);
+        RTHit h = rtTrace(scene, infos, P + float3(0.0, 0.0, 0.15 * scale), dir, 0.05, 26.0 * scale, skip, table, instanceMask);
         if (h.hit && !table) {
             ao += 1.0 - clamp(h.distance / (26.0 * scale), 0.0, 1.0);
         }
@@ -1276,8 +1278,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             float spreadGlow = exp(-rc * rc * 0.85);
             float internalLight = (coreGlow * 0.62 + spreadGlow * 0.38) * (0.86 + 0.14 * undul);
             // Energy-conserving emission attenuation on bright glass backdrops prevents 3-7 card
-            // cascades (resting or dragged) from compounding brightness onto the final card.
-            float cascadeEmitAtten = mix(1.0, 0.30, brightBackdrop * (1.0 - stackFactor * 0.6));
+            // cascades (resting or dragged) and cards peeling off/landing on stock/waste from
+            // compounding brightness into a 1-frame flash.
+            bool isMovingFlag = (in.flags & ((1u << 1) | (1u << 2))) != 0u;
+            float attenWeight = isMovingFlag ? brightBackdrop : brightBackdrop * (1.0 - stackFactor * 0.6);
+            float cascadeEmitAtten = mix(1.0, isMovingFlag ? 0.16 : 0.30, attenWeight);
             // Smooth center-out tint of the frosted glass slab (-15% calmer center so luminous suits/numbers pop).
             body = mix(body, body * mix(float3(1.0), goldWarm * 1.05, 0.74) + goldCore * (0.068 * cascadeEmitAtten), 0.72 * internalLight);
 
@@ -1388,9 +1393,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // Subtle reciprocal card-to-card light bounce: stationary glass cards beneath or
                 // adjacent to a dragged/passing glass card softly catch a gentle tinted sheen and
                 // bevel-rim reflection from the passing card's internal light without washing out faces.
-                if (!isMovingCard && totalInfo > 0u) {
+                uint movingStart = uint(max(glass.movingInfoRange.x, 0.0));
+                uint movingEnd = min(uint(max(glass.movingInfoRange.y, 0.0)), totalInfo);
+                if (!isMovingCard && movingStart < movingEnd) {
                     float bounceSum = 0.0;
-                    for (uint ei = 0u; ei < totalInfo; ei++) {
+                    for (uint ei = movingStart; ei < movingEnd; ei++) {
                         RTCardInfo einfo = rtInfos[ei];
                         if ((einfo.flags & (1u << 30)) != 0u || einfo.alpha < 0.5) { continue; }
                         if ((einfo.flags & ((1u << 1) | (1u << 2))) == 0u) { continue; }
@@ -1400,17 +1407,22 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                         float2 uMov = rtRotateNeg(delta, einfo) / max(einfo.halfSize * 1.35, float2(1.0));
                         float r2 = dot(uMov, uMov);
                         float dz = max(einfo.height - P.z, 0.0);
+                        // Smoothly fade bounce in only once a card has lifted clear of the stack,
+                        // preventing a 1-frame luminance flash as cards peel off or land on stock/waste.
+                        float liftGate = smoothstep(4.0 * scale, 20.0 * scale, dz);
+                        if (liftGate <= 0.001) { continue; }
                         float zNorm = dz / max(48.0 * scale, 1.0);
-                        float zFade = 1.0 / (1.0 + zNorm * zNorm);
+                        float zFade = liftGate / (1.0 + zNorm * zNorm);
                         float prox = exp(-r2 * 0.72) * zFade;
                         float2 toMover = -delta / max(length(delta), 1.0);
                         float rimCatch = rimT2 * (0.35 + 0.65 * max(dot(edgeN, toMover), 0.0));
                         bounceSum += prox * (0.28 + 0.92 * rimCatch);
                     }
                     if (bounceSum > 0.002) {
+                        float stackCalm = 1.0 - 0.50 * clamp(in.borderAlpha, 0.0, 1.0);
                         float bounce = 1.0 - exp(-bounceSum * 0.65);
                         float3 bounceTint = mix(goldWarm, goldCore, 0.42);
-                        rtSurfaceAdd += bounceTint * bounce * (0.09 + 0.14 * rimT2);
+                        rtSurfaceAdd += bounceTint * bounce * stackCalm * (0.08 + 0.12 * rimT2);
                     }
                 }
             }
@@ -1463,11 +1475,13 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     float band = exp(-pow((sweep - (-0.2 + 1.8 * phase)) / 0.11, 2.0));
                     float ridge = lattice * (0.35 + 0.65 * smoothstep(0.2, 0.7, lum));
                     straight += mix(goldWarm, float3(1.0), 0.45) * band * ridge * 0.75;
-                    straight += mix(goldWarm, float3(1.0), 0.35) * lattice * (0.18 + 0.55 * spreadGlow) * (rtOn ? 1.0 : 0.6) * stackEnergy;
+                    float latticeAtten = isMovingFlag ? mix(1.0, 0.48, brightBackdrop) : 1.0;
+                    straight += mix(goldWarm, float3(1.0), 0.35) * lattice * (0.18 + 0.55 * spreadGlow) * (rtOn ? 1.0 : 0.6) * stackEnergy * latticeAtten;
                     fg.rgb = min(straight, float3(1.0)) * fg.a;
                 }
-                body += goldCore * coreGlow * (rtOn ? 0.32 : 0.19) * stackEnergy * (1.0 - fg.a * 0.35);
-                body += goldWarm * spreadGlow * (rtOn ? 0.153 : 0.085) * stackEnergy * (1.0 - fg.a * 0.5);
+                float backEmitAtten = isMovingFlag ? mix(1.0, 0.28, brightBackdrop) : 1.0;
+                body += goldCore * coreGlow * (rtOn ? 0.32 : 0.19) * stackEnergy * backEmitAtten * (1.0 - fg.a * 0.35);
+                body += goldWarm * spreadGlow * (rtOn ? 0.153 : 0.085) * stackEnergy * backEmitAtten * (1.0 - fg.a * 0.5);
                 body = fg.rgb + body * (1.0 - fg.a);
                 body += (1.0 - body) * rtSurfaceAdd;
             } else {
@@ -1558,7 +1572,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     float3 onyxGlass = mix(obsidianCore, obsidianTransmitted, 0.50);
                     float3 onyxLit = onyxGlass
                         + mix(float3(1.0), mixPrism, 0.28) * (gemSpec * 1.40)
-                        + mix(pearlGlow, mixPrism, 0.36) * (tightRim * 1.10 * amount * stackEnergy);
+                        + mix(pearlGlow, mixPrism, 0.36) * (tightRim * smoothstep(0.20, 0.65, ink) * 1.05 * amount * stackEnergy);
 
                     // 2) 50% Translucent Luminous Ruby Liquid Glass (Hearts / Diamonds / Red Numbers):
                     //    True Beer-Lambert ruby glass: transmits 50% glowing red light, filters out G/B (zero pink!).
@@ -1584,11 +1598,14 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     // SF deck pips have built-in partial alpha (~0.55-0.75); normalize coverage with
                     // smoothstep so our 50% translucent colored Liquid Glass controls the exact
                     // filtered transmission instead of unfiltered bright card yellow washing out the hue!
-                    float gemMask = smoothstep(0.02, 0.42, ink);
+                    // Preserve texture subpixel anti-aliasing with screen-space derivative width
+                    // while keeping SF deck pips (~0.55-0.75 alpha) richly saturated.
+                    float inkAA = max(fwidth(ink) * 0.75, 0.06);
+                    float gemMask = smoothstep(max(0.01, 0.16 - inkAA), min(0.72, 0.56 + inkAA), ink);
                     if (renderOnTop) {
-                        // Subtle crisp bevel contact line so raised Liquid Glass visibly sits ON TOP of the frost.
-                        float raiseEdge = clamp(gemMask * (1.0 - gemMask) * 3.4, 0.0, 1.0);
-                        body *= (1.0 - 0.16 * raiseEdge);
+                        // Subtle smooth bevel contact line without harsh stepped fringing on thin strokes.
+                        float raiseEdge = clamp(gemMask * (1.0 - gemMask) * 2.8, 0.0, 1.0) * smoothstep(0.08, 0.38, ink);
+                        body *= (1.0 - 0.10 * raiseEdge);
                     }
                     body = min(finalGem, float3(1.0)) * gemMask + body * (1.0 - gemMask);
                 }
@@ -1693,6 +1710,12 @@ fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
     if (glass.rayTracing < 0.5) {
         return float4(0.0);
     }
+    bool movingOnly = glass.rayTracing > 1.5;
+    uint count = min(uint(glass.instanceCount), 512u);
+    uint movingStart = min(uint(max(glass.movingInfoRange.x, 0.0)), count);
+    uint movingEnd = min(uint(max(glass.movingInfoRange.y, 0.0)), count);
+    bool hasMovingEmitters = movingStart < movingEnd;
+
     float2 canvas = in.position.xy / max(glass.pixelsPerPoint, 0.5) - glass.canvasOrigin;
     float scale = 1.0;
     float3 P = float3(canvas, 0.05);
@@ -1700,42 +1723,50 @@ fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
     float vis = 1.0;
     if (canvas.x >= glass.rtShadowBounds.x && canvas.y >= glass.rtShadowBounds.y
         && canvas.x <= glass.rtShadowBounds.z && canvas.y <= glass.rtShadowBounds.w) {
-        vis = rtVisibility(rtScene, rtInfos, P, 0xFFFFFFFFu, in.position.xy, scale);
+        uint mask = movingOnly ? 0x02u : 0xFFu;
+        vis = rtVisibility(rtScene, rtInfos, P, 0xFFFFFFFFu, in.position.xy, scale, mask);
     }
 
-    uint count = min(uint(glass.instanceCount), 512u);
-
-    // Is this felt point covered by a resting card? Light from a lifted card then lands on
-    // that card (which shades it itself) instead of on the exposed metal.
+    // Is this felt point covered by a resting card? Only needed when lifted moving emitters exist.
     float coveredBelow = 0.0;
-    for (uint j = 0; j < count; j++) {
-        RTCardInfo o = rtInfos[j];
-        if ((o.flags & ((1u << 30) | (1u << 29))) != 0u || o.alpha < 0.5) { continue; }
-        if (((o.flags & ((1u << 1) | (1u << 2))) != 0u) || o.height > 8.0) { continue; }
-        float2 od = abs(canvas - o.center);
-        if (od.x > o.halfSize.x + o.halfSize.y || od.y > o.halfSize.x + o.halfSize.y) { continue; }
-        float osd = rtRoundedBox(rtRotateNeg(canvas - o.center, o), o.halfSize, o.radius);
-        coveredBelow = max(coveredBelow, 1.0 - smoothstep(-1.5, 1.5, osd));
-        if (coveredBelow > 0.995) { break; }
+    if (hasMovingEmitters) {
+        for (uint j = 0; j < movingStart; j++) {
+            RTCardInfo o = rtInfos[j];
+            if ((o.flags & ((1u << 30) | (1u << 29))) != 0u || o.alpha < 0.5) { continue; }
+            if (o.height > 8.0) { continue; }
+            float2 od = abs(canvas - o.center);
+            if (od.x > o.halfSize.x + o.halfSize.y || od.y > o.halfSize.x + o.halfSize.y) { continue; }
+            float osd = rtRoundedBox(rtRotateNeg(canvas - o.center, o), o.halfSize, o.radius);
+            coveredBelow = max(coveredBelow, 1.0 - smoothstep(-1.5, 1.5, osd));
+            if (coveredBelow > 0.995) { break; }
+        }
     }
 
     // Low-frequency spatial warp so the transmitted pool has soft, slightly irregular edges.
-    float wn1 = metalValueNoise(canvas * 0.016 + float2(1.3, 7.9)) - 0.5;
-    float wn2 = metalValueNoise(canvas * 0.031 + float2(-4.1, 2.6)) - 0.5;
-    float2 lightWarp = float2(wn1 * 14.0 + wn2 * 5.0, wn2 * 14.0 - wn1 * 5.0);
-    float lightMod = 0.86 + 0.28 * metalValueNoise(canvas * 0.022 + float2(5.5, -8.2));
+    float2 lightWarp = float2(0.0);
+    float lightMod = 1.0;
+    if (hasMovingEmitters || !movingOnly) {
+        float wn1 = metalValueNoise(canvas * 0.016 + float2(1.3, 7.9)) - 0.5;
+        float wn2 = metalValueNoise(canvas * 0.031 + float2(-4.1, 2.6)) - 0.5;
+        lightWarp = float2(wn1 * 14.0 + wn2 * 5.0, wn2 * 14.0 - wn1 * 5.0);
+        lightMod = 0.86 + 0.28 * metalValueNoise(canvas * 0.022 + float2(5.5, -8.2));
+    }
 
     float3 lightAccum = float3(0.0);
     float totalEnergy = 0.0;
-    for (uint i = 0; i < count; i++) {
+    uint loopStart = movingOnly ? movingStart : 0u;
+    uint loopEnd = movingOnly ? movingEnd : count;
+    for (uint i = loopStart; i < loopEnd; i++) {
         RTCardInfo info = rtInfos[i];
         if ((info.flags & (1u << 30)) != 0u || info.alpha < 0.5) { continue; }
         float2 delta = canvas - info.center;
-        bool emitterLifted = ((info.flags & ((1u << 1) | (1u << 2))) != 0u) && info.height > 8.0;
-        float liftT = emitterLifted ? clamp((info.height - 5.0) / 33.0, 0.0, 1.0) : 0.0;
+        bool emitterMoving = (info.flags & ((1u << 1) | (1u << 2))) != 0u;
+        float liftT = emitterMoving ? smoothstep(5.0, 38.0, info.height) : 0.0;
         // Penumbra of the transmitted light grows with the emitter's height above the felt.
         float spread = mix(5.0, 17.0, liftT);
-        float reach = length(info.halfSize) + spread * 3.0 + 6.0;
+        float maxBound = max(info.halfSize.x, info.halfSize.y) * (movingOnly ? 2.2 : 1.0) + spread * 3.0 + 16.0;
+        if (abs(delta.x) > maxBound || abs(delta.y) > maxBound) { continue; }
+        float reach = length(info.halfSize) * (movingOnly ? 1.85 : 1.0) + spread * 3.0 + 12.0;
         float dist2 = dot(delta, delta);
         if (dist2 > reach * reach) { continue; }
         float window = 1.0 - smoothstep(reach * 0.55, reach * 0.98, sqrt(dist2));
@@ -1750,13 +1781,23 @@ fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
             // shaped like the card, spreading and dimming as it rises.
             float insideFill = (sd < 0.0) ? 0.55 + 0.25 * exp(sd / (spread * 1.5)) : 0.0;
             profile = (sd < 0.0) ? insideFill : 0.55 * exp(-outside / spread);
-            strength = mix(0.0, 0.150, liftT) * mix(1.0, 0.45, coveredBelow);
+            strength = mix(0.0, 0.150, liftT) * (movingOnly ? (1.0 - coveredBelow) : mix(1.0, 0.45, coveredBelow));
         } else {
             // Resting glass: a faint rim hugging the card outline on the felt.
             profile = (sd < 0.0) ? 0.0 : exp(-outside / 4.5);
             strength = 0.050;
         }
         float contrib = profile * strength * window * info.emitterWeight * lightMod;
+        if (movingOnly && coveredBelow > 0.25 && liftT > 0.55) {
+            float2 uMov = rtRotateNeg(delta, info) / max(info.halfSize * 1.35, float2(1.0));
+            float r2 = dot(uMov, uMov);
+            // Subtle reciprocal sheen on adjacent cards when a held/high card glides nearby,
+            // suppressed directly underneath (r2 < 0.35) so stock/waste deals never flash.
+            float sideMask = smoothstep(0.35, 0.95, r2);
+            float highGate = smoothstep(0.55, 0.95, liftT);
+            float bounceProx = exp(-r2 * 0.72) * highGate * sideMask;
+            contrib += bounceProx * 0.10 * coveredBelow * info.emitterWeight;
+        }
         totalEnergy += contrib;
 
         // Subtle iridescent prismatic dispersion at the soft outer fringe of the pool.

@@ -745,7 +745,7 @@ final class CardMotionEngine {
                     v.waitsAsSpawn = true
                     v.spawnWasFaceDown = spawn.faceDown
                 } else {
-                    v.elevation.snap(to: max(0.35, targetElevation(v)))
+                    v.elevation.snap(to: 0)
                     if spawn.faceDown != down {
                         v.flipFrom = startFlip
                         v.flipTo = down ? .pi : 2 * .pi
@@ -1274,13 +1274,17 @@ final class CardMotionEngine {
         }
         func isCascadeCard(_ card: CardInstance) -> Bool {
             card.cardID != CardInstance.noCardID
-                && (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0
+                && (card.flags & (CardInstance.flagHeld | CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) == 0
                 && rank[card.cardID] != nil
                 && !isDealCard(card.cardID)
         }
-        // Same cascade: the scene lays both cards out in one column (same scene x), so a card
-        // flying across another column never lifts that column's resting cards.
+        // Same cascade: when logical pile IDs are present, require identical pile membership so
+        // cards flying to/from another pile (e.g. a foundation above a tableau column) never lift
+        // unrelated stationary cards. Fall back to column X only for synthetic test scenes.
         func sameColumn(_ a: CardInstance, _ b: CardInstance) -> Bool {
+            if let pa = scene.cardPiles[a.cardID], let pb = scene.cardPiles[b.cardID] {
+                return pa == pb
+            }
             guard let ca = sceneCenter[a.cardID], let cb = sceneCenter[b.cardID] else { return false }
             return abs(ca.x - cb.x) < a.size.x * 0.45
         }
@@ -1331,12 +1335,17 @@ final class CardMotionEngine {
         // landed-but-still-travelling child before its flying parent. Put each column's moving-pass
         // cards back into pile order within the slots they already occupy.
         var columns: [[Int]] = []
+        var columnPiles: [Int?] = []
         var columnX: [Float] = []
         for (index, card) in cards.enumerated() where isCascadeCard(card) && inMovingPass(card) {
+            let pile = scene.cardPiles[card.cardID]
             guard let x = sceneCenter[card.cardID]?.x else { continue }
-            if let ci = columnX.firstIndex(where: { abs($0 - x) < card.size.x * 0.45 }) {
+            if let pile, let ci = columnPiles.firstIndex(where: { $0 == pile }) {
+                columns[ci].append(index)
+            } else if pile == nil, let ci = columnX.indices.first(where: { columnPiles[$0] == nil && abs(columnX[$0] - x) < card.size.x * 0.45 }) {
                 columns[ci].append(index)
             } else {
+                columnPiles.append(pile)
                 columnX.append(x)
                 columns.append([index])
             }

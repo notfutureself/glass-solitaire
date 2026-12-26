@@ -65,6 +65,8 @@ final class RayTracingScene {
     private var stationaryTopCenters: [SIMD2<Float>] = []
     private(set) var instanceCount = 0
     private(set) var totalInfoCount = 0
+    private(set) var movingInfoStart = 0
+    private(set) var movingInfoEnd = 0
 
     private(set) var currentTLAS: MTLAccelerationStructure?
     private(set) var currentInfo: MTLBuffer?
@@ -191,7 +193,7 @@ final class RayTracingScene {
                 MTLPackedFloat3Make(card.center.x, card.center.y, height)
             ))
             d.options = .opaque
-            d.mask = 0xFF
+            d.mask = 0x01
             d.intersectionFunctionTableOffset = 0
             d.accelerationStructureIndex = 0
             descriptors.append(d)
@@ -232,6 +234,7 @@ final class RayTracingScene {
             }
         }
 
+        movingInfoStart = infos.count
         for card in moving {
             guard descriptors.count < Self.maxInstances - 1 else { break }
             if card.opacity < 0.5 { continue }
@@ -253,7 +256,7 @@ final class RayTracingScene {
                 MTLPackedFloat3Make(card.center.x, card.center.y, height)
             ))
             d.options = .opaque
-            d.mask = 0xFF
+            d.mask = 0x02
             d.intersectionFunctionTableOffset = 0
             d.accelerationStructureIndex = 0
             descriptors.append(d)
@@ -268,6 +271,8 @@ final class RayTracingScene {
                 flags: card.flags
             ))
         }
+
+        movingInfoEnd = infos.count
 
         // If a pile's top card is currently moving/flying/held, its stationary flagUnderStackFace card
         // (and any cards beneath it) still sit on the slot and must keep emitting continuously!
@@ -310,7 +315,7 @@ final class RayTracingScene {
             MTLPackedFloat3Make(0, 0, 0)
         ))
         table.options = .opaque
-        table.mask = 0xFF
+        table.mask = 0x04
         table.intersectionFunctionTableOffset = 0
         table.accelerationStructureIndex = 0
         descriptors.append(table)

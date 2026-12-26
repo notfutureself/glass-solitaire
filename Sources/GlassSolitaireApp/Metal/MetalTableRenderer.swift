@@ -756,40 +756,6 @@ final class MetalTableRenderer {
         let backingScale = Int(max(uniforms.pixelsPerPoint, 1).rounded())
         var viewportPixels = SIMD2<Float>(Float(target.width), Float(target.height))
 
-        // Pass 0: Felt + empty slots + slot glyphs into glassSceneTexture.
-        do {
-            let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = tex.scene
-            pass.colorAttachments[0].loadAction = .dontCare
-            pass.colorAttachments[0].storeAction = .store
-            guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-            var u = uniforms
-            encoder.setRenderPipelineState(feltPipeline)
-            encoder.setFragmentBytes(&u, length: MemoryLayout<FeltUniforms>.stride, index: 0)
-            encoder.setFragmentTexture(tile ?? emptyTexture, index: 0)
-            encoder.setFragmentSamplerState(u.tileMode == FeltTileMode.tile.rawValue ? repeatSampler : clampSampler, index: 0)
-            // Satin card sheen on metallic collections, from this frame's card positions
-            // (motion engine output), so it follows drags and flights exactly.
-            bindMetallicReflection(encoder, uniforms: u, cards: cards, canvasOrigin: canvasOrigin, liquidGlass: true)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-
-            if let scissor { encoder.setScissorRect(scissor) }
-            if !slots.isEmpty {
-                let slotBytes = MemoryLayout<SlotInstance>.stride * slots.count
-                encoder.setRenderPipelineState(slotPipeline)
-                if slotBytes <= 4096 {
-                    var list = slots
-                    encoder.setVertexBytes(&list, length: slotBytes, index: 0)
-                } else if let buf = device.makeBuffer(bytes: slots, length: slotBytes, options: .storageModeShared) {
-                    encoder.setVertexBuffer(buf, offset: 0, index: 0)
-                }
-                encoder.setVertexBytes(&xform, length: MemoryLayout<TableTransform>.stride, index: 1)
-                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: slots.count)
-            }
-            drawDecorators(slotGlyphs, encoder: encoder, xform: &xform, backingScale: backingScale, canvasOrigin: canvasOrigin)
-            encoder.endEncoding()
-        }
-
         // Partition stationary and moving cards, and encode multi-card stack thickness
         // into CardInstance.borderAlpha (unused by Liquid Glass) so thick stacks (Waste,
         // Stock, Foundations) compound into luminous milky glass without green felt bleed.
@@ -801,7 +767,6 @@ final class MetalTableRenderer {
         }
         for var card in cards {
             if (card.flags & CardInstance.flagMoving) == 0 {
-                // Landed cascade children drawn in the moving pass keep their resting look.
                 if (card.flags & CardInstance.flagDrawWithMoving) != 0 {
                     movingScratch.append(card)
                     continue
@@ -816,20 +781,11 @@ final class MetalTableRenderer {
                         }
                     }
                     if edgeHits > 0 && restingCards == 0 { restingCards = edgeHits + 1 }
-                    // Real resting card count of the pile (1...31) in flag bits 8...12, read by the
-                    // ray tracing so stacked piles accumulate light smoothly with depth.
                     card.flags = (card.flags & ~CardInstance.stackCountMask) | ((UInt32(min(max(restingCards, 1), 31)) & 31) << 8)
-                    // Gentle progression: a 2-card face-up stack (1 edge slice) stays almost as
-                    // clear as a single card; only very deep stacks thicken toward ~0.53 milk.
                     card.borderAlpha = min(Float(edgeHits) / 5.0, 1.0)
                 }
                 stationaryScratch.append(card)
             } else {
-                // Smoothly blend borderAlpha (frosted stack thickness & resting height) as a card
-                // settles onto a multi-card pile in BOTH Ray Tracing and non-RT modes. This keeps
-                // the landing card Z strictly above the cover card beneath it (preventing a
-                // 1-frame shadow/milk snap on the waste pile) while still keeping stackCount = 1
-                // in Ray Tracing mode so there is zero artificial stackCount light boost.
                 let elev = min(max(card.elevation, 0), 1)
                 var edgeHits = 0
                 var restingCards = 1
@@ -857,38 +813,68 @@ final class MetalTableRenderer {
             }
         }
 
-        // Ray tracing resources for this frame (Frisco only, when enabled and supported).
-        // Built after the stack factors land in borderAlpha so thick stacks sit higher.
-        prepareGlassFrame(
-            stationary: stationaryScratch,
-            moving: movingScratch,
-            viewportPoints: viewportPoints,
-            canvasOrigin: canvasOrigin,
-            pixelsPerPoint: uniforms.pixelsPerPoint,
-            commandBuffer: commandBuffer
-        )
+        // Stationary board cache for both non-RT and Ray Tracing modes.
+        // While cards are dragged or fly and nothing stationary changed, reuse the composed
+        // stationary board and its backdrop blur. In Ray Tracing mode, the cache stores the
+        // pristine stationary RT board (resting shadows/glow/glass), and each moving frame
+        // composites a tightly scissored moving-only RT shadow & light overlay on top so active
+        // gameplay sustains 60 fps even in Fill and Full Screen on fanless Apple Silicon.
+        // Metallic collections with the satin card sheen depend on moving cards in the felt pass,
+        // so they bypass the stationary cache.
+        let metallicSheen = uniforms.patternKind != 0 && cardAtlas.usesLiquidGlass
+        let rtEnabled = glassAppearance.rayTracing && rayTracingScene != nil && tableRayTracePipeline != nil
+        let cacheEligible = rtEnabled || !metallicSheen
+        var cacheKey: StationaryCacheKey?
+        var reuseStationary = false
+        if cacheEligible {
+            let key = StationaryCacheKey(
+                stationary: stationaryScratch, slots: slots, slotGlyphs: slotGlyphs, pileBadges: pileBadges,
+                uniforms: uniforms, tile: tile.map { ObjectIdentifier($0) }, atlas: ObjectIdentifier(cardAtlas.texture),
+                appearance: glassAppearance, width: target.width, height: target.height, canvasOrigin: canvasOrigin,
+                clip: scissor.map { [$0.x, $0.y, $0.width, $0.height] } ?? []
+            )
+            cacheKey = key
+            let now = CACurrentMediaTime()
+            let cacheTTL: Double = rtEnabled ? 0.50 : (1.0 / 30.0)
+            if !movingScratch.isEmpty, stationaryCacheKey == key,
+               let cachedScene = stationaryCacheScene, cachedScene.width == tex.scene.width, cachedScene.height == tex.scene.height,
+               abs(now - stationaryCacheTime) < cacheTTL {
+                reuseStationary = true
+            }
+        } else {
+            stationaryCacheKey = nil
+            stationaryCacheScene = nil
+            stationaryCacheBlur = nil
+            stationaryCacheBlurValid = false
+        }
 
-
-        // Pass 0b (after this frame's TLAS and uniforms are built, so the felt traces the
-        // current cards in the current canvas coordinates, never the previous frame's): ray-traced felt shadows, ambient occlusion and caustics.
-        // v5: the felt ray tracing (soft shadows + wide radial glow, purely low-frequency) renders at
-        // half resolution into tex.tableRT, then is upsampled with hardware bilinear filtering and
-        // premultiplied-blended onto the full-Retina scene. Cards and typography stay native Retina.
-        if frameRayTracingActive, let tableRayTracePipeline,
-           let tlas = rayTracingScene?.currentTLAS, let info = rayTracingScene?.currentInfo {
+        // Helper to encode the half-resolution table RT pass and blend it onto tex.scene.
+        func encodeTableRTPass(movingOnly: Bool, regionPixels: MTLScissorRect?) {
+            guard frameRayTracingActive, let tableRayTracePipeline,
+                  let tlas = rayTracingScene?.currentTLAS, let info = rayTracingScene?.currentInfo else { return }
+            let effectiveScissor: MTLScissorRect?
+            if let r = regionPixels, let s = scissor {
+                let x0 = max(r.x, s.x), y0 = max(r.y, s.y)
+                let x1 = min(r.x + r.width, s.x + s.width), y1 = min(r.y + r.height, s.y + s.height)
+                if x1 <= x0 || y1 <= y0 { return }
+                effectiveScissor = MTLScissorRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
+            } else {
+                effectiveScissor = regionPixels ?? scissor
+            }
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = tex.tableRT
-            pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].loadAction = movingOnly ? .dontCare : .clear
             pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
             pass.colorAttachments[0].storeAction = .store
             if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
                 var halfUniforms = frameGlassUniforms
+                halfUniforms.rayTracing = movingOnly ? 2.0 : 1.0
                 halfUniforms.pixelsPerPoint = Float(tex.tableRT.width) / Float(max(viewportPoints.width, 1))
-                if let scissor {
-                    let sx = scissor.x / 2
-                    let sy = scissor.y / 2
-                    let sw = min(tex.tableRT.width - sx, (scissor.width + 1) / 2 + 1)
-                    let sh = min(tex.tableRT.height - sy, (scissor.height + 1) / 2 + 1)
+                if let sc = effectiveScissor {
+                    let sx = sc.x / 2
+                    let sy = sc.y / 2
+                    let sw = min(tex.tableRT.width - sx, (sc.width + 1) / 2 + 2)
+                    let sh = min(tex.tableRT.height - sy, (sc.height + 1) / 2 + 2)
                     if let halfScissor = clampedScissor(MTLScissorRect(x: sx, y: sy, width: sw, height: sh), width: tex.tableRT.width, height: tex.tableRT.height) {
                         encoder.setScissorRect(halfScissor)
                     }
@@ -906,7 +892,7 @@ final class MetalTableRenderer {
             composite.colorAttachments[0].loadAction = .load
             composite.colorAttachments[0].storeAction = .store
             if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: composite) {
-                if let scissor { encoder.setScissorRect(scissor) }
+                if let sc = effectiveScissor { encoder.setScissorRect(sc) }
                 encoder.setRenderPipelineState(copyBlendPipeline)
                 encoder.setFragmentTexture(tex.tableRT, index: 0)
                 encoder.setFragmentSamplerState(clampSampler, index: 0)
@@ -915,42 +901,7 @@ final class MetalTableRenderer {
             }
         }
 
-
-        // Non-RT stationary board cache. Without ray tracing the stationary board does not
-        // depend on the moving cards, so while cards are dragged or fly and nothing stationary
-        // changed, reuse the previously composed board and its blur. The time-driven shimmer
-        // keeps animating because the cache is refreshed at least every 1/30 s. Ray tracing
-        // mode always redraws, since moving cards cast live light and shadows on the board.
-        // Metallic collections with the satin card sheen: the felt depends on the moving cards
-        // too, so the stationary board cache (which ignores moving cards) must not be reused.
-        let metallicSheen = uniforms.patternKind != 0 && cardAtlas.usesLiquidGlass
-        let cacheEligible = !frameRayTracingActive && !metallicSheen
-        var cacheKey: StationaryCacheKey?
-        var reuseStationary = false
-        if cacheEligible {
-            let key = StationaryCacheKey(
-                stationary: stationaryScratch, slots: slots, slotGlyphs: slotGlyphs, pileBadges: pileBadges,
-                uniforms: uniforms, tile: tile.map { ObjectIdentifier($0) }, atlas: ObjectIdentifier(cardAtlas.texture),
-                appearance: glassAppearance, width: target.width, height: target.height, canvasOrigin: canvasOrigin,
-                clip: scissor.map { [$0.x, $0.y, $0.width, $0.height] } ?? []
-            )
-            cacheKey = key
-            let now = CACurrentMediaTime()
-            if !movingScratch.isEmpty, stationaryCacheKey == key,
-               let cachedScene = stationaryCacheScene, cachedScene.width == tex.scene.width, cachedScene.height == tex.scene.height,
-               abs(now - stationaryCacheTime) < 1.0 / 30.0 {
-                reuseStationary = true
-            }
-        } else {
-            stationaryCacheKey = nil
-            stationaryCacheScene = nil
-            stationaryCacheBlur = nil
-            stationaryCacheBlurValid = false
-        }
-
-        // Always preserve full depth layers for both stationary and moving cards so every card
-        // in a resting OR dragged cascade refracts the actual card beneath it live on every frame,
-        // with zero post-drop transparency snap or settle delay.
+        // Partition depth layers and upload card instances.
         let layers = reuseStationary ? [] : Self.partitionDepthLayers(stationaryScratch)
         let movingLayers = Self.partitionDepthLayers(movingScratch)
         let stride = MemoryLayout<CardInstance>.stride
@@ -981,64 +932,140 @@ final class MetalTableRenderer {
             cursor += bytes
         }
 
+        let buildStationaryOnlyRT = cacheEligible && rtEnabled && !movingScratch.isEmpty && !reuseStationary
+
         if reuseStationary, let cachedScene = stationaryCacheScene {
             stationaryCacheHits += 1
             copyTexture(cachedScene, to: tex.scene, commandBuffer: commandBuffer)
-        }
+        } else {
+            // Pass 0: Felt + empty slots + slot glyphs into glassSceneTexture.
+            do {
+                let pass = MTLRenderPassDescriptor()
+                pass.colorAttachments[0].texture = tex.scene
+                pass.colorAttachments[0].loadAction = .dontCare
+                pass.colorAttachments[0].storeAction = .store
+                guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+                var u = uniforms
+                encoder.setRenderPipelineState(feltPipeline)
+                encoder.setFragmentBytes(&u, length: MemoryLayout<FeltUniforms>.stride, index: 0)
+                encoder.setFragmentTexture(tile ?? emptyTexture, index: 0)
+                encoder.setFragmentSamplerState(u.tileMode == FeltTileMode.tile.rawValue ? repeatSampler : clampSampler, index: 0)
+                bindMetallicReflection(encoder, uniforms: u, cards: (cacheEligible && !movingScratch.isEmpty) ? stationaryScratch : cards, canvasOrigin: canvasOrigin, liquidGlass: true)
+                encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
 
-        // Render each stationary depth layer over a freshly blurred live backdrop.
-        for (layerIndex, range) in layerRanges.enumerated() where range.count > 0 {
-            let region = Self.layerRegion(layers[layerIndex], canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height)
-            encodeBackdropBlur(scene: tex.scene, half: tex.half, quarter: tex.quarter, eighth: tex.eighth, commandBuffer: commandBuffer, region: region)
-            let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = tex.scene
-            pass.colorAttachments[0].loadAction = .load
-            pass.colorAttachments[0].storeAction = .store
-            guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-            if let scissor { encoder.setScissorRect(scissor) }
-            encoder.setRenderPipelineState(liquidGlassCardPipeline)
-            encoder.setVertexBuffer(frameBuffer, offset: range.offset, index: 0)
-            encoder.setVertexBytes(&xform, length: MemoryLayout<TableTransform>.stride, index: 1)
-            encoder.setFragmentTexture(cardAtlas.texture, index: 0)
-            encoder.setFragmentTexture(tex.half, index: 1)
-            encoder.setFragmentSamplerState(cardSampler, index: 0)
-            encoder.setFragmentSamplerState(clampSampler, index: 1)
-            encoder.setFragmentBytes(&viewportPixels, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
-            bindGlassRayTracing(encoder)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: range.count)
-            encoder.endEncoding()
-        }
-
-        // Pile count badges over stationary cards.
-        if !pileBadges.isEmpty && !reuseStationary {
-            let pass = MTLRenderPassDescriptor()
-            pass.colorAttachments[0].texture = tex.scene
-            pass.colorAttachments[0].loadAction = .load
-            pass.colorAttachments[0].storeAction = .store
-            if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
                 if let scissor { encoder.setScissorRect(scissor) }
-                drawDecorators(pileBadges, encoder: encoder, xform: &xform, backingScale: backingScale, canvasOrigin: canvasOrigin)
+                if !slots.isEmpty {
+                    let slotBytes = MemoryLayout<SlotInstance>.stride * slots.count
+                    encoder.setRenderPipelineState(slotPipeline)
+                    if slotBytes <= 4096 {
+                        var list = slots
+                        encoder.setVertexBytes(&list, length: slotBytes, index: 0)
+                    } else if let buf = device.makeBuffer(bytes: slots, length: slotBytes, options: .storageModeShared) {
+                        encoder.setVertexBuffer(buf, offset: 0, index: 0)
+                    }
+                    encoder.setVertexBytes(&xform, length: MemoryLayout<TableTransform>.stride, index: 1)
+                    encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: slots.count)
+                }
+                drawDecorators(slotGlyphs, encoder: encoder, xform: &xform, backingScale: backingScale, canvasOrigin: canvasOrigin)
                 encoder.endEncoding()
             }
-        }
 
-        // Store the composed stationary board for the next moving frame (non-RT only).
-        if cacheEligible, let cacheKey, !reuseStationary {
-            if stationaryCacheScene == nil || stationaryCacheScene!.width != tex.scene.width || stationaryCacheScene!.height != tex.scene.height {
-                stationaryCacheScene = makeCacheTexture(width: tex.scene.width, height: tex.scene.height)
-                stationaryCacheBlur = makeCacheTexture(width: tex.half.width, height: tex.half.height)
-                stationaryCacheBlurValid = false
+            // Build RT scene (stationary-only when populating the RT stationary cache so no stale
+            // moving-card shadow is baked into the cache).
+            prepareGlassFrame(
+                stationary: stationaryScratch,
+                moving: buildStationaryOnlyRT ? [] : movingScratch,
+                viewportPoints: viewportPoints,
+                canvasOrigin: canvasOrigin,
+                pixelsPerPoint: uniforms.pixelsPerPoint,
+                commandBuffer: commandBuffer
+            )
+
+            // Pass 0b: Half-resolution ray-traced felt shadows, AO and caustics.
+            encodeTableRTPass(movingOnly: false, regionPixels: nil)
+
+            // Render each stationary depth layer over a freshly blurred live backdrop.
+            for (layerIndex, range) in layerRanges.enumerated() where range.count > 0 {
+                let region = Self.layerRegion(layers[layerIndex], canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height)
+                encodeBackdropBlur(scene: tex.scene, half: tex.half, quarter: tex.quarter, eighth: tex.eighth, commandBuffer: commandBuffer, region: region)
+                let pass = MTLRenderPassDescriptor()
+                pass.colorAttachments[0].texture = tex.scene
+                pass.colorAttachments[0].loadAction = .load
+                pass.colorAttachments[0].storeAction = .store
+                guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+                if let scissor { encoder.setScissorRect(scissor) }
+                encoder.setRenderPipelineState(liquidGlassCardPipeline)
+                encoder.setVertexBuffer(frameBuffer, offset: range.offset, index: 0)
+                encoder.setVertexBytes(&xform, length: MemoryLayout<TableTransform>.stride, index: 1)
+                encoder.setFragmentTexture(cardAtlas.texture, index: 0)
+                encoder.setFragmentTexture(tex.half, index: 1)
+                encoder.setFragmentSamplerState(cardSampler, index: 0)
+                encoder.setFragmentSamplerState(clampSampler, index: 1)
+                encoder.setFragmentBytes(&viewportPixels, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
+                bindGlassRayTracing(encoder)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: range.count)
+                encoder.endEncoding()
             }
-            if let cachedScene = stationaryCacheScene {
-                copyTexture(tex.scene, to: cachedScene, commandBuffer: commandBuffer)
-                stationaryCacheKey = cacheKey
-                stationaryCacheTime = CACurrentMediaTime()
-                stationaryCacheBlurValid = false
-            } else {
+
+            // Pile count badges over stationary cards.
+            if !pileBadges.isEmpty {
+                let pass = MTLRenderPassDescriptor()
+                pass.colorAttachments[0].texture = tex.scene
+                pass.colorAttachments[0].loadAction = .load
+                pass.colorAttachments[0].storeAction = .store
+                if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
+                    if let scissor { encoder.setScissorRect(scissor) }
+                    drawDecorators(pileBadges, encoder: encoder, xform: &xform, backingScale: backingScale, canvasOrigin: canvasOrigin)
+                    encoder.endEncoding()
+                }
+            }
+
+            // Store the composed stationary board for subsequent moving frames.
+            if cacheEligible, let cacheKey, !movingScratch.isEmpty {
+                if stationaryCacheScene == nil || stationaryCacheScene!.width != tex.scene.width || stationaryCacheScene!.height != tex.scene.height {
+                    stationaryCacheScene = makeCacheTexture(width: tex.scene.width, height: tex.scene.height)
+                    stationaryCacheBlur = makeCacheTexture(width: tex.half.width, height: tex.half.height)
+                    stationaryCacheBlurValid = false
+                }
+                if let cachedScene = stationaryCacheScene {
+                    copyTexture(tex.scene, to: cachedScene, commandBuffer: commandBuffer)
+                    stationaryCacheKey = cacheKey
+                    stationaryCacheTime = CACurrentMediaTime()
+                    stationaryCacheBlurValid = false
+                } else {
+                    stationaryCacheKey = nil
+                }
+            } else if cacheEligible && movingScratch.isEmpty {
                 stationaryCacheKey = nil
             }
-        } else if cacheEligible && movingScratch.isEmpty {
-            stationaryCacheKey = nil
+        }
+
+        // When using the stationary RT cache (hit or just populated), update the RT scene with the
+        // live moving cards and composite their scissored shadow & transmitted light overlay.
+        if (reuseStationary || buildStationaryOnlyRT) && !movingScratch.isEmpty {
+            prepareGlassFrame(
+                stationary: stationaryScratch,
+                moving: movingScratch,
+                viewportPoints: viewportPoints,
+                canvasOrigin: canvasOrigin,
+                pixelsPerPoint: uniforms.pixelsPerPoint,
+                commandBuffer: commandBuffer
+            )
+            if frameRayTracingActive {
+                if let movingBox = Self.layerRegion(movingScratch, canvasOrigin: canvasOrigin, pixelsPerPoint: uniforms.pixelsPerPoint, width: target.width, height: target.height) {
+                    let padPx = Int(ceil(96.0 * max(uniforms.pixelsPerPoint, 1)))
+                    let rx0 = max(0, Int(floor(movingBox.minX)) - padPx)
+                    let ry0 = max(0, Int(floor(movingBox.minY)) - padPx)
+                    let rx1 = min(target.width, Int(ceil(movingBox.maxX)) + padPx)
+                    let ry1 = min(target.height, Int(ceil(movingBox.maxY)) + padPx)
+                    if rx1 > rx0 && ry1 > ry0 {
+                        encodeTableRTPass(
+                            movingOnly: true,
+                            regionPixels: MTLScissorRect(x: rx0, y: ry0, width: rx1 - rx0, height: ry1 - ry0)
+                        )
+                    }
+                }
+            }
         }
 
         // Moving (dragged / flying) cards refract both the stationary board AND any lower cards
@@ -1125,6 +1152,7 @@ final class MetalTableRenderer {
                 u.rayTracing = 1
                 u.instanceCount = Float(rayTracingScene.totalInfoCount)
                 u.maxCardZ = rayTracingScene.maxCardZ
+                u.movingInfoRange = SIMD2(Float(rayTracingScene.movingInfoStart), Float(rayTracingScene.movingInfoEnd))
                 u.rtShadowBounds = rayTracingScene.shadowBounds
             }
         }
@@ -1308,6 +1336,59 @@ final class MetalTableRenderer {
             target.getBytes(raw.baseAddress!, bytesPerRow: pixelWidth * 4, from: MTLRegionMake2D(0, 0, pixelWidth, pixelHeight), mipmapLevel: 0)
         }
         return bytes
+    }
+
+    /// Offscreen render returning both BGRA8 pixels and Metal GPU execution time in milliseconds.
+    func renderOffscreenTimed(
+        uniforms: FeltUniforms,
+        tile: MTLTexture?,
+        slots: [SlotInstance] = [],
+        slotGlyphs: [TableDecorator] = [],
+        cards: [CardInstance] = [],
+        pileBadges: [TableDecorator] = [],
+        cardAtlas: CardTextureAtlas? = nil,
+        canvasOrigin: SIMD2<Float> = .zero,
+        contentClipPixels: MTLScissorRect? = nil,
+        pixelWidth: Int,
+        pixelHeight: Int,
+        glass: GlassAppearance? = nil,
+        readPixels: Bool = true
+    ) -> (bytes: [UInt8], gpuMs: Double)? {
+        let td = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.pixelFormat, width: pixelWidth, height: pixelHeight, mipmapped: false)
+        td.usage = [.renderTarget, .shaderRead]
+        td.storageMode = .shared
+        guard let target = device.makeTexture(descriptor: td),
+              let buffer = commandQueue.makeCommandBuffer() else { return nil }
+        let points = CGSize(
+            width: CGFloat(pixelWidth) / CGFloat(max(uniforms.pixelsPerPoint, 1)),
+            height: CGFloat(pixelHeight) / CGFloat(max(uniforms.pixelsPerPoint, 1))
+        )
+        encode(
+            into: target,
+            commandBuffer: buffer,
+            uniforms: uniforms,
+            tile: tile,
+            slots: slots,
+            slotGlyphs: slotGlyphs,
+            cards: cards,
+            pileBadges: pileBadges,
+            cardAtlas: cardAtlas,
+            viewportPoints: points,
+            canvasOrigin: canvasOrigin,
+            contentClipPixels: contentClipPixels,
+            glass: glass
+        )
+        buffer.commit()
+        buffer.waitUntilCompleted()
+        let gpuMs = max(0, (buffer.gpuEndTime - buffer.gpuStartTime) * 1000.0)
+        var bytes: [UInt8] = []
+        if readPixels {
+            bytes = [UInt8](repeating: 0, count: pixelWidth * pixelHeight * 4)
+            bytes.withUnsafeMutableBytes { raw in
+                target.getBytes(raw.baseAddress!, bytesPerRow: pixelWidth * 4, from: MTLRegionMake2D(0, 0, pixelWidth, pixelHeight), mipmapLevel: 0)
+            }
+        }
+        return (bytes, gpuMs)
     }
 
     /// Renders an offscreen Metal frame into a CGImage for AppKit cacheDisplay and freeze snapshots.

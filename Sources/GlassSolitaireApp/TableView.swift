@@ -844,6 +844,7 @@ struct TableCanvas: View {
         let ringWidthBase = Float(max(2, 3 * metrics.scale))
 
         var entries: [(z: Double, order: Int, instance: CardInstance)] = []
+        var cardPiles: [Int32: Int] = [:]
         entries.reserveCapacity(geometry.cards.count + lingering.count + gathering.count + dealing.count + revealed.count)
         var order = 0
 
@@ -887,6 +888,7 @@ struct TableCanvas: View {
             if lifted, let drag = model.drag {
                 instance.stackIndex = Int32(max(0, frame.index - drag.anchorIndex))
             }
+            cardPiles[instance.cardID] = frame.pile
             return instance
         }
 
@@ -1096,6 +1098,7 @@ struct TableCanvas: View {
             return instance
         }
         var scene = MetalTableScene(slots: slots, slotGlyphs: slotGlyphs, cards: instances, pileBadges: pileBadges)
+        scene.cardPiles = cardPiles
         scene.glassAppearance = GlassAppearance(
             glow: model.profile.friscoGlow,
             customGlowHex: model.profile.friscoCustomGlowHex,
