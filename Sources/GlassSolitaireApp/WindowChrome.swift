@@ -279,6 +279,27 @@ final class NotificationObserverBag: @unchecked Sendable {
     }
 }
 
+/// Pure policy for native AppKit window/split-view titlebar chrome in fullscreen vs windowed mode.
+/// Keeping the split view's titlebar separator and window titlebar transparent in fullscreen avoids
+/// the opaque white titlebar strip over the sidebar while using public AppKit APIs.
+enum FullscreenChromePolicy {
+    static func titlebarSeparatorStyle(inFullScreen: Bool) -> NSTitlebarSeparatorStyle {
+        inFullScreen ? .none : .automatic
+    }
+
+    static func titlebarAppearsTransparent(inFullScreen: Bool) -> Bool {
+        inFullScreen
+    }
+
+    static func showsToolbarBaselineSeparator(inFullScreen: Bool) -> Bool {
+        !inFullScreen
+    }
+
+    static func splitViewItemTitlebarSeparatorStyle(inFullScreen: Bool) -> NSTitlebarSeparatorStyle {
+        inFullScreen ? .none : .automatic
+    }
+}
+
 @MainActor
 enum FullscreenSidebarTitlebar {
     private static var observersKey: UInt8 = 0
@@ -321,12 +342,39 @@ enum FullscreenSidebarTitlebar {
     }
 
     static func apply(hidden: Bool, in window: NSWindow) {
+        // 1) Public AppKit chrome: remove titlebar and split-view tracking separators in fullscreen
+        //    and keep the titlebar transparent so no opaque bar sits behind the Liquid Glass sidebar.
+        window.titlebarSeparatorStyle = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: hidden)
+        window.titlebarAppearsTransparent = FullscreenChromePolicy.titlebarAppearsTransparent(inFullScreen: hidden)
+        window.toolbar?.showsBaselineSeparator = FullscreenChromePolicy.showsToolbarBaselineSeparator(inFullScreen: hidden)
+        let splitStyle = FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: hidden)
+        if let rootController = window.contentViewController {
+            walkControllers(rootController) { controller in
+                if let split = controller as? NSSplitViewController {
+                    for item in split.splitViewItems {
+                        if item.titlebarSeparatorStyle != splitStyle {
+                            item.titlebarSeparatorStyle = splitStyle
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2) Defensive macOS 26/27 guard: hide any split-view titlebar background view in fullscreen
+        //    and restore it on exit so windowed mode stays completely untouched.
         guard let root = window.contentView else { return }
         walk(root) { view in
             guard String(describing: type(of: view)) == "NSTitlebarBackgroundView" else { return }
             if view.isHidden != hidden {
                 view.isHidden = hidden
             }
+        }
+    }
+
+    private static func walkControllers(_ controller: NSViewController, _ visit: (NSViewController) -> Void) {
+        visit(controller)
+        for child in controller.children {
+            walkControllers(child, visit)
         }
     }
 
