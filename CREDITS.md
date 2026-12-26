@@ -46,6 +46,10 @@ No code or audio/image assets from PySolFC are bundled in Glass Solitaire.
 - Foreground face layers, court artwork, and corner rank masks for **Frisco — Classic**, **Frisco — Monochrome**, and **Frisco — Etched** are derived from **Byron Knoll's** vector playing cards (https://code.google.com/archive/p/vector-playing-cards/), released into the Public Domain (**CC0 1.0**).
 - The 3D Liquid Glass bevels, real-time Metal refraction/caustics shaders, and the Frisco card back (`back.png`) are original artwork created for Glass Solitaire.
 
+### App Icon (`Resources/AppIcon.icon`)
+- The King of Hearts and Jack of Clubs layers (`king.png` and `jack.png`) use **Byron Knoll's** vector playing card artwork (https://code.google.com/archive/p/vector-playing-cards/), released into the Public Domain (**CC0 1.0**), placed on original Liquid Glass card frames.
+- The Itanhaém background layer (`bg-itanhaem.png`) and the Liquid Glass treatment are original artwork created for Glass Solitaire.
+
 ## Bundled Audio (All CC0 1.0)
 
 Every bundled sound effect is released under **CC0 1.0 (Public Domain)** and itemized in `Resources/CREDITS.txt`:
@@ -65,6 +69,7 @@ The Metal shaders use published graphics techniques:
 - Analytical Gaussian rounded-rectangle shadows: Evan Wallace, *"Fast Rounded Rectangle Shadows"* (CC0) — https://madebyevan.com/shaders/fast-rounded-rectangle-shadows/
 - Blurred rounded rectangles: Raph Levien — https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
 - Triangular-PDF dithering against gradient banding: Mikkel Gjoel and others.
+- Dual Kawase blur for the frosted glass backdrop: Masaki Kawase, *"Frame Buffer Postprocessing Effects in DOUBLE-S.T.E.A.L (Wreckless)"*, GDC 2003.
 
 ## Solver Research References
 

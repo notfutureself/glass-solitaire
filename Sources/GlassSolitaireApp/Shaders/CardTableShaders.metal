@@ -14,6 +14,8 @@
 //   and Raph Levien, "Blurred rounded rectangles",
 //   https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
 // - Triangular-PDF dithering against gradient banding: Mikkel Gjoel and others.
+// - Dual Kawase blur for the frosted glass backdrop: Masaki Kawase,
+//   "Frame Buffer Postprocessing Effects in DOUBLE-S.T.E.A.L (Wreckless)", GDC 2003.
 
 #include <metal_stdlib>
 #include <metal_raytracing>
