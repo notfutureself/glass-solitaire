@@ -1278,6 +1278,9 @@ final class AppModel {
     /// Test hook. Pins the interface language without an in-app picker.
     func setLanguage(_ language: AppLanguage) {
         languageOverride = language == .system ? nil : language.resolved()
+        // Spotlight titles follow the interface language, so refresh the indexed games.
+        let spotlightLanguage = catalogLanguage
+        Task { await SolitaireSpotlightIndexer.indexAllGames(language: spotlightLanguage) }
         if let hintMove {
             statusNote = hintStatusText(phrase(hintMove))
         }

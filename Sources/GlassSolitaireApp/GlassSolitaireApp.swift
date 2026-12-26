@@ -1,3 +1,4 @@
+import AppIntents
 import AppKit
 import SwiftUI
 import GlassSolitaireEngine
@@ -44,6 +45,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             GameWindows.removeTabCommands(from: menu)
         }
         DiagnosticsService.shared.startMonitoring()
+        IntentDependencies.register(AppRuntime.model)
+        let language = AppRuntime.model.catalogLanguage
+        Task { await SolitaireSpotlightIndexer.indexAllGames(language: language) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

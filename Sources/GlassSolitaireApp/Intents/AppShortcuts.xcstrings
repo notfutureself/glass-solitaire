@@ -1,0 +1,191 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Continue my game in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Continue my game in ${applicationName}",
+              "Continue playing ${applicationName}",
+              "Resume ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Continuar meu jogo no ${applicationName}",
+              "Continuar jogando ${applicationName}",
+              "Retomar o ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Draw in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Draw in ${applicationName}",
+              "Deal from the stock in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Comprar no ${applicationName}",
+              "Comprar do monte no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Hint in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Hint in ${applicationName}",
+              "Give me a hint in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Dica no ${applicationName}",
+              "Me dá uma dica no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "New deal in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "New deal in ${applicationName}",
+              "Deal again in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Nova distribuição no ${applicationName}",
+              "Distribuir de novo no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Play ${target} in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Play ${target} in ${applicationName}",
+              "Open ${target} in ${applicationName}",
+              "Start ${target} in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Jogar ${target} no ${applicationName}",
+              "Abrir ${target} no ${applicationName}",
+              "Começar ${target} no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Play a move in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Play a move in ${applicationName}",
+              "Move a card in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Jogar uma carta no ${applicationName}",
+              "Mover uma carta no ${applicationName}",
+              "Paciência de bruxo no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Redo in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Redo in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Refazer no ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Undo in ${applicationName}": {
+      "extractionState": "extracted_with_value",
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Undo in ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Desfazer no ${applicationName}"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

@@ -498,6 +498,7 @@
 					"@loader_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.engine.tests;
+				ENABLE_APPINTENTS_METADATA_GENERATION = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Debug;
@@ -515,6 +516,7 @@
 					"@loader_path/../Frameworks",
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.engine.tests;
+				ENABLE_APPINTENTS_METADATA_GENERATION = NO;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 			};
 			name = Release;
