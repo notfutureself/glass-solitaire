@@ -172,6 +172,7 @@ struct GameCommands: Commands {
         CommandGroup(replacing: .newItem) {
             Button(model.text("toolbar.newDeal")) { GameWindowActions.newDealOrShow(model: model) }
                 .modifier(MenuKey(action: .newDeal))
+                .disabled(model.isReplaying)
             Button(model.text("menu.newDealImmediate")) { GameWindowActions.newDealImmediateOrShow(model: model) }
                 .modifier(MenuKey(action: .newDealImmediate))
                 .disabled(model.isReplaying)
@@ -307,6 +308,7 @@ struct GameCommands: Commands {
                     Menu(model.categoryTitle(section.category)) {
                         ForEach(section.games) { meta in
                             Button(model.gameTitle(meta)) { model.selectGame(meta.id) }
+                                .disabled(model.isReplaying)
                         }
                     }
                 }

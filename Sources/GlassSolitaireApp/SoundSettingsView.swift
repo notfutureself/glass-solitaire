@@ -168,6 +168,7 @@ struct SoundSettingsTab: View {
                     }
                     .frame(minWidth: 220)
                 }
+                .disabled(!soundOn)
 
                 Picker(model.text("sound.pack"), selection: Binding(
                     get: { model.profile.soundSet },
@@ -178,17 +179,18 @@ struct SoundSettingsTab: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .disabled(!soundOn)
 
                 Toggle(model.text("sound.reversedUndo"), isOn: Binding(
                     get: { model.profile.soundSettings.reversedUndoEnabled },
                     set: { value in MainActor.assumeIsolated { model.setReversedUndoEnabled(value) } }
                 ))
                 .toggleStyle(.switch)
+                .disabled(!soundOn)
                 Text(model.text("sound.reversedUndoHelp"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            .disabled(false)
 
             Section {
                 // A plain full-width button instead of DisclosureGroup: on macOS a DisclosureGroup
@@ -228,9 +230,9 @@ struct SoundSettingsTab: View {
                     .padding(.top, 4)
                 }
             }
+            .disabled(!soundOn)
         }
         .formStyle(.grouped)
-        .disabled(!soundOn)
     }
 }
 
