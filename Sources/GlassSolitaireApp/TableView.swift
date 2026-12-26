@@ -70,6 +70,10 @@ struct TableScreen: View {
                 }
             }
             .animation(TableMotion.fade, value: model.victoryCelebrationVisible)
+            // Pro FPS HUD (off by default): nothing is built, timed, or observed while it is off.
+            if model.profile.showFPSHUD {
+                FPSHUDOverlay(model: model)
+            }
         }
         .popover(isPresented: $model.showRules, arrowEdge: .bottom) {
             RulesPopover(model: model, meta: model.rulesMetadata)

@@ -211,6 +211,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     public var friscoCustomGlowHex: String
     /// Frisco hardware ray tracing (soft shadows, glass reflections, caustics).
     public var friscoRayTracing: Bool
+    /// Pro FPS HUD: a small Liquid Glass pill with the real presented frame rate and GPU time.
+    /// Off by default, on a fresh install and after Erase Local Data.
+    public var showFPSHUD: Bool
     /// File name (inside the app's Application Support folder) of the player's own table
     /// background image, a HEIC or JPEG copied there by "Choose Image from Mac…". nil uses the felt.
     public var customTableBackground: String?
@@ -252,6 +255,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         friscoGlow: FriscoGlowColor = .fogCity,
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
         friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
+        showFPSHUD: Bool = false,
         customTableBackground: String? = nil,
         cardMotion: CardMotionStyle = .overlap,
         schemaVersion: Int = PlayerProfile.currentSchemaVersion,
@@ -278,6 +282,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         self.friscoCustomGlowHex = FriscoGlowColor.normalizeHex(friscoCustomGlowHex)
             ?? FriscoGlowColor.defaultCustomHex
         self.friscoRayTracing = friscoRayTracing
+        self.showFPSHUD = showFPSHUD
         self.customTableBackground = customTableBackground
         self.schemaVersion = schemaVersion
         self.installId = installId
@@ -313,6 +318,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case friscoGlow
         case friscoCustomGlowHex
         case friscoRayTracing
+        case showFPSHUD
         case customTableBackground
         case schemaVersion
         case installId
@@ -356,6 +362,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         let decodedRT = (try? container.decodeIfPresent(Bool.self, forKey: .friscoRayTracing))
             ?? (try? container.decodeIfPresent(Bool.self, forKey: .legacySanFranciscoRayTracing))
         friscoRayTracing = decodedRT ?? PlayerProfile.defaultRayTracingEnabled
+        // Profiles saved before the FPS HUD existed have no key and keep it off.
+        showFPSHUD = ((try? container.decodeIfPresent(Bool.self, forKey: .showFPSHUD)) ?? nil) ?? false
         let customBackground = (try? container.decodeIfPresent(String.self, forKey: .customTableBackground)) ?? nil
         customTableBackground = customBackground.flatMap { name in
             // Only a plain file name inside the app folder is accepted.
@@ -399,6 +407,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(friscoGlow, forKey: .friscoGlow)
         try container.encode(friscoCustomGlowHex, forKey: .friscoCustomGlowHex)
         try container.encode(friscoRayTracing, forKey: .friscoRayTracing)
+        try container.encode(showFPSHUD, forKey: .showFPSHUD)
         try container.encodeIfPresent(customTableBackground, forKey: .customTableBackground)
         try container.encode(CardMotionStyle.overlap, forKey: .cardMotion)
         try container.encode(schemaVersion, forKey: .schemaVersion)
@@ -460,6 +469,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             || friscoGlow != other.friscoGlow
             || friscoCustomGlowHex != other.friscoCustomGlowHex
             || friscoRayTracing != other.friscoRayTracing
+            || showFPSHUD != other.showFPSHUD
             || customTableBackground != other.customTableBackground
             || dealNumbers != other.dealNumbers
             || lastFeltID != other.lastFeltID

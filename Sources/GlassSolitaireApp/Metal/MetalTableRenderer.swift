@@ -133,6 +133,8 @@ final class MetalTableRenderer {
         canvasOrigin: .zero, viewportPoints: .zero, time: 0, instanceCount: 0
     )
     private var frameRayTracingActive = false
+    /// True when the last encoded frame traced rays (Pro FPS HUD badge).
+    var lastFrameUsedRayTracing: Bool { frameRayTracingActive }
     private let dummyRTBuffer: MTLBuffer
     /// Cards bound to the felt fragment for the metallic satin card reflection. Kept separate
     /// from the card drawing buffers, which are rewritten later in the same command buffer.

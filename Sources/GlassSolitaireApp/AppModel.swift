@@ -502,6 +502,7 @@ final class AppModel {
         loaded.lastFeltID = (Self.felt(in: loaded.tableID) ?? savedTheme).rawValue
         let needsInstallID = loaded.installId.isEmpty
         profile = loaded
+        FrameTelemetry.shared.setCollecting(loaded.showFPSHUD)
         theme = Self.felt(in: loaded.tableID) ?? savedTheme
         if legacyThemePresent || needsInstallID || loaded.schemaVersion < PlayerProfile.currentSchemaVersion {
             // Save the migrated profile before dropping the old keys, so a failed write loses nothing.
@@ -1085,6 +1086,14 @@ final class AppModel {
         guard let normalized = FriscoGlowColor.normalizeHex(raw) else { return }
         guard profile.friscoCustomGlowHex != normalized else { return }
         profile.friscoCustomGlowHex = normalized
+        persist()
+    }
+
+    /// Pro FPS HUD on or off. Saved in the profile like the other appearance settings.
+    func setFPSHUD(_ enabled: Bool) {
+        guard profile.showFPSHUD != enabled else { return }
+        profile.showFPSHUD = enabled
+        FrameTelemetry.shared.setCollecting(enabled)
         persist()
     }
 
@@ -3495,6 +3504,7 @@ final class AppModel {
         } else {
             profile = fresh
         }
+        FrameTelemetry.shared.setCollecting(profile.showFPSHUD)
         theme = Self.felt(in: profile.tableID) ?? .itanhaem
         sounds.enabled = profile.soundEnabled
         sounds.select(pack: profile.soundSet)

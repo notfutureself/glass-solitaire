@@ -571,6 +571,9 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         // CAMetalLayer's internal CAImageQueue if reused). ARC deallocates its 3K IOSurfaces.
         self.metalLayer = nil
         isFrozen = true
+        if FrameTelemetry.shared.isCollecting {
+            FrameTelemetry.shared.setSurfaceFrozen(true)
+        }
         pausedForInactiveApp = true
         freezeWhenMotionSettles = false
         DiagnosticsService.shared.flushMetalSummary()
@@ -604,6 +607,9 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
 
         metal.presentsWithTransaction = false
         isFrozen = false
+        if FrameTelemetry.shared.isCollecting {
+            FrameTelemetry.shared.setSurfaceFrozen(false)
+        }
         pausedForInactiveApp = false
         freezeWhenMotionSettles = false
         DiagnosticsService.shared.recordWindowEvent("metal surface thawed")
@@ -742,6 +748,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
     private func draw(drawable: CAMetalDrawable, transactional: Bool, presentationTime: CFTimeInterval = CACurrentMediaTime()) {
         guard let renderer = MetalTableSupport.renderer, let metalLayer else { return }
         let recordDiagnostics = DiagnosticsService.shared.isEnabled
+        let collectHUD = FrameTelemetry.shared.isCollecting
         let frameEncodeStart = recordDiagnostics ? CACurrentMediaTime() : 0
         inFlightSemaphore.wait()
         if metalLayer.presentsWithTransaction != transactional {
@@ -813,6 +820,21 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
                     drawableWidth: drawableWidth,
                     drawableHeight: drawableHeight
                 )
+            }
+        }
+        if collectHUD {
+            // Real GPU time for this frame, read once the GPU finishes it.
+            let rayTracingActive = renderer.lastFrameUsedRayTracing
+            commandBuffer.addCompletedHandler { buffer in
+                guard buffer.gpuEndTime > buffer.gpuStartTime else { return }
+                FrameTelemetry.shared.recordGPU(
+                    milliseconds: (buffer.gpuEndTime - buffer.gpuStartTime) * 1000.0,
+                    rayTracing: rayTracingActive
+                )
+            }
+            // Real presentation time on the display. 0 means the frame was not presented.
+            drawable.addPresentedHandler { presented in
+                FrameTelemetry.shared.recordPresented(presented.presentedTime)
             }
         }
         if transactional {

@@ -218,6 +218,15 @@ struct GameCommands: Commands {
                 .modifier(MenuKey(action: .gamesPage))
             Button(model.text("sidebar.current")) { model.showSidebarPage(.current) }
                 .modifier(MenuKey(action: .currentPage))
+            Divider()
+            Toggle(
+                model.text("menu.fpsHUD"),
+                isOn: Binding(
+                    get: { model.profile.showFPSHUD },
+                    set: { on in MainActor.assumeIsolated { model.setFPSHUD(on) } }
+                )
+            )
+            .modifier(MenuKey(action: .toggleFPSHUD))
         }
         CommandMenu(model.text("menu.game")) {
             Button(model.text("toolbar.hint")) { model.showHint() }

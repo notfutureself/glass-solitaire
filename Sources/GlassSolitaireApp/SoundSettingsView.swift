@@ -99,6 +99,17 @@ struct GeneralSettingsTab: View {
                 CardSpacingPicker(model: model)
                 FriscoDeckOptions(model: model)
             }
+            Section(model.text("settings.performance")) {
+                Toggle(model.text("settings.fpsHUD"), isOn: Binding(
+                    get: { model.profile.showFPSHUD },
+                    set: { on in MainActor.assumeIsolated { model.setFPSHUD(on) } }
+                ))
+                .toggleStyle(.switch)
+                Text(model.text("settings.fpsHUDHelp"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Section(model.text("settings.play")) {
                 HintModePicker(model: model)
             }

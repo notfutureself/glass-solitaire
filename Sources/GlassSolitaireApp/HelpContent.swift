@@ -226,7 +226,8 @@ enum HelpContent {
                 HelpShortcut(keys: ["⌘", "1"], labelKey: "sidebar.games"),
                 HelpShortcut(keys: ["⌘", "2"], labelKey: "sidebar.current"),
                 HelpShortcut(keys: ["⌘", ","], labelKey: "sidebar.settings"),
-                HelpShortcut(keys: ["⇧", "⌘", "0"], labelKey: "menu.showGame")
+                HelpShortcut(keys: ["⇧", "⌘", "0"], labelKey: "menu.showGame"),
+                HelpShortcut(keys: ["⌥", "⌘", "F"], labelKey: "menu.fpsHUD")
             ])
         ])
     ]

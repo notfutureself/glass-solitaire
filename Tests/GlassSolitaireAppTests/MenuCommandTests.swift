@@ -26,7 +26,8 @@ import GlassSolitaireEngine
         .gamesPage: "cmd-1",
         .currentPage: "cmd-2",
         .settings: "cmd-,",
-        .stopSolver: "cmd-."
+        .stopSolver: "cmd-.",
+        .toggleFPSHUD: "opt-cmd-f",
     ]
     let bare: [MenuAction] = [.autoComplete, .statistics, .dealNumber, .favorites, .toggleFavorite]
     for action in MenuAction.allCases {

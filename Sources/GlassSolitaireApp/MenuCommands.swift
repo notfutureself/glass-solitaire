@@ -50,6 +50,7 @@ enum MenuAction: String, CaseIterable {
     case currentPage
     case settings
     case stopSolver
+    case toggleFPSHUD
 }
 
 struct MenuShortcut: Equatable {
@@ -116,6 +117,9 @@ enum MenuCatalog {
             return MenuShortcut(key: ",", modifiers: .command)
         case .stopSolver:
             return MenuShortcut(key: ".", modifiers: .command)
+        case .toggleFPSHUD:
+            // Option-Command-F is free: Command-F is Find Game, Control-Command-F is full screen.
+            return MenuShortcut(key: "f", modifiers: [.command, .option])
         }
     }
 }
