@@ -17,12 +17,26 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.45
+        "opacity": 0.65
       },
       "translucency": {
         "enabled": true,
-        "value": 0.3
-      }
+        "value": 0.12
+      },
+      "position": {
+        "scale": 1.08,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
+      "specular": "outside",
+      "blend-mode-specializations": [
+        {
+          "appearance": "tinted",
+          "value": "lighten"
+        }
+      ]
     },
     {
       "name": "Jack",
@@ -34,12 +48,26 @@
       ],
       "shadow": {
         "kind": "neutral",
-        "opacity": 0.4
+        "opacity": 0.6
       },
       "translucency": {
         "enabled": true,
-        "value": 0.3
-      }
+        "value": 0.12
+      },
+      "position": {
+        "scale": 1.08,
+        "translation-in-points": [
+          0,
+          0
+        ]
+      },
+      "specular": "outside",
+      "blend-mode-specializations": [
+        {
+          "appearance": "tinted",
+          "value": "lighten"
+        }
+      ]
     },
     {
       "name": "Background",
