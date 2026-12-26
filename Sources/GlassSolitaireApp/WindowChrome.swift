@@ -250,19 +250,14 @@ enum GameWindows {
     }
 }
 
-/// On macOS 26/27, NavigationSplitView's tracking separator leaves a sidebar-width, titlebar-height
-/// NSTitlebarBackgroundView inside NSSplitView that paints an opaque white rectangle behind the
-/// sidebar's Liquid Glass in fullscreen whenever the toolbar auto-hides. Hide those split-view
-/// titlebar background views while in fullscreen and restore them on exit; windowed mode is untouched.
-///
-/// Why this stays (pre-release audit, 22/12/2026): no public AppKit or SwiftUI API addresses the
-/// split view's own titlebar background. `titlebarAppearsTransparent` and `titlebarSeparatorStyle`
-/// act on the window title bar, `toolbarBackgroundVisibility` / `toolbarBackground(_:for:)` and
-/// `toolbarRole` act on the toolbar, and `scrollEdgeEffectStyle` acts on scroll views; none of them
-/// hides a background view that NavigationSplitView puts inside its NSSplitView. Removing this
-/// without a real fullscreen check on the Mac could bring the white rectangle back, so it is kept,
-/// guarded to fullscreen (it returns early outside fullscreen) and run only on fullscreen,
-/// resize, split-view and sidebar transitions, never once per frame.
+/// On macOS 26/27, the fullscreen toolbar lives in a child window (NSToolbarFullScreenWindow)
+/// that paints an opaque, sidebar-width strip above the sidebar's Liquid Glass. The Telegram-style
+/// public fix hides the window's NSToolbar while the window is fullscreen and removes the titlebar
+/// separators, so that strip is not painted, and restores the saved toolbar visibility and
+/// separators on exit. titlebarAppearsTransparent is deliberately left alone: making it true in
+/// fullscreen turned the detail toolbar white in the Dec 25 research. Only public AppKit APIs are
+/// used; no private view classes are inspected. Runs on fullscreen, resize, split-view and sidebar
+/// transitions, never once per frame.
 /// Removes closure-based NotificationCenter tokens automatically when its owner deallocates.
 final class NotificationObserverBag: @unchecked Sendable {
     private let tokens: [NSObjectProtocol]
@@ -279,24 +274,19 @@ final class NotificationObserverBag: @unchecked Sendable {
     }
 }
 
-/// Pure policy for native AppKit window/split-view titlebar chrome in fullscreen vs windowed mode.
-/// Keeping the split view's titlebar separator and window titlebar transparent in fullscreen avoids
-/// the opaque white titlebar strip over the sidebar while using public AppKit APIs.
+/// Pure policy for the public AppKit fullscreen chrome: in fullscreen the toolbar is hidden and
+/// the titlebar separators are removed; on exit the saved windowed values come back.
 enum FullscreenChromePolicy {
-    static func titlebarSeparatorStyle(inFullScreen: Bool) -> NSTitlebarSeparatorStyle {
-        inFullScreen ? .none : .automatic
+    static func titlebarSeparatorStyle(inFullScreen: Bool, windowed: NSTitlebarSeparatorStyle = .automatic) -> NSTitlebarSeparatorStyle {
+        inFullScreen ? .none : windowed
     }
 
-    static func titlebarAppearsTransparent(inFullScreen: Bool) -> Bool {
-        inFullScreen
+    static func toolbarIsVisible(inFullScreen: Bool, windowed: Bool) -> Bool {
+        inFullScreen ? false : windowed
     }
 
-    static func showsToolbarBaselineSeparator(inFullScreen: Bool) -> Bool {
-        !inFullScreen
-    }
-
-    static func splitViewItemTitlebarSeparatorStyle(inFullScreen: Bool) -> NSTitlebarSeparatorStyle {
-        inFullScreen ? .none : .automatic
+    static func splitViewItemTitlebarSeparatorStyle(inFullScreen: Bool, windowed: NSTitlebarSeparatorStyle = .automatic) -> NSTitlebarSeparatorStyle {
+        inFullScreen ? .none : windowed
     }
 }
 
@@ -341,40 +331,77 @@ enum FullscreenSidebarTitlebar {
         }
     }
 
-    static func apply(hidden: Bool, in window: NSWindow) {
-        // 1) Public AppKit chrome: remove titlebar and split-view tracking separators in fullscreen
-        //    and keep the titlebar transparent so no opaque bar sits behind the Liquid Glass sidebar.
-        window.titlebarSeparatorStyle = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: hidden)
-        window.titlebarAppearsTransparent = FullscreenChromePolicy.titlebarAppearsTransparent(inFullScreen: hidden)
-        window.toolbar?.showsBaselineSeparator = FullscreenChromePolicy.showsToolbarBaselineSeparator(inFullScreen: hidden)
-        let splitStyle = FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: hidden)
-        if let rootController = window.contentViewController {
-            walkControllers(rootController) { controller in
-                if let split = controller as? NSSplitViewController {
-                    for item in split.splitViewItems {
-                        if item.titlebarSeparatorStyle != splitStyle {
-                            item.titlebarSeparatorStyle = splitStyle
-                        }
-                    }
-                }
-            }
-        }
-
-        // 2) Defensive macOS 26/27 guard: hide any split-view titlebar background view in fullscreen
-        //    and restore it on exit so windowed mode stays completely untouched.
-        guard let root = window.contentView else { return }
-        walk(root) { view in
-            guard String(describing: type(of: view)) == "NSTitlebarBackgroundView" else { return }
-            if view.isHidden != hidden {
-                view.isHidden = hidden
-            }
+    /// Windowed chrome saved on the way into fullscreen, restored on the way out.
+    private final class SavedChrome {
+        let toolbarVisible: Bool?
+        let separator: NSTitlebarSeparatorStyle
+        var splitSeparators: [ObjectIdentifier: NSTitlebarSeparatorStyle] = [:]
+        init(toolbarVisible: Bool?, separator: NSTitlebarSeparatorStyle) {
+            self.toolbarVisible = toolbarVisible
+            self.separator = separator
         }
     }
 
-    private static func walkControllers(_ controller: NSViewController, _ visit: (NSViewController) -> Void) {
-        visit(controller)
-        for child in controller.children {
-            walkControllers(child, visit)
+    private static var savedKey: UInt8 = 0
+
+    private static func splitItems(in window: NSWindow) -> [NSSplitViewItem] {
+        var items: [NSSplitViewItem] = []
+        if let rootController = window.contentViewController {
+            walkControllers(rootController) { controller in
+                if let split = controller as? NSSplitViewController {
+                    items.append(contentsOf: split.splitViewItems)
+                }
+            }
+        }
+        return items
+    }
+
+    static func apply(hidden: Bool, in window: NSWindow) {
+        let items = splitItems(in: window)
+        if hidden {
+            // Save the windowed chrome once, before the first fullscreen change.
+            let saved: SavedChrome
+            if let existing = objc_getAssociatedObject(window, &savedKey) as? SavedChrome {
+                saved = existing
+            } else {
+                saved = SavedChrome(toolbarVisible: window.toolbar?.isVisible, separator: window.titlebarSeparatorStyle)
+                for item in items {
+                    saved.splitSeparators[ObjectIdentifier(item)] = item.titlebarSeparatorStyle
+                }
+                objc_setAssociatedObject(window, &savedKey, saved, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+            }
+            // Telegram-style: hide the toolbar in fullscreen so macOS does not paint the opaque
+            // fullscreen toolbar strip over the sidebar. The menu bar keeps View > Show/Hide
+            // Sidebar, so the sidebar can still be toggled.
+            if let toolbar = window.toolbar, toolbar.isVisible {
+                toolbar.isVisible = false
+            }
+            let style = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: true)
+            if window.titlebarSeparatorStyle != style {
+                window.titlebarSeparatorStyle = style
+            }
+            let splitStyle = FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: true)
+            for item in items {
+                if saved.splitSeparators[ObjectIdentifier(item)] == nil {
+                    saved.splitSeparators[ObjectIdentifier(item)] = item.titlebarSeparatorStyle
+                }
+                if item.titlebarSeparatorStyle != splitStyle {
+                    item.titlebarSeparatorStyle = splitStyle
+                }
+            }
+        } else {
+            guard let saved = objc_getAssociatedObject(window, &savedKey) as? SavedChrome else { return }
+            if let toolbar = window.toolbar, let visible = saved.toolbarVisible, toolbar.isVisible != visible {
+                toolbar.isVisible = visible
+            }
+            window.titlebarSeparatorStyle = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false, windowed: saved.separator)
+            for item in items {
+                let restored = saved.splitSeparators[ObjectIdentifier(item)] ?? .automatic
+                if item.titlebarSeparatorStyle != restored {
+                    item.titlebarSeparatorStyle = restored
+                }
+            }
+            objc_setAssociatedObject(window, &savedKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         }
     }
 
@@ -386,10 +413,10 @@ enum FullscreenSidebarTitlebar {
         (objc_getAssociatedObject(window, &activeKey) as? NSNumber)?.boolValue == true
     }
 
-    private static func walk(_ view: NSView, _ visit: (NSView) -> Void) {
-        visit(view)
-        for subview in view.subviews {
-            walk(subview, visit)
+    private static func walkControllers(_ controller: NSViewController, _ visit: (NSViewController) -> Void) {
+        visit(controller)
+        for child in controller.children {
+            walkControllers(child, visit)
         }
     }
 }

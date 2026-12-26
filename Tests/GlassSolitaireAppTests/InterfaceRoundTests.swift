@@ -274,7 +274,7 @@ private func switches(in window: NSWindow) -> [NSSwitch] {
 }
 
 /// The sidebar no longer has a Settings page. Sound and automatic hints are switches in the
-/// Settings window (⌘,), opened from the PySol menu.
+/// Settings window (⌘,), opened from the Glass Solitaire menu.
 @MainActor
 @Test func settingsSwitchesKeepSoundAndAutomaticHints() async throws {
     await AppKitTurnstile.enter()
@@ -290,7 +290,7 @@ private func switches(in window: NSWindow) -> [NSSwitch] {
         window.close()
     }
     let report = describe(probeControls(in: window))
-    // The sidebar has no gear: Settings open from PySol > Ajustes… (⌘,).
+    // The sidebar has no gear: Settings open from Glass Solitaire > Ajustes… (⌘,).
     #expect(marker("sidebar.openSettings", fallback: model.text("settings.openWindow"), in: probeControls(in: window), window: window) == nil, Comment(rawValue: report))
     #expect(marker("sidebar.sound", fallback: model.text("toolbar.sound"), in: probeControls(in: window), window: window) == nil, Comment(rawValue: report))
     #expect(marker("sidebar.automaticHints", fallback: model.text("settings.automaticHints"), in: probeControls(in: window), window: window) == nil, Comment(rawValue: report))

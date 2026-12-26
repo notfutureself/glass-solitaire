@@ -340,12 +340,19 @@ struct V111CoverageAuditTests {
 
         let initialSeparator = window.titlebarSeparatorStyle
         let initialTransparent = window.titlebarAppearsTransparent
+        let initialToolbarVisible = toolbar.isVisible
+        #expect(initialToolbarVisible)
         let initialItems = split.splitViewItems.map(\.titlebarSeparatorStyle)
 
         FullscreenSidebarTitlebar.attach(to: window)
         NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
         #expect(window.titlebarSeparatorStyle == .none)
-        #expect(window.titlebarAppearsTransparent == true)
+        // Telegram-style public fix: the toolbar is hidden in fullscreen and the titlebar is not made transparent.
+        #expect(toolbar.isVisible == false, "toolbar should be hidden while fullscreen")
+        #expect(window.titlebarAppearsTransparent == initialTransparent, "fullscreen must not change titlebar transparency")
+        // Re-syncing while fullscreen (sidebar toggle, resize) keeps the toolbar hidden and does not lose the saved state.
+        FullscreenSidebarTitlebar.sync(window: window)
+        #expect(toolbar.isVisible == false)
         for item in split.splitViewItems {
             #expect(item.titlebarSeparatorStyle == .none, "split item separator should be .none in fullscreen")
         }
@@ -353,6 +360,7 @@ struct V111CoverageAuditTests {
         NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
         #expect(window.titlebarSeparatorStyle == initialSeparator)
         #expect(window.titlebarAppearsTransparent == initialTransparent)
+        #expect(toolbar.isVisible == initialToolbarVisible, "toolbar visibility should be restored on exit")
         #expect(split.splitViewItems.map(\.titlebarSeparatorStyle) == initialItems)
         #expect(!window.isVisible)
     }

@@ -342,15 +342,145 @@ struct V111RegressionTests {
 
     // MARK: - Item 5: Fullscreen sidebar native chrome policy
 
-    @Test func fullscreenChromePolicyRemovesSeparatorsAndUsesTransparentTitlebar() {
+    @Test func fullscreenChromePolicyHidesToolbarAndRemovesSeparators() {
         #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: true) == .none)
         #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false) == .automatic)
-        #expect(FullscreenChromePolicy.titlebarAppearsTransparent(inFullScreen: true) == true)
-        #expect(FullscreenChromePolicy.titlebarAppearsTransparent(inFullScreen: false) == false)
-        #expect(FullscreenChromePolicy.showsToolbarBaselineSeparator(inFullScreen: true) == false)
-        #expect(FullscreenChromePolicy.showsToolbarBaselineSeparator(inFullScreen: false) == true)
+        #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false, windowed: .line) == .line)
+        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: true, windowed: true) == false)
+        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: true, windowed: false) == false)
+        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: false, windowed: true) == true)
+        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: false, windowed: false) == false)
         #expect(FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: true) == .none)
         #expect(FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: false) == .automatic)
     }
-}
 
+    // MARK: - Deep waste pile is not treated as a vertical cascade
+
+    @Test(arguments: ["klondike", "klondike-draw3"])
+    func deepKlondikeWasteNeverLiftsBuriedWasteCards(game: String) async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("v111-deep-waste-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let model = AppModel(storeDirectory: dir)
+        model.cancelSolverSearch()
+        model.reduceMotionOverride = false
+        model.installGame(try #require(GameCatalog.make(id: game, dealNumber: 1)))
+        let area = CGSize(width: 1200, height: 820)
+        model.updateTableArea(area)
+        model.clearFlight()
+
+        let waste = try #require(model.game.layout.waste.first)
+        let talon = try #require(model.game.layout.talon.first)
+        let wasteSlot = try #require(model.layout(in: area).slots.first { $0.pile == waste }).rect
+        let engine = CardMotionEngine()
+        engine.setReduceMotionForTesting(false)
+        var t: CFTimeInterval = 1
+        _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+
+        // Waste cards and cards dealt from the stock rest on the waste row (Draw 3 fans them sideways).
+        func onWasteRow(_ c: CardInstance) -> Bool {
+            c.cardID != CardInstance.noCardID && abs(CGFloat(c.center.y) - wasteSlot.midY) < wasteSlot.height * 0.5
+                && CGFloat(c.center.x) >= wasteSlot.minX - wasteSlot.width * 0.5
+        }
+
+        var deepDeals = 0
+        var flightFrames = 0
+        var checkedCards = 0
+        var violations: [String] = []
+        for deal in 1...40 {
+            if model.game.state.piles[talon].cards.isEmpty { break }
+            let wasteBefore = model.game.state.piles[waste].cards.count
+            model.dealStock()
+            let deadline = Date().addingTimeInterval(4)
+            var sawFlight = false
+            while Date() < deadline {
+                try await Task.sleep(for: .milliseconds(8))
+                t += 1.0 / 60.0
+                let scene = TableCanvas.buildMetalScene(model: model, area: area)
+                let out = engine.step(scene: scene, at: t)
+                let dealt = Set(model.stockDealIDs.map { Int32($0) })
+                let flyingDealt = out.filter { dealt.contains($0.cardID) && ($0.flags & CardInstance.flagMoving) != 0 }
+                if !flyingDealt.isEmpty { sawFlight = true }
+                if wasteBefore >= 16 {
+                    if !flyingDealt.isEmpty { flightFrames += 1 }
+                    var restY: [Int32: Float] = [:]
+                    for card in scene.cards where card.cardID != CardInstance.noCardID { restY[card.cardID] = card.center.y }
+                    // Draw order is the array order: a later index paints on top.
+                    let topFlying = flyingDealt.compactMap { f in out.firstIndex { $0.cardID == f.cardID } }.max()
+                    for (index, card) in out.enumerated() where onWasteRow(card) && !dealt.contains(card.cardID) {
+                        checkedCards += 1
+                        if (card.flags & CardInstance.flagDrawWithMoving) != 0 {
+                            // Legitimate only for a card resting strictly below a moving card of a vertical cascade.
+                            let below = flyingDealt.contains { m in
+                                guard let yc = restY[card.cardID], let ym = restY[m.cardID] else { return false }
+                                return yc > ym + 0.5
+                            }
+                            if !below { violations.append("deal \(deal): waste card \(card.cardID) lifted") }
+                        }
+                        if let topFlying, !flyingDealt.isEmpty, index > topFlying, (card.flags & CardInstance.flagMoving) == 0 {
+                            violations.append("deal \(deal): resting waste card \(card.cardID) painted above the incoming card")
+                        }
+                    }
+                }
+                if sawFlight && model.stockDealIDs.isEmpty && model.stockDeal.isEmpty { break }
+            }
+            if wasteBefore >= 16 { deepDeals += 1 }
+            for _ in 0..<30 {
+                t += 1.0 / 60.0
+                _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+            }
+        }
+        #expect(deepDeals >= 2, "\(game): expected stock deals onto a waste pile of 16+ cards, got \(deepDeals)")
+        #expect(flightFrames > 0, "\(game): no frame with a dealt card in flight was sampled during deep deals")
+        #expect(checkedCards > 0, "\(game): no resting waste card was sampled during deep deals")
+        #expect(violations.isEmpty, "\(game): buried waste cards drawn above the incoming dealt card: \(violations.prefix(5))")
+        print("DEEP_WASTE \(game) deepDeals=\(deepDeals) flightFrames=\(flightFrames) checkedCards=\(checkedCards) violations=\(violations.count)")
+    }
+
+    /// Synthetic stacked pile: three cards share one resting spot (like a waste pile) and the
+    /// top card travels sideways, which is not a deal flight. Cards earlier in the
+    /// scene are lower in the stack, so the old pile-order fallback treated them as cascade children.
+    @Test func stackedSameSpotPileNeverLiftsBuriedCardsUnderAMovingTopCard() throws {
+        func card(_ id: Int32, moving: Bool) -> CardInstance {
+            var c = CardInstance(
+                center: SIMD2(300, 120),
+                size: SIMD2(86, 120),
+                elevation: moving ? 1 : 0,
+                cornerRadius: 8,
+                sliceIndex: UInt32(id),
+                cardScale: 1,
+                flags: 0,
+                cardID: id,
+                faceSlice: UInt32(id)
+            )
+            if moving {
+                // Not held: the engine sees the card travel away from its resting spot and marks it moving.
+                c.center.x += 40
+            }
+            return c
+        }
+        let engine = CardMotionEngine()
+        engine.setReduceMotionForTesting(false)
+        var t: CFTimeInterval = 1
+        var rest = MetalTableScene(cards: [card(1, moving: false), card(2, moving: false), card(3, moving: false)])
+        rest.cardPiles = [1: 1, 2: 1, 3: 1]
+        rest.dealSerial = 1
+        _ = engine.step(scene: rest, at: t)
+
+        var lifted: [Int32] = []
+        for frame in 1...12 {
+            t += 1.0 / 60.0
+            var top = card(3, moving: true)
+            top.center.x += Float(frame) * 6
+            var scene = MetalTableScene(cards: [top, card(1, moving: false), card(2, moving: false)])
+            scene.cardPiles = [1: 1, 2: 1, 3: 1]
+            scene.dealSerial = 1
+            let out = engine.step(scene: scene, at: t)
+            for c in out where (c.cardID == 1 || c.cardID == 2) && (c.flags & CardInstance.flagDrawWithMoving) != 0 {
+                lifted.append(c.cardID)
+            }
+        }
+        #expect(lifted.isEmpty, "buried cards of a stacked same-spot pile were lifted into the moving pass: \(lifted)")
+    }
+}

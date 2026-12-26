@@ -272,60 +272,52 @@ import GlassSolitaireEngine
 }
 
 @MainActor
-@Test func fullscreenHidesAndRestoresSplitViewTitlebarBackground() async throws {
-    let directory = FileManager.default.temporaryDirectory
-        .appendingPathComponent("GlassSolitaire-fs-titlebar-\(UUID().uuidString)", isDirectory: true)
-    defer { try? FileManager.default.removeItem(at: directory) }
-    let model = AppModel(storeDirectory: directory)
-    model.columnVisibility = .all
+@Test func fullscreenHidesAndRestoresToolbarWithPublicChrome() throws {
     let window = NSWindow(
-        contentRect: NSRect(x: 40, y: 80, width: 1200, height: 800),
+        contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800),
         styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
         backing: .buffered,
         defer: false
     )
     window.isReleasedWhenClosed = false
-    window.alphaValue = 0
-    window.contentViewController = NSHostingController(rootView: GameSplitView(model: model))
-    window.setFrame(NSRect(x: 40, y: 80, width: 1200, height: 800), display: true)
-    window.orderFront(nil)
-    for _ in 0..<20 {
-        await Task.yield()
-        try await Task.sleep(for: .milliseconds(30))
+    let split = NSSplitViewController()
+    let sidebar = NSSplitViewItem(sidebarWithViewController: NSViewController())
+    sidebar.viewController.view = NSView(frame: NSRect(x: 0, y: 0, width: 292, height: 800))
+    let detail = NSSplitViewItem(viewController: NSViewController())
+    detail.viewController.view = NSView(frame: NSRect(x: 0, y: 0, width: 908, height: 800))
+    split.addSplitViewItem(sidebar)
+    split.addSplitViewItem(detail)
+    window.contentViewController = split
+    let toolbar = NSToolbar(identifier: "window.fullscreen.chrome")
+    window.toolbar = toolbar
+    defer {
+        window.contentViewController = nil
+        window.close()
     }
-
-    func titlebarBackgroundViews() -> [NSView] {
-        var found: [NSView] = []
-        func walk(_ view: NSView) {
-            if String(describing: type(of: view)) == "NSTitlebarBackgroundView" {
-                found.append(view)
-            }
-            for sub in view.subviews { walk(sub) }
-        }
-        if let root = window.contentView { walk(root) }
-        return found
-    }
-
-    let views = titlebarBackgroundViews()
-    #expect(!views.isEmpty)
-    // Windowed mode stays untouched.
-    #expect(views.allSatisfy { !$0.isHidden })
+    // Headless: the window is never ordered front.
+    #expect(!window.isVisible)
+    let initialSeparator = window.titlebarSeparatorStyle
+    let initialTransparent = window.titlebarAppearsTransparent
+    let initialItems = split.splitViewItems.map(\.titlebarSeparatorStyle)
 
     FullscreenSidebarTitlebar.attach(to: window)
-    #expect(views.allSatisfy { !$0.isHidden })
+    // Windowed mode stays untouched.
+    #expect(toolbar.isVisible)
 
     let center = NotificationCenter.default
     center.post(name: NSWindow.willEnterFullScreenNotification, object: window)
-    #expect(views.allSatisfy { $0.isHidden })
+    #expect(!toolbar.isVisible)
+    #expect(window.titlebarSeparatorStyle == .none)
+    #expect(window.titlebarAppearsTransparent == initialTransparent)
+    #expect(split.splitViewItems.allSatisfy { $0.titlebarSeparatorStyle == .none })
 
-    // If AppKit unhides a split-view titlebar background during fullscreen layout, sync hides it again.
-    views.first?.isHidden = false
+    // A sidebar or resize sync while fullscreen keeps the toolbar hidden.
     FullscreenSidebarTitlebar.sync(window: window)
-    #expect(views.allSatisfy { $0.isHidden })
+    #expect(!toolbar.isVisible)
 
     center.post(name: NSWindow.didExitFullScreenNotification, object: window)
-    #expect(views.allSatisfy { !$0.isHidden })
-
-    window.contentViewController = nil
-    window.close()
+    #expect(toolbar.isVisible)
+    #expect(window.titlebarSeparatorStyle == initialSeparator)
+    #expect(split.splitViewItems.map(\.titlebarSeparatorStyle) == initialItems)
+    #expect(!window.isVisible)
 }

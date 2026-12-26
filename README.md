@@ -50,7 +50,7 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
     - **Fog City** (`#F0EEE9`, default)
     - **Custom** / *Personalizada* (`ColorPicker` + `#HEX` code)
   - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows (automatically enabled on GPUs that support Metal ray tracing).
-- **Siri, App Shortcuts & Spotlight:** Open any of the 220 games directly from Spotlight or the Shortcuts app in English and Brazilian Portuguese (including natural aliases such as *“Paciência de Bruxo”*).
+- **Siri, App Shortcuts & Spotlight:** Open any of the 220 games directly from Spotlight or the Shortcuts app in English and Brazilian Portuguese (including natural aliases such as *“Russian Solitaire”* / *“Paciência Russa”*), and play moves by voice with Siri or the Shortcuts app.
 - **Pro FPS HUD (`⌥⌘F`):** Optional, off-by-default Liquid Glass telemetry pill showing real presented frame rate, GPU frame time in milliseconds, an `RT` badge when Metal Ray Tracing is active, and `Idle` / *Em repouso* when the table is at rest.
 - **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain). The Frisco decks' faces, court artwork, corner rank masks, and Liquid Glass app icon card layers are derived from the same CC0 artwork.
 - **Custom Table Backgrounds:** Procedural metallic table collections (*Lawn*, *Resonance*, *Waves*, *Forbidden Fruit*, *Obsidian*, *Itanhaém*; *Itanhaém* is the default), table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.

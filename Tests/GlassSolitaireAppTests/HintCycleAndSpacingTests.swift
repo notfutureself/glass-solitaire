@@ -218,9 +218,11 @@ import AppKit
 
 @Suite struct CardSpacingCapture {
     @Test @MainActor func renderSpacingComparisonOnDeepSpiderColumns() async throws {
-        let outDir = FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Projects/glass-solitaire-polish", isDirectory: true)
-        try FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+        // Capture files are written only when GLASS_SOLITAIRE_CAPTURE_DIR is set, so normal test runs keep the Projects folder clean.
+        let captureDir = ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_CAPTURE_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
+        if let captureDir {
+            try FileManager.default.createDirectory(at: captureDir, withIntermediateDirectories: true)
+        }
         let (model, dir) = try temporaryModel("spacing-capture")
         defer { try? FileManager.default.removeItem(at: dir) }
         model.selectGame("spider-4")
@@ -261,7 +263,9 @@ import AppKit
                     provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
                   ) else { continue }
             let rep = NSBitmapImageRep(cgImage: image)
-            try rep.representation(using: .png, properties: [:])?.write(to: outDir.appendingPathComponent("spacing-\(spacing.rawValue).png"))
+            if let captureDir {
+                try rep.representation(using: .png, properties: [:])?.write(to: captureDir.appendingPathComponent("spacing-\(spacing.rawValue).png"))
+            }
         }
         model.setCardSpacing(.normal)
     }

@@ -1299,6 +1299,10 @@ final class CardMotionEngine {
             if abs(ya - yb) > 0.5 { return ya < yb }
             return (rank[a] ?? 0) < (rank[b] ?? 0)
         }
+        func restsStrictlyBelow(_ candidate: Int32, _ anchor: Int32) -> Bool {
+            guard let yc = sceneCenter[candidate]?.y, let ya = sceneCenter[anchor]?.y else { return false }
+            return yc > ya + 0.5
+        }
         func inMovingPass(_ card: CardInstance) -> Bool {
             (card.flags & CardInstance.movingPassMask) != 0
         }
@@ -1313,9 +1317,13 @@ final class CardMotionEngine {
             guard let candidate = cards.firstIndex(where: { $0.cardID == candidateID && !inMovingPass($0) }) else { continue }
             let child = cards[candidate]
             // Nearest cascade card above this one in pile order that is in the moving pass.
+            // The child must rest strictly below that card: a vertical cascade offsets each
+            // child downward, while stacked piles (waste, stock, foundations) share one resting
+            // position, so a buried waste card is never lifted over an incoming dealt card.
             var anchorID: Int32?
             for other in cards where other.cardID != candidateID && isCascadeCard(other) {
                 guard inMovingPass(other),
+                      restsStrictlyBelow(candidateID, other.cardID),
                       pileOrder(other.cardID, candidateID),
                       sameColumn(child, other) else { continue }
                 if let current = anchorID, !pileOrder(current, other.cardID) { continue }

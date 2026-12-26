@@ -9,8 +9,8 @@ import Testing
 
 @MainActor
 @Suite struct MetalPhase3Tests {
-    private let outDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Projects/glass-solitaire-metal-phase3", isDirectory: true)
+    // Capture files are written only when GLASS_SOLITAIRE_CAPTURE_DIR is set, so normal test runs keep the Projects folder clean.
+    private let outDir: URL? = ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_CAPTURE_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
 
     private func pixel(_ bytes: [UInt8], width: Int, x: Int, y: Int) -> (r: Int, g: Int, b: Int, a: Int) {
         let i = (y * width + x) * 4
@@ -47,6 +47,7 @@ import Testing
     }
 
     private func savePNG(_ bytes: [UInt8], width: Int, height: Int, name: String) {
+        guard let outDir else { return }
         try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let provider = CGDataProvider(data: Data(bytes) as CFData),

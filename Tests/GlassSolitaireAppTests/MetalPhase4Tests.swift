@@ -10,8 +10,8 @@ import Testing
 
 @MainActor
 @Suite struct MetalPhase4Tests {
-    private let outDir = FileManager.default.homeDirectoryForCurrentUser
-        .appendingPathComponent("Projects/glass-solitaire-metal-phase4", isDirectory: true)
+    // Capture files are written only when GLASS_SOLITAIRE_CAPTURE_DIR is set, so normal test runs keep the Projects folder clean.
+    private let outDir: URL? = ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_CAPTURE_DIR"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
 
     private func pixel(_ bytes: [UInt8], width: Int, x: Int, y: Int) -> (r: Int, g: Int, b: Int, a: Int) {
         let i = (y * width + x) * 4
@@ -49,6 +49,7 @@ import Testing
     }
 
     private func savePNG(_ bytes: [UInt8], width: Int, height: Int, name: String) {
+        guard let outDir else { return }
         try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
               let provider = CGDataProvider(data: Data(bytes) as CFData),
@@ -268,8 +269,11 @@ import Testing
             // Continuous: the edge never gets thinner than at exactly 90 degrees.
             #expect(s.width >= span.width - scale)
         }
-        try? ("scale \(scale) " + widths.joined(separator: " ")).write(
-            to: outDir.appendingPathComponent("flip-edge-widths-\(scale)x.txt"), atomically: true, encoding: .utf8)
+        if let outDir {
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            try? ("scale \(scale) " + widths.joined(separator: " ")).write(
+                to: outDir.appendingPathComponent("flip-edge-widths-\(scale)x.txt"), atomically: true, encoding: .utf8)
+        }
 
         // Flat cards are unchanged: full width at 0 and 180.
         #expect(abs(edgeSpan(try render(0)).width - 86 * scale) <= 3 * scale)
@@ -540,7 +544,10 @@ import Testing
         }
         let mean = total / Double(n)
         let report = String(format: "encode mean %.3f ms, worst %.3f ms, cards %d\n", mean, worst, built.cards.count)
-        try? report.write(to: outDir.appendingPathComponent("encode-budget.txt"), atomically: true, encoding: .utf8)
+        if let outDir {
+            try? FileManager.default.createDirectory(at: outDir, withIntermediateDirectories: true)
+            try? report.write(to: outDir.appendingPathComponent("encode-budget.txt"), atomically: true, encoding: .utf8)
+        }
         // 120 Hz frame budget is 8.33 ms; CPU encoding must stay far below it.
         #expect(mean < 2.0)
         #expect(worst < 8.33)

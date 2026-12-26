@@ -74,7 +74,7 @@ App icon (AppIcon.icon/)
 ------------------------
 The King of Hearts and Jack of Clubs layers (king.png and jack.png) use Byron
 Knoll's vector playing card artwork (CC0 1.0), placed on original Liquid Glass
-card frames. The Itanhaem background layer (bg-itanhaem.png) and the Liquid
+card frames. The Itanhaém background layer (bg-itanhaem.png) and the Liquid
 Glass treatment are original artwork made for this app.
 
 
