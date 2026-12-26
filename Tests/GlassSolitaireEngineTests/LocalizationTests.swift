@@ -12,7 +12,10 @@ import Testing
     #expect(StringCatalog.table(.en)["about.cards"]?.contains("Byron Knoll") == true)
     #expect(StringCatalog.table(.en)["about.sounds"]?.contains("Kenney") == true)
     #expect(StringCatalog.table(.ptBR)["about.sounds"]?.contains("Kenney") == true)
-    #expect(StringCatalog.table(.en)["about.ai"]?.contains("grok-4.7") == true)
+    #expect(StringCatalog.table(.en)["about.ai"]?.contains("Gael (Grok Bot)") == true)
+    #expect(StringCatalog.table(.ptBR)["about.ai"]?.contains("Gael (Grok Bot)") == true)
+    #expect(StringCatalog.table(.en)["about.ai"]?.contains("grok-4.7") == false)
+    #expect(StringCatalog.table(.ptBR)["about.ai"]?.contains("grok-4.7") == false)
     #expect(GameStore.folderName == "Glass Solitaire")
 }
 

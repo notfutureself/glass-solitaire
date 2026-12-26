@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "1.0.2"
+    static let currentID = "1.1.0"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -33,16 +33,18 @@ struct WhatsNewItem: Identifiable {
     let tint: Color
 }
 
-/// Apple-style What's New sheet: app icon, title, four feature rows, and two buttons.
+/// Apple-style What's New sheet: app icon, title, feature rows, and two buttons.
 struct WhatsNewSheet: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
 
     private let items: [WhatsNewItem] = [
-        WhatsNewItem(id: "gamemode", symbol: "headphones", tint: .pink),
-        WhatsNewItem(id: "search", symbol: "magnifyingglass", tint: .blue),
-        WhatsNewItem(id: "diagnostics", symbol: "stethoscope", tint: .teal)
+        WhatsNewItem(id: "look", symbol: "sparkles", tint: .orange),
+        WhatsNewItem(id: "shortcuts", symbol: "mic.fill", tint: .pink),
+        WhatsNewItem(id: "fpshud", symbol: "speedometer", tint: .teal),
+        WhatsNewItem(id: "storage", symbol: "icloud", tint: .blue),
+        WhatsNewItem(id: "polish", symbol: "checkmark.seal", tint: .purple)
     ]
 
     /// The Glass Solitaire icon. Inside the app bundle this is the application icon; a test host has none,
@@ -69,10 +71,10 @@ struct WhatsNewSheet: View {
                     .font(.largeTitle.weight(.bold))
                     .multilineTextAlignment(.center)
             }
-            .padding(.top, 32)
-            .padding(.bottom, 26)
+            .padding(.top, 26)
+            .padding(.bottom, 20)
 
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 15) {
                 ForEach(items) { item in
                     HStack(alignment: .center, spacing: 16) {
                         Image(systemName: item.symbol)
@@ -115,6 +117,6 @@ struct WhatsNewSheet: View {
             .padding(.horizontal, 24)
             .padding(.bottom, 20)
         }
-        .frame(width: 560, height: 560)
+        .frame(width: 560, height: 640)
     }
 }
