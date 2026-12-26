@@ -85,13 +85,13 @@ struct AppIntentsStage3Tests {
         let pt = try #require(Bundle.main.path(forResource: "pt-BR", ofType: "lproj").flatMap(Bundle.init(path:)))
         let en = try #require(Bundle.main.path(forResource: "en", ofType: "lproj").flatMap(Bundle.init(path:)))
         #expect(pt.localizedString(forKey: "#!SET#!_Play ${target} in ${applicationName}[0]", value: nil, table: "AppShortcuts") == "Jogar ${target} no ${applicationName}")
-        #expect(pt.localizedString(forKey: "#!SET#!_Play a move in ${applicationName}[2]", value: nil, table: "AppShortcuts") == "Paciência de bruxo no ${applicationName}")
+        #expect(pt.localizedString(forKey: "#!SET#!_Play a move in ${applicationName}[2]", value: nil, table: "AppShortcuts") == "Paciência de Bruxo no ${applicationName}")
         #expect(pt.localizedString(forKey: "#!SET#!_Continue my game in ${applicationName}[0]", value: nil, table: "AppShortcuts") == "Continuar meu jogo no ${applicationName}")
         #expect(pt.localizedString(forKey: "#!SET#!_New deal in ${applicationName}[0]", value: nil, table: "AppShortcuts") == "Nova distribuição no ${applicationName}")
         #expect(en.localizedString(forKey: "#!SET#!_Play ${target} in ${applicationName}[0]", value: nil, table: "AppShortcuts") == "Play ${target} in ${applicationName}")
         #expect(pt.localizedString(forKey: "Play a Move", value: nil, table: "Localizable") == "Paciência de Bruxo")
-        #expect(pt.localizedString(forKey: "Continue Game", value: nil, table: "Localizable") == "Continuar Jogo")
-        #expect(pt.localizedString(forKey: "New Deal", value: nil, table: "Localizable") == "Nova Distribuição")
+        #expect(pt.localizedString(forKey: "Continue Game", value: nil, table: "Localizable") == "Continuar jogo")
+        #expect(pt.localizedString(forKey: "New Deal", value: nil, table: "Localizable") == "Nova distribuição")
     }
 
     @Test func openGameIntentSwitchesToTheRequestedGame() async throws {

@@ -228,7 +228,7 @@ struct PlayMoveByVoiceIntent: AppIntent {
 
 /// Draws from the stock, the same as clicking the stock.
 struct DrawFromStockIntent: AppIntent {
-    static let title: LocalizedStringResource = "Draw from Stock"
+    static let title: LocalizedStringResource = "Deal from Stock"
     static let description = IntentDescription("Draws from the stock, or turns the waste when the stock is empty.")
     static let supportedModes: IntentModes = .foreground(.immediate)
 

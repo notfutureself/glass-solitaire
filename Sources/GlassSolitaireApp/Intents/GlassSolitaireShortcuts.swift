@@ -50,7 +50,7 @@ struct GlassSolitaireShortcuts: AppShortcutsProvider {
                 "Draw in \(.applicationName)",
                 "Deal from the stock in \(.applicationName)",
             ],
-            shortTitle: "Draw from Stock",
+            shortTitle: "Deal from Stock",
             systemImageName: "square.stack.fill"
         )
         AppShortcut(

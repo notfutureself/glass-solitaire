@@ -63,7 +63,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continuar Jogo"
+            "value": "Continuar jogo"
           }
         }
       }
@@ -84,18 +84,18 @@
         }
       }
     },
-    "Draw from Stock": {
+    "Deal from Stock": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draw from Stock"
+            "value": "Deal from Stock"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comprar do Monte"
+            "value": "Comprar do monte"
           }
         }
       }
@@ -175,7 +175,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nova Distribuição"
+            "value": "Nova distribuição"
           }
         }
       }
@@ -223,7 +223,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Abrir Jogo"
+            "value": "Abrir jogo"
           }
         }
       }
@@ -351,7 +351,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refazer Jogada"
+            "value": "Refazer jogada"
           }
         }
       }
@@ -383,7 +383,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mostrar Dica"
+            "value": "Mostrar dica"
           }
         }
       }
@@ -415,7 +415,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jogo de Paciência"
+            "value": "Jogo de paciência"
           }
         }
       }
@@ -559,7 +559,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desfazer Jogada"
+            "value": "Desfazer jogada"
           }
         }
       }
