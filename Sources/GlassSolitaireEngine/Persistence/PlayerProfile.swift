@@ -51,11 +51,11 @@ public enum CardSpacing: String, Codable, Equatable, Sendable, CaseIterable {
 
 /// Internal light color of the Frisco Liquid Glass deck.
 public enum FriscoGlowColor: String, Codable, Equatable, Sendable, CaseIterable {
-    /// Warm sunlit yellow (default, #F5DF4D).
+    /// Warm sunlit yellow (#F5DF4D).
     case goldenGate
     /// Soft sea-glass cyan (#87CED2).
     case theBay
-    /// Frosted pearl white (#F0EEE9).
+    /// Frosted pearl white (default, #F0EEE9).
     case fogCity
     /// User-chosen custom hex / ColorPicker color.
     case custom
@@ -74,7 +74,7 @@ public enum FriscoGlowColor: String, Codable, Equatable, Sendable, CaseIterable 
         case "custom":
             self = .custom
         default:
-            self = .goldenGate
+            self = .fogCity
         }
     }
 
@@ -249,7 +249,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         automaticHints: Bool = true,
         automaticSolver: Bool = false,
         cardSpacing: CardSpacing = .relaxed,
-        friscoGlow: FriscoGlowColor = .goldenGate,
+        friscoGlow: FriscoGlowColor = .fogCity,
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
         friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
         customTableBackground: String? = nil,
@@ -335,7 +335,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         let rawCardset = try container.decodeIfPresent(String.self, forKey: .cardsetID) ?? AppearanceID.defaultCardset
         cardsetID = AppearanceID.migrateLegacyCardsetID(rawCardset)
-        tableID = try container.decodeIfPresent(String.self, forKey: .tableID) ?? AppearanceID.defaultTable
+        // A saved profile without a table predates this key and was shown on the earlier default.
+        tableID = try container.decodeIfPresent(String.self, forKey: .tableID) ?? AppearanceID.previousDefaultTable
         soundEnabled = try container.decodeIfPresent(Bool.self, forKey: .soundEnabled) ?? true
         soundSet = (try? container.decodeIfPresent(CardSoundSet.self, forKey: .soundSet)) ?? .deck
         soundSettings = (try? container.decodeIfPresent(SoundSettings.self, forKey: .soundSettings)) ?? SoundSettings()
@@ -346,7 +347,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         cardSpacing = (try? container.decodeIfPresent(CardSpacing.self, forKey: .cardSpacing)) ?? .relaxed
         let decodedGlow = (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .friscoGlow))
             ?? (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .legacySanFranciscoGlow))
-        friscoGlow = decodedGlow ?? .goldenGate
+        friscoGlow = decodedGlow ?? .fogCity
         let decodedHex = (try? container.decodeIfPresent(String.self, forKey: .friscoCustomGlowHex))
             ?? (try? container.decodeIfPresent(String.self, forKey: .legacySanFranciscoCustomGlowHex))
             ?? nil

@@ -1016,7 +1016,7 @@ import Testing
     @Test func freshProfileDefaultsToFriscoClassicCardset() throws {
         #expect(AppearanceID.defaultCardset == AppearanceID.friscoClassic)
         #expect(PlayerProfile().cardsetID == AppearanceID.friscoClassic)
-        #expect(PlayerProfile().friscoGlow == .goldenGate)
+        #expect(PlayerProfile().friscoGlow == .fogCity)
         #expect(PlayerProfile().friscoRayTracing == PlayerProfile.defaultRayTracingEnabled)
         // A saved legacy procedural deck preference migrates to the default Frisco deck.
         let savedBuiltin = #"{"cardsetID":"builtin"}"#

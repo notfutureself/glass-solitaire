@@ -129,7 +129,7 @@ struct LocalDataStage2AppTests {
         #expect(fresh.stats.isEmpty)
         #expect(fresh.dealNumbers.isEmpty)
         #expect(fresh.tableID == AppearanceID.defaultTable)
-        #expect(fresh.friscoGlow == .goldenGate)
+        #expect(fresh.friscoGlow == .fogCity)
         #expect(fresh.customTableBackground == nil)
         #expect(UUID(uuidString: fresh.installId) != nil)
         #expect(fresh.installId != originalInstall)
@@ -141,7 +141,7 @@ struct LocalDataStage2AppTests {
 
         #expect(model.profile.favorites.isEmpty)
         #expect(model.profile.stats.isEmpty)
-        #expect(model.theme == .lawn)
+        #expect(model.theme == .itanhaem)
         #expect(model.game.metadata.id == "klondike")
         #expect(model.elapsed == 0)
         #expect(model.searchText.isEmpty)
@@ -151,7 +151,7 @@ struct LocalDataStage2AppTests {
         // Later saves keep the fresh state; nothing old comes back after relaunch.
         model.persist()
         let relaunched = AppModel(storeDirectory: f.dir, defaults: f.defaults)
-        #expect(relaunched.theme == .lawn)
+        #expect(relaunched.theme == .itanhaem)
         #expect(relaunched.profile.favorites.isEmpty)
         #expect(relaunched.profile.stats.isEmpty)
         #expect(relaunched.profile.installId == fresh.installId)

@@ -16,12 +16,12 @@ struct FriscoRayTracingSettingsTests {
         return dir
     }
 
-    @Test("Glow presets carry the specified colors and names, Golden Gate is the default")
+    @Test("Glow presets carry the specified colors and names, Fog City is the default")
     func glowPresets() throws {
         #expect(FriscoGlowColor.allCases == [.goldenGate, .theBay, .fogCity, .custom])
         let profile = PlayerProfile()
         #expect(profile.cardsetID == AppearanceID.friscoClassic)
-        #expect(profile.friscoGlow == .goldenGate)
+        #expect(profile.friscoGlow == .fogCity)
         #expect(profile.friscoCustomGlowHex == FriscoGlowColor.defaultCustomHex)
         #expect(profile.friscoRayTracing == PlayerProfile.defaultRayTracingEnabled)
 
@@ -74,7 +74,7 @@ struct FriscoRayTracingSettingsTests {
         let legacy = Data("{}".utf8)
         let old = try JSONDecoder().decode(PlayerProfile.self, from: legacy)
         #expect(old.cardsetID == AppearanceID.friscoClassic)
-        #expect(old.friscoGlow == .goldenGate)
+        #expect(old.friscoGlow == .fogCity)
         #expect(old.friscoCustomGlowHex == FriscoGlowColor.defaultCustomHex)
         #expect(old.friscoRayTracing == PlayerProfile.defaultRayTracingEnabled)
 

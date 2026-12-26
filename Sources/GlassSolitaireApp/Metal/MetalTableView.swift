@@ -124,7 +124,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
     private(set) var snapshotLayer: CALayer?
     private var displayLink: CAMetalDisplayLink?
     private(set) var scheduler = MetalFrameScheduler()
-    private var theme: FeltTheme = .lawn
+    private var theme: FeltTheme = .itanhaem
     private var tile: NSImage?
     private var tileScale: TileScale = .tile
     private var transactionUntil: CFTimeInterval = 0

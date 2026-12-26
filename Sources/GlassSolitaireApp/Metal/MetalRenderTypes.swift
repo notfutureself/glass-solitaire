@@ -294,8 +294,8 @@ struct DealCardPlan: Equatable, Sendable {
 /// Snapshot of the table's instanced Metal geometry, in canvas coordinates (top-left origin).
 /// Frisco Liquid Glass look for one frame: internal light colors (linear RGB) and ray tracing.
 struct GlassAppearance: Equatable, Sendable {
-    var glowCoreLinear: SIMD3<Float> = GlassAppearance.linear(FriscoGlowColor.goldenGate.coreSRGB)
-    var glowHighlightLinear: SIMD3<Float> = GlassAppearance.linear(FriscoGlowColor.goldenGate.highlightSRGB)
+    var glowCoreLinear: SIMD3<Float> = GlassAppearance.linear(FriscoGlowColor.fogCity.coreSRGB)
+    var glowHighlightLinear: SIMD3<Float> = GlassAppearance.linear(FriscoGlowColor.fogCity.highlightSRGB)
     var rayTracing: Bool = true
     /// True for Frisco Classic & Monochrome: suits, numbers and artwork sit ON TOP
     /// of the frosted glass in glossy onyx / colored Liquid Glass. False for 3 (Etched / Gravado),

@@ -45,13 +45,13 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
   - **Frisco — Monochrome** / *Frisco — Monocromático*
   - **Frisco — Etched** / *Frisco — Gravado*
   - Real-time frosted glass refraction (Dual Kawase blur), corner indices, and configurable **Internal Light** presets:
-    - **Golden Gate** (`#F5DF4D`, default)
+    - **Golden Gate** (`#F5DF4D`)
     - **The Bay** (`#87CED2`)
-    - **Fog City** (`#F0EEE9`)
+    - **Fog City** (`#F0EEE9`, default)
     - **Custom** / *Personalizada* (`ColorPicker` + `#HEX` code)
   - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows (automatically enabled on GPUs that support Metal ray tracing).
 - **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain). The Frisco decks' faces, court artwork, and corner rank masks are derived from the same CC0 artwork.
-- **Custom Table Backgrounds:** Procedural metallic table collections (*Lawn*, *Resonance*, *Waves*, *Forbidden Fruit*, *Obsidian*, *Itanhaém*), table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
+- **Custom Table Backgrounds:** Procedural metallic table collections (*Lawn*, *Resonance*, *Waves*, *Forbidden Fruit*, *Obsidian*, *Itanhaém*; *Itanhaém* is the default), table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
 - **CC0 Sound Engine:** Bundled *Deck* and *Casino* card sound packs, per-event customization, victory fanfares, and reversed-undo audio.
 - **On-Device Winnability Solver & Hints:** Deterministic deals, cycling hints (`H`), move history with JSON export, and background solvability checks (`⌥⌘C`).
 - **Apple Native Experience:** 0% idle GPU usage (renders on demand up to 120 Hz on ProMotion displays), native Liquid Glass toolbar & sidebar, full Apple HIG keyboard shortcut symbols (`⌘ ⇧ ⌥ ⌃ ␣`), and VoiceOver accessibility.

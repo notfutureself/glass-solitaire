@@ -39,7 +39,11 @@ public enum AppearanceID {
             return id
         }
     }
-    public static let defaultTable = "felt.lawn"
+    /// Default table for fresh installs, reset, and "Erase Local Data…": the Itanhaém collection.
+    public static let defaultTable = "felt.itanhaem"
+    /// Table written as the default by earlier builds. A profile that still holds it may carry
+    /// a felt chosen in the old UserDefaults keys, so the one-time legacy migration checks it.
+    public static let previousDefaultTable = "felt.lawn"
 
     public static func felt(_ rawValue: String) -> String { "felt.\(rawValue)" }
 

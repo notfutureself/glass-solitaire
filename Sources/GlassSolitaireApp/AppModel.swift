@@ -420,6 +420,9 @@ final class AppModel {
         self.classicDeckURL = classicDeckURL
         let friscoDeckURL = FriscoDeck.locate()
         self.friscoDeckURL = friscoDeckURL
+        let profileFileExisted = FileManager.default.fileExists(
+            atPath: store.directory.appendingPathComponent(GameStore.profileFileName).path
+        )
         var loaded: PlayerProfile
         do {
             loaded = try store.loadProfile()
@@ -436,8 +439,14 @@ final class AppModel {
             ? (LegacyThemeDefaults.storedFeltRawValue(in: self.defaults) ?? "")
             : (loaded.lastFeltID ?? "")
         let savedTheme = FeltTheme(persistedRawValue: savedThemeRaw) ?? .lawn
-        if loaded.tableID == AppearanceID.defaultTable, savedTheme != .lawn {
+        // Earlier builds saved the old default table (Lawn) until the felt moved into the profile,
+        // so that value may still stand for a felt kept only in the legacy UserDefaults keys.
+        if loaded.tableID == AppearanceID.previousDefaultTable, savedTheme != .lawn {
             loaded.tableID = AppearanceID.felt(savedTheme.rawValue)
+        } else if legacyThemePresent, !profileFileExisted,
+                  let legacyTheme = FeltTheme(persistedRawValue: savedThemeRaw) {
+            // No profile yet, only a felt saved by an earlier build: that choice wins over the default.
+            loaded.tableID = AppearanceID.felt(legacyTheme.rawValue)
         }
         if loaded.cardsetID == AppearanceID.builtinCardset {
             // The procedural deck is no longer offered; older profiles move to the default deck.
@@ -3480,13 +3489,13 @@ final class AppModel {
         fresh.cardsetID = Self.defaultCardsetForFreshInstall(
             fresh.cardsetID, classicDeckURL: classicDeckURL, friscoDeckURL: friscoDeckURL
         )
-        fresh.lastFeltID = FeltTheme.lawn.rawValue
+        fresh.lastFeltID = Self.felt(in: fresh.tableID)?.rawValue ?? FeltTheme.itanhaem.rawValue
         if (try? store.saveProfile(fresh)) != nil, let reloaded = try? store.loadProfile() {
             profile = reloaded
         } else {
             profile = fresh
         }
-        theme = .lawn
+        theme = Self.felt(in: profile.tableID) ?? .itanhaem
         sounds.enabled = profile.soundEnabled
         sounds.select(pack: profile.soundSet)
         sounds.settings = profile.soundSettings

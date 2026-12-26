@@ -7,7 +7,7 @@ import Testing
     let profile = try JSONDecoder().decode(PlayerProfile.self, from: Data(older.utf8))
     #expect(profile.cardsetID == AppearanceID.defaultCardset)
     #expect(PlayerProfile().cardsetID == AppearanceID.friscoClassic)
-    #expect(profile.tableID == AppearanceID.defaultTable)
+    #expect(profile.tableID == AppearanceID.previousDefaultTable)
     #expect(profile.soundEnabled)
     #expect(profile.soundSet == .deck)
     #expect(profile.language == .system)
