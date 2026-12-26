@@ -676,7 +676,7 @@ final class MetalTableRenderer {
 
     /// Groups cards into non-overlapping depth layers while strictly preserving painter's-algorithm
     /// overlap order, so each card in a cascade refracts the actual card rendered underneath it.
-    private static func partitionDepthLayers(_ cards: [CardInstance], maxLayers: Int = 14) -> [[CardInstance]] {
+    static func partitionDepthLayers(_ cards: [CardInstance], maxLayers: Int = 32) -> [[CardInstance]] {
         guard !cards.isEmpty else { return [] }
         struct Box {
             var minX: Float
@@ -949,8 +949,8 @@ final class MetalTableRenderer {
         // Always preserve full depth layers for both stationary and moving cards so every card
         // in a resting OR dragged cascade refracts the actual card beneath it live on every frame,
         // with zero post-drop transparency snap or settle delay.
-        let layers = reuseStationary ? [] : Self.partitionDepthLayers(stationaryScratch, maxLayers: 14)
-        let movingLayers = Self.partitionDepthLayers(movingScratch, maxLayers: 14)
+        let layers = reuseStationary ? [] : Self.partitionDepthLayers(stationaryScratch)
+        let movingLayers = Self.partitionDepthLayers(movingScratch)
         let stride = MemoryLayout<CardInstance>.stride
         let totalCount = stationaryScratch.count + movingScratch.count
         guard let frameBuffer = acquireCardInstanceBuffer(bytes: totalCount * stride) else { return }

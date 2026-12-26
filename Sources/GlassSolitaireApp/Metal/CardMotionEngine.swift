@@ -1278,45 +1278,75 @@ final class CardMotionEngine {
                 && rank[card.cardID] != nil
                 && !isDealCard(card.cardID)
         }
-        func overlaps(_ a: CardInstance, _ b: CardInstance) -> Bool {
-            let hw = (a.size.x * max(a.scaleX, 0.05) + b.size.x * max(b.scaleX, 0.05)) * 0.5
-            let hh = (a.size.y * max(a.scaleY, 0.05) + b.size.y * max(b.scaleY, 0.05)) * 0.5
-            return abs(a.center.x - b.center.x) < hw && abs(a.center.y - b.center.y) < hh
-        }
         // Same cascade: the scene lays both cards out in one column (same scene x), so a card
         // flying across another column never lifts that column's resting cards.
         func sameColumn(_ a: CardInstance, _ b: CardInstance) -> Bool {
             guard let ca = sceneCenter[a.cardID], let cb = sceneCenter[b.cardID] else { return false }
             return abs(ca.x - cb.x) < a.size.x * 0.45
         }
+        // Pile order inside a column. Layout z follows the pile, but a card the model still marks
+        // flying sorts into the flight band, after cards of the same pile that already landed, so
+        // scene order alone can put a landed child before its flying parent. Down the column the
+        // scene y grows, and a flight offset moves a whole cascade together, so order by scene y
+        // and fall back to scene order for cards that share a y (stacked piles).
+        func pileOrder(_ a: Int32, _ b: Int32) -> Bool {
+            let ya = sceneCenter[a]?.y ?? 0
+            let yb = sceneCenter[b]?.y ?? 0
+            if abs(ya - yb) > 0.5 { return ya < yb }
+            return (rank[a] ?? 0) < (rank[b] ?? 0)
+        }
+        func inMovingPass(_ card: CardInstance) -> Bool {
+            (card.flags & CardInstance.movingPassMask) != 0
+        }
         // Work by card identity: indices shift as landed children are moved.
+        // Current overlap is deliberately not required: during a rapid undo/redo the cards above
+        // are still far from the column while the cards below have already settled there, and a
+        // settled child must still be drawn above its parents once they fly back over it.
         let candidates = cards.filter { card in
-            isCascadeCard(card) && (card.flags & CardInstance.movingPassMask) == 0
-        }.map(\.cardID).sorted { (rank[$0] ?? 0) < (rank[$1] ?? 0) }
+            isCascadeCard(card) && !inMovingPass(card)
+        }.map(\.cardID).sorted(by: pileOrder)
         for candidateID in candidates {
-            guard let candidate = cards.firstIndex(where: { $0.cardID == candidateID && ($0.flags & CardInstance.movingPassMask) == 0 }) else { continue }
+            guard let candidate = cards.firstIndex(where: { $0.cardID == candidateID && !inMovingPass($0) }) else { continue }
             let child = cards[candidate]
-            guard let childRank = rank[child.cardID] else { continue }
-            // Nearest cascade card above this one (largest scene rank below the child's) that is
-            // still in the moving pass and overlaps it.
+            // Nearest cascade card above this one in pile order that is in the moving pass.
             var anchorID: Int32?
-            var anchorRank = -1
             for other in cards where other.cardID != candidateID && isCascadeCard(other) {
-                guard (other.flags & CardInstance.movingPassMask) != 0,
-                      let otherRank = rank[other.cardID], otherRank < childRank, otherRank > anchorRank,
-                      sameColumn(child, other), overlaps(child, other) else { continue }
+                guard inMovingPass(other),
+                      pileOrder(other.cardID, candidateID),
+                      sameColumn(child, other) else { continue }
+                if let current = anchorID, !pileOrder(current, other.cardID) { continue }
                 anchorID = other.cardID
-                anchorRank = otherRank
             }
             guard let anchorID else { continue }
             var lifted = child
             lifted.flags |= CardInstance.flagDrawWithMoving
             cards.remove(at: candidate)
-            guard let anchorNow = cards.firstIndex(where: { $0.cardID == anchorID && ($0.flags & CardInstance.movingPassMask) != 0 }) else {
+            guard let anchorNow = cards.firstIndex(where: { $0.cardID == anchorID && inMovingPass($0) }) else {
                 cards.insert(child, at: min(candidate, cards.count))
                 continue
             }
             cards.insert(lifted, at: anchorNow + 1)
+        }
+        // Moving-pass cards of one column can still be out of pile order when the scene sorted a
+        // landed-but-still-travelling child before its flying parent. Put each column's moving-pass
+        // cards back into pile order within the slots they already occupy.
+        var columns: [[Int]] = []
+        var columnX: [Float] = []
+        for (index, card) in cards.enumerated() where isCascadeCard(card) && inMovingPass(card) {
+            guard let x = sceneCenter[card.cardID]?.x else { continue }
+            if let ci = columnX.firstIndex(where: { abs($0 - x) < card.size.x * 0.45 }) {
+                columns[ci].append(index)
+            } else {
+                columnX.append(x)
+                columns.append([index])
+            }
+        }
+        for slots in columns where slots.count > 1 {
+            let members = slots.map { cards[$0] }
+            let sorted = members.sorted { pileOrder($0.cardID, $1.cardID) }
+            for (slot, card) in zip(slots.sorted(), sorted) {
+                cards[slot] = card
+            }
         }
     }
 
