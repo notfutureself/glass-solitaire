@@ -45,7 +45,7 @@ Recording: when a sidebar or automatic solver check ends `winnable`, and when th
 Merge rule for one `(game_id, deal_number)`: a verified record beats an unverified one. With the same verification, a known shorter `move_count` wins, and a known count beats a missing one. Otherwise the stored record stays.
 
 - Export writes a standalone copy with `VACUUM INTO` into the app temporary directory, removes `last_import` from the copy, and sets its journal mode to `DELETE`, so no WAL file is needed. The finished bytes are then written into the file chosen in the save panel. Under the App Sandbox, SQLite cannot create journal siblings beside a file in Downloads, and writing there directly left a 0-byte export.
-- Import copies the chosen file into the app temporary directory and reads that copy, so SQLite never opens siblings beside the player's file.
+- Import copies the chosen file into the app temporary directory and reads that copy, so SQLite never opens siblings beside the player's file. Before reading, it refuses a file that is not a regular file or is larger than `SolverDealDatabase.maxImportBytes` (64 MB), so an oversized file is never loaded into memory.
 - Import opens the chosen file read-only. It rejects a file that is not SQLite or fails `PRAGMA quick_check` (`notADatabase`), a SQLite file without the two tables or the format marker (`notSolverDeals`), and another `schema_version` (`unsupportedSchema`). Valid rows merge in one transaction and the result is a `ReconciliationSummary(added, updated, unchanged, total)`.
 - Imported verified deals for games in `SolvableDealGames` are also added to the local solvable-deal lists, so New Solvable Deal can use them.
 

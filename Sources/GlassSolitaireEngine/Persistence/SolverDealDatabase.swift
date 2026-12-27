@@ -181,16 +181,31 @@ public final class SolverDealDatabase: @unchecked Sendable {
         }
     }
 
+    /// Largest solver-deal export the app imports. Real exports are a few hundred kilobytes.
+    public static let maxImportBytes = 64 * 1024 * 1024
+
     /// Copies `source` into this app's temporary directory and reads that copy.
     /// SQLite then never looks for `-wal` or `-shm` siblings beside the file the player chose.
     public static func readExportCopyingIntoTemporaryDirectory(_ source: URL) throws -> [SolverDealRecord] {
         let fm = FileManager.default
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
+        // Refuse an oversized file before reading it into memory. A real export is well
+        // under a megabyte; attributesOfItem does not follow symlinks, so measure the target.
+        let measured = source.resolvingSymlinksInPath()
+        guard let attributes = try? fm.attributesOfItem(atPath: measured.path),
+              (attributes[.type] as? FileAttributeType) == .typeRegular,
+              let size = (attributes[.size] as? NSNumber)?.int64Value,
+              size <= Int64(maxImportBytes) else {
+            throw SolverDealStoreError.notADatabase
+        }
         let data: Data
         do {
             data = try Data(contentsOf: source)
         } catch {
+            throw SolverDealStoreError.notADatabase
+        }
+        guard data.count <= maxImportBytes else {
             throw SolverDealStoreError.notADatabase
         }
         let temp = fm.temporaryDirectory.appendingPathComponent("glass-solitaire-import-\(UUID().uuidString).sqlite")

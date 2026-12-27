@@ -78,5 +78,28 @@ import Testing
         let golf = try #require(records.first { $0.gameID == "golf" && $0.dealNumber == 35 })
         #expect(golf.verified && golf.moveCount == 40)
     }
+
+    @Test func importRefusesAnOversizedFileBeforeReadingIt() throws {
+        let dir = try Self.tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let source = SolverDealDatabase(directory: dir.appendingPathComponent("source"))
+        try source.record(Self.deal("klondike", 4, moves: 120, verified: true))
+        let export = dir.appendingPathComponent("shared.sqlite")
+        try source.export(to: export)
+        // A normal export still imports.
+        #expect(try SolverDealDatabase.readExportCopyingIntoTemporaryDirectory(export).count == 1)
+        // Pad a copy past the import limit: it is refused as unreadable.
+        let big = dir.appendingPathComponent("big.sqlite")
+        var data = try Data(contentsOf: export)
+        data.append(Data(count: SolverDealDatabase.maxImportBytes + 1 - data.count))
+        try data.write(to: big)
+        #expect(throws: SolverDealStoreError.notADatabase) {
+            try SolverDealDatabase.readExportCopyingIntoTemporaryDirectory(big)
+        }
+        // A folder is not a database either.
+        #expect(throws: SolverDealStoreError.notADatabase) {
+            try SolverDealDatabase.readExportCopyingIntoTemporaryDirectory(dir)
+        }
+    }
 }
 

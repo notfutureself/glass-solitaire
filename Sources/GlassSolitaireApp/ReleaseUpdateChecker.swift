@@ -52,6 +52,12 @@ final class ReleaseUpdateChecker {
     }
 
     static let liveFetch: UpdateFetcher = { request in
+        #if APP_STORE
+        // Mac App Store builds never reach GitHub: the store updates the app. The network
+        // request is compiled out, so the Release-MAS binary carries no URLSession call.
+        _ = request
+        throw URLError(.unsupportedURL)
+        #else
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 20
@@ -61,6 +67,7 @@ final class ReleaseUpdateChecker {
         let (data, response) = try await session.data(for: request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         return UpdateHTTPResponse(statusCode: status, data: data)
+        #endif
     }
 
     static func makeRequest(version: String) -> URLRequest {

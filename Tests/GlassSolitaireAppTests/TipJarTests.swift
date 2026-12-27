@@ -110,6 +110,11 @@ import Foundation
         let privacy = try Self.source("Resources/PrivacyInfo.xcprivacy")
         #expect(privacy.contains("NSPrivacyAccessedAPICategoryUserDefaults") && privacy.contains("CA92.1"))
         #expect(privacy.contains("NSPrivacyAccessedAPICategoryFileTimestamp") && privacy.contains("C617.1"))
+        // Files the player picks (background image, solver-deal import) are user-granted files.
+        #expect(privacy.contains("3B52.1"))
+        // The Mac App Store build compiles out the GitHub update request.
+        let checker = try Self.source("Sources/GlassSolitaireApp/ReleaseUpdateChecker.swift")
+        #expect(checker.contains("#if APP_STORE\n        // Mac App Store builds never reach GitHub"))
 
         let policy = try Self.source("PRIVACY.md")
         #expect(policy.contains("Política de Privacidade"))
