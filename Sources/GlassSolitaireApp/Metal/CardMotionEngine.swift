@@ -1282,8 +1282,16 @@ final class CardMotionEngine {
         // cards flying to/from another pile (e.g. a foundation above a tableau column) never lift
         // unrelated stationary cards. Fall back to column X only for synthetic test scenes.
         func sameColumn(_ a: CardInstance, _ b: CardInstance) -> Bool {
-            if let pa = scene.cardPiles[a.cardID], let pb = scene.cardPiles[b.cardID] {
+            let pa = scene.cardPiles[a.cardID]
+            let pb = scene.cardPiles[b.cardID]
+            if let pa, let pb {
                 return pa == pb
+            }
+            // A live scene records pile IDs. If only one card has one, the other is not a
+            // cascade neighbor: matching by X would lift the tableau card sitting under the
+            // waste whenever a stock draw flies onto the waste.
+            if !scene.cardPiles.isEmpty {
+                return false
             }
             guard let ca = sceneCenter[a.cardID], let cb = sceneCenter[b.cardID] else { return false }
             return abs(ca.x - cb.x) < a.size.x * 0.45

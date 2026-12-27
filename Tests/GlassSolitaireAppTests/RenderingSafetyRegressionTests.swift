@@ -37,10 +37,9 @@ struct RenderingSafetyRegressionTests {
 
     @Test("Ray tracing capability gating default matches hardware support")
     func rayTracingDefaultMatchesHardware() {
-        let expected = MTLCreateSystemDefaultDevice()?.supportsRaytracing ?? false
-        #expect(PlayerProfile.defaultRayTracingEnabled == expected)
+        #expect(PlayerProfile.defaultRayTracingEnabled == false)
         let fresh = PlayerProfile()
-        #expect(fresh.friscoRayTracing == expected)
+        #expect(fresh.friscoRayTracing == false)
     }
 
     @Test("Deal plan cache returns deterministic plan for same serial and gameID and invalidates on change")

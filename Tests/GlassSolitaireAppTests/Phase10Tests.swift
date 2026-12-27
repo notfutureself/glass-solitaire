@@ -96,20 +96,20 @@ import GlassSolitaireEngine
     }
 
     let button = try #require(findSidebarButton(in: window))
-    #expect(TableColumnSpan.sidebarIsHidden(in: window) == false)
+    #expect(sidebarTabsVisible(in: window) == true)
     // A real mouse click. `performClick` leaves this helper unable to run the next window test.
     clickSidebarButton(button, in: window)
     try await waitForSidebar(window, hidden: true)
     try await waitForModelSidebar(model, hidden: true)
     #expect(model.sidebarIsHidden)
-    #expect(TableColumnSpan.sidebarIsHidden(in: window) == true)
+    #expect(sidebarTabsVisible(in: window) == false)
 
     let again = try #require(findSidebarButton(in: window))
     clickSidebarButton(again, in: window)
     try await waitForSidebar(window, hidden: false)
     try await waitForModelSidebar(model, hidden: false)
     #expect(model.sidebarIsHidden == false)
-    #expect(TableColumnSpan.sidebarIsHidden(in: window) == false)
+    #expect(sidebarTabsVisible(in: window) == true)
     #expect(MenuCatalog.shortcut(for: .toggleSidebar)?.signature == "ctrl-cmd-s")
 }
 
@@ -157,8 +157,7 @@ private func plantedRussianAce() throws -> PlayableGame {
 
 @MainActor
 private func clickSidebarButton(_ button: NSView, in window: NSWindow) {
-    let local = NSPoint(x: button.bounds.midX, y: button.bounds.midY)
-    let location = button.convert(local, to: nil)
+    let location = sidebarButtonPoint(in: button)
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         guard let event = NSEvent.mouseEvent(
             with: type,
@@ -177,8 +176,16 @@ private func clickSidebarButton(_ button: NSView, in window: NSWindow) {
 
 @MainActor
 private func findSidebarButton(in window: NSWindow) -> NSView? {
-    // Review 25g: the sidebar button is the system toggle in the window toolbar.
-    systemSidebarToggle(in: window)
+    // Since v1.1.1 the sidebar button is the round button at the bottom left, in front of
+    // the status pill. Both sit over the table.statusPill hit marker.
+    bottomLeadingControlsMarker(in: window)
+}
+
+/// Center of the round 44 pt sidebar button, the leading part of the bottom-left controls.
+@MainActor
+private func sidebarButtonPoint(in marker: NSView) -> NSPoint {
+    let frame = marker.convert(marker.bounds, to: nil)
+    return NSPoint(x: frame.minX + 22, y: frame.midY)
 }
 
 @MainActor
@@ -186,7 +193,7 @@ private func waitForSidebar(_ window: NSWindow, hidden: Bool) async throws {
     for _ in 0..<30 {
         window.layoutIfNeeded()
         window.displayIfNeeded()
-        if TableColumnSpan.sidebarIsHidden(in: window) == hidden { return }
+        if sidebarTabsVisible(in: window) == !hidden { return }
         try await Task.sleep(for: .milliseconds(40))
     }
     Issue.record("sidebar hidden did not become \(hidden)")
@@ -199,4 +206,22 @@ private func waitForModelSidebar(_ model: AppModel, hidden: Bool) async throws {
         try await Task.sleep(for: .milliseconds(40))
     }
     Issue.record("model sidebar hidden did not become \(hidden)")
+}
+
+/// The plain sidebar row replaced NSSplitView in v1.1.1, so read the sidebar from its
+/// Games/Current Game tabs marker. Closing the sidebar clips it to zero width without
+/// shrinking the tabs themselves, so use the unclipped visible rect.
+@MainActor
+private func sidebarTabsVisible(in window: NSWindow) -> Bool {
+    guard let root = window.contentView else { return false }
+    var visible = false
+    func walk(_ v: NSView) {
+        if v.identifier?.rawValue == "sidebar.tabs", !v.isHiddenOrHasHiddenAncestor {
+            _ = root
+            if v.visibleRect.width > 40 { visible = true }
+        }
+        v.subviews.forEach(walk)
+    }
+    walk(root)
+    return visible
 }

@@ -144,24 +144,54 @@ struct ContentView: View {
     }
 }
 
-/// The window keeps the traffic lights and one sidebar button beside them.
+/// The window keeps the traffic lights and no toolbar. The game name stays the window title
+/// for the Window menu and Mission Control, and is hidden visually.
 struct GameSplitView: View {
     @Bindable var model: AppModel
+    /// Same ideal width NavigationSplitView used for the sidebar column.
+    static let sidebarWidth: CGFloat = 292
 
     var body: some View {
-        NavigationSplitView(columnVisibility: $model.columnVisibility) {
+        // A plain row instead of NavigationSplitView: the split view kept installing its own
+        // toolbar (and, in fullscreen, its title-bar strip with a sidebar toggle) into a window
+        // that has no toolbar. The sidebar is driven only by model.columnVisibility, which the
+        // bottom-left pill and View > Show/Hide Sidebar both change.
+        let shown = !model.sidebarIsHidden
+        HStack(spacing: 0) {
             GameBrowser(model: model)
-                .navigationSplitViewColumnWidth(min: 248, ideal: 292, max: 360)
-                .navigationTitle("")
-        } detail: {
-            // The native toolbar title and subtitle carry the game name and the live stats,
-            // on the leading side right after the sidebar toggle.
+                .frame(width: Self.sidebarWidth)
+                .frame(maxHeight: .infinity)
+                .background { SidebarBackdrop() }
+                .overlay(alignment: .trailing) {
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.12))
+                        .frame(width: 1)
+                        .allowsHitTesting(false)
+                }
+                .frame(width: shown ? Self.sidebarWidth : 0, alignment: .leading)
+                .clipped()
+                .allowsHitTesting(shown)
+                .accessibilityHidden(!shown)
             TableScreen(model: model)
-                .navigationTitle(model.gameTitle(model.game.metadata))
-                .navigationSubtitle(model.toolbarStatsSubtitle)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        // Review 25g: the official sidebar toggle is the one NavigationSplitView puts in the toolbar.
+        .animation(TableMotion.reflow, value: shown)
+        .ignoresSafeArea()
+        .navigationTitle(model.gameTitle(model.game.metadata))
     }
+}
+
+/// Native sidebar material behind the game browser, the same vibrancy NavigationSplitView used.
+private struct SidebarBackdrop: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = .sidebar
+        view.blendingMode = .behindWindow
+        view.state = .followsWindowActiveState
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {}
 }
 
 @MainActor

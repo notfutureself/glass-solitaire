@@ -29,7 +29,10 @@ struct GameBrowser: View {
                 .controlSize(.regular)
                 .labelsHidden()
                 .padding(.horizontal, 10)
-                .padding(.top, 8)
+                // Clear the traffic lights, which sit over the sidebar now that the toolbar is gone.
+                // Finder on macOS 26/27 starts its first sidebar row ("Recentes") 52 pt below the
+                // window top, 18 pt under the traffic lights; match that breathing distance.
+                .padding(.top, 52)
                 .padding(.bottom, 8)
                 .background(FrameMarker(name: "sidebar.tabs"))
             }

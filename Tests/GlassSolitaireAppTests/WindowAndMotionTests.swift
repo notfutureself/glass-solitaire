@@ -300,24 +300,28 @@ import GlassSolitaireEngine
     let initialTransparent = window.titlebarAppearsTransparent
     let initialItems = split.splitViewItems.map(\.titlebarSeparatorStyle)
 
-    FullscreenSidebarTitlebar.attach(to: window)
-    // Windowed mode stays untouched.
-    #expect(toolbar.isVisible)
+    _ = (initialSeparator, initialTransparent, initialItems)
+    GameWindowChrome.attach(to: window)
+    // Since v1.1.1 the game window has no toolbar in windowed mode or fullscreen.
+    #expect(window.toolbar == nil)
+    #expect(window.titlebarAppearsTransparent)
+    #expect(window.titlebarSeparatorStyle == .none)
 
     let center = NotificationCenter.default
     center.post(name: NSWindow.willEnterFullScreenNotification, object: window)
-    #expect(!toolbar.isVisible)
+    #expect(window.toolbar == nil)
     #expect(window.titlebarSeparatorStyle == .none)
-    #expect(window.titlebarAppearsTransparent == initialTransparent)
+    #expect(window.titlebarAppearsTransparent)
     #expect(split.splitViewItems.allSatisfy { $0.titlebarSeparatorStyle == .none })
 
-    // A sidebar or resize sync while fullscreen keeps the toolbar hidden.
-    FullscreenSidebarTitlebar.sync(window: window)
-    #expect(!toolbar.isVisible)
+    // A sidebar or resize sync while fullscreen keeps the toolbar removed.
+    GameWindowChrome.sync(window: window)
+    #expect(window.toolbar == nil)
 
     center.post(name: NSWindow.didExitFullScreenNotification, object: window)
-    #expect(toolbar.isVisible)
-    #expect(window.titlebarSeparatorStyle == initialSeparator)
-    #expect(split.splitViewItems.map(\.titlebarSeparatorStyle) == initialItems)
+    #expect(window.toolbar == nil)
+    #expect(window.titlebarSeparatorStyle == .none)
+    #expect(window.titlebarAppearsTransparent)
+    #expect(split.splitViewItems.allSatisfy { $0.titlebarSeparatorStyle == .none })
     #expect(!window.isVisible)
 }

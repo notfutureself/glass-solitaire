@@ -556,7 +556,7 @@ final class AppModel {
         gameWindow = window
         if let window {
             GameWindows.claim(window)
-            FullscreenSidebarTitlebar.attach(to: window)
+            GameWindowChrome.attach(to: window)
             if changed || gameWindowCloseObserver == nil {
                 let token = NotificationCenter.default.addObserver(
                     forName: NSWindow.willCloseNotification,
@@ -608,7 +608,7 @@ final class AppModel {
         guard measuredSidebarHidden != hidden else { return }
         measuredSidebarHidden = hidden
         if let gameWindow {
-            FullscreenSidebarTitlebar.sync(window: gameWindow)
+            GameWindowChrome.sync(window: gameWindow)
         }
     }
 

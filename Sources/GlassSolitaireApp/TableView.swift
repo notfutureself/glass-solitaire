@@ -5,39 +5,33 @@ import GlassSolitaireEngine
 
 struct TableScreen: View {
     @Bindable var model: AppModel
+    /// Extra top space while the sidebar is closed: traffic lights end about 33 pt down,
+    /// and the cards start about 18 pt down, so 26 pt puts them just under the buttons.
+    static let trafficLightClearance: CGFloat = 26
 
     var body: some View {
         ZStack {
-            // The title bar is transparent, so the felt continues under the traffic lights
-            // and the sidebar button. There is no separate title-bar fill over the table.
+            // No toolbar and no title-bar strip: the felt continues under the traffic lights.
             MetalFeltBackground(theme: model.theme, tile: model.tableBackgroundImage(), scale: model.tableBackgroundScale, bridge: model.metalBridge)
                 .ignoresSafeArea(edges: .top)
-            // The same translucent material as the sidebar, across the top of the table under the
-            // native toolbar title and subtitle, so both stay legible over the dark felt.
-            // This is the chosen visual design ("option A"). Kept for the pre-release: the native
-            // alternatives (toolbar background, scroll edge effect) draw the system's own look and
-            // would change the approved appearance, so any change here is an intentional design decision.
-            GeometryReader { proxy in
-                let top = proxy.safeAreaInsets.top
-                Rectangle()
-                    .fill(.regularMaterial)
-                    .frame(height: top)
-                    .offset(y: -top)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
             GeometryReader { proxy in
                 let proposed = proxy.size
                 let width = model.tableWidth(proposed: proposed.width)
-                let area = CGSize(width: width, height: proposed.height)
+                // With the sidebar closed the traffic lights sit over the table. Drop the cards
+                // below them so the leftmost pile never runs under the buttons.
+                let clearance: CGFloat = (model.sidebarIsHidden || model.columnVisibility == .detailOnly) ? Self.trafficLightClearance : 0
+                let area = CGSize(width: width, height: max(proposed.height - clearance, 40))
                 ScrollView([.horizontal, .vertical]) {
                     // Identity follows the ruleset so a switch never diffs the previous game's slots.
                     TableCanvas(model: model, area: area, metalBridge: model.metalBridge, topSafeAreaInset: proxy.safeAreaInsets.top)
                         .id(model.game.metadata.id)
                 }
+                .padding(.top, clearance)
                 .id(model.game.metadata.id)
                 .scrollContentBackground(.hidden)
+                // No top scroll edge effect: in windowed mode it drew a translucent strip
+                // across the top of the table while the pointer rested on the top edge.
+                .scrollEdgeEffectHidden(true, for: .top)
                 .frame(width: proposed.width, height: proposed.height, alignment: .topLeading)
                 .onChange(of: area, initial: true) { _, newValue in
                     model.updateTableArea(newValue)
@@ -74,6 +68,7 @@ struct TableScreen: View {
             if model.profile.showFPSHUD {
                 FPSHUDOverlay(model: model)
             }
+            TableBottomLeadingControls(model: model)
         }
         .popover(isPresented: $model.showRules, arrowEdge: .bottom) {
             RulesPopover(model: model, meta: model.rulesMetadata)
@@ -262,7 +257,7 @@ final class ColumnSpanView: NSView {
                 pendingSidebarHidden = hidden
                 changed = true
                 if let window {
-                    FullscreenSidebarTitlebar.sync(window: window)
+                    GameWindowChrome.sync(window: window)
                 }
             }
         }
@@ -324,7 +319,7 @@ final class ColumnSpanView: NSView {
                 MainActor.assumeIsolated {
                     guard let self else { return }
                     if let w = self.window {
-                        FullscreenSidebarTitlebar.sync(window: w)
+                        GameWindowChrome.sync(window: w)
                     }
                     self.wakeTracking()
                 }
@@ -689,8 +684,9 @@ struct TableCanvas: View {
         }
         .frame(width: board.width, height: board.height, alignment: .topLeading)
         .background { TableCanvasAnchorBox(model: model, metalBridge: metalBridge) }
-        // The sidebar already eases. Animating the fitted size again would leave the cards behind it.
-        .animation(nil, value: metrics.scale)
+        // Since v1.1.1 the sidebar slide is a SwiftUI animation of the table width. The cards
+        // take part in that same animation, so they ease with the sidebar instead of jumping
+        // to the final size. (With NavigationSplitView the split moved in AppKit, frame by frame.)
     }
 
     static func buildMetalScene(model: AppModel, area: CGSize) -> MetalTableScene {
@@ -1013,6 +1009,12 @@ struct TableCanvas: View {
             )
             inst.cardID = Int32(item.cardID)
             inst.faceSlice = CardSliceLayout.faceSlice(suit: item.card.suit, rank: item.card.rank)
+            // Stock draws are built outside makeCardInstance. Record the waste pile so the
+            // cascade lift never treats the flying card and the tableau column below the waste
+            // as one column just because they share an X.
+            if let waste = model.game.layout.waste.first {
+                cardPiles[inst.cardID] = waste
+            }
             entries.append((CardStacking.flight + 100 + item.z, order, inst))
             order += 1
         }
@@ -1033,6 +1035,9 @@ struct TableCanvas: View {
                 )
                 waiting.cardID = Int32(id)
                 waiting.faceSlice = CardSliceLayout.faceSlice(suit: card.suit, rank: card.rank)
+                if let talon = model.game.layout.talon.first {
+                    cardPiles[waiting.cardID] = talon
+                }
                 entries.append((stockSlot.z + 0.6, order, waiting))
                 order += 1
             }
@@ -1078,6 +1083,7 @@ struct TableCanvas: View {
                     )
                     inst.cardID = Int32(card.id)
                     inst.faceSlice = face
+                    cardPiles[inst.cardID] = slot.pile
                     entries.append((slot.z + 0.2 + Double(index) * 0.001, order, inst))
                     order += 1
                 }
@@ -1346,7 +1352,6 @@ struct TableCanvas: View {
                 .position(x: slot.rect.midX, y: slot.rect.minY + metrics.height / 2)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-                .animation(nil, value: metrics.scale)
         }
     }
 

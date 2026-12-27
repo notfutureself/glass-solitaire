@@ -168,8 +168,9 @@ struct LocalDataStage2AppTests {
         #expect(pt.contains(StringCatalog.text("settings.eraseLocalData", .ptBR)))
         #expect(en.contains(StringCatalog.text("settings.data.section", .en)))
         #expect(pt.contains(StringCatalog.text("settings.data.section", .ptBR)))
-        #expect(en.contains(StringCatalog.text("settings.appearance", .en)))
-        #expect(pt.contains(StringCatalog.text("settings.appearance", .ptBR)))
+        // Since v1.1.1, Erase Local Data… lives on its own Data tab, no longer under Appearance.
+        #expect(!en.contains("Appearance tab"))
+        #expect(!pt.contains("aba Aparência"))
         #expect(en.contains("⌘,"))
         #expect(pt.contains("⌘,"))
         #expect(!en.contains("Command"))

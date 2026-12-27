@@ -489,10 +489,11 @@ import Testing
         #expect(layer.maximumDrawableCount == 3)
         #expect(view.scheduler.isPaused)
 
-        // Adaptive range covers 60 Hz (MacBook Air) and 120 Hz (ProMotion).
-        let range = MetalTableNSView.frameRateRange
-        #expect(range.minimum <= 60)
-        #expect(range.maximum >= 120)
+        // Pacing is locked per mode: Ray Tracing at 30 fps, classic (no RT) at 60 fps.
+        let rt = MetalTableNSView.frameRateRange(rayTracing: true)
+        #expect(rt.minimum == 30 && rt.maximum == 30 && rt.preferred == 30)
+        let classic = MetalTableNSView.frameRateRange(rayTracing: false)
+        #expect(classic.minimum == 60 && classic.maximum == 60 && classic.preferred == 60)
 
         var scheduler = MetalFrameScheduler()
         scheduler.requestFrame()

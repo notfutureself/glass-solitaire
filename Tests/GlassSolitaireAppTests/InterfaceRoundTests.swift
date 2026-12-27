@@ -619,11 +619,11 @@ private func expectChrome(
     report: String
 ) throws {
     try expectSidebarButton(model, window: window, report: report)
-    FullscreenSidebarTitlebar.sync(window: window)
-    // Review 25g: the title bar is the system one that carries the official sidebar toggle,
-    // so it keeps the system background and separator instead of the earlier transparent style.
-    // Review 25g: the official sidebar toggle lives in the system toolbar, which stays visible.
-    #expect(window.toolbar?.isVisible == true, Comment(rawValue: report))
+    GameWindowChrome.sync(window: window)
+    // Since v1.1.1 the window has no toolbar and no top bar: the title is hidden and the
+    // title bar is transparent, with the traffic lights placed as in Finder.
+    #expect(window.toolbar == nil, Comment(rawValue: report))
+    #expect(window.titlebarAppearsTransparent, Comment(rawValue: report))
     try expectGameTitleClear(model, controls: controls, window: window, sidebarOpen: sidebarOpen, report: report)
     if sidebarOpen {
         let languageLabels = [
@@ -652,14 +652,18 @@ private func expectSidebarButton(_ model: AppModel, window: NSWindow, report: St
         model.text("toolbar.cardset"),
         model.text("toolbar.table")
     ]
-    let visibleItems = toolbarControls(window).filter { toolbarItemIsInTitlebar($0, window: window) }
-    #expect(window.toolbar?.isVisible == true, Comment(rawValue: report))
-    #expect(visibleItems.allSatisfy { gameLabels.contains($0.label) == false }, Comment(rawValue: report))
-    let toggle = try #require(systemSidebarToggle(in: window), Comment(rawValue: "system sidebar toggle missing\n\(report)"))
-    #expect(toggle.isHidden == false, Comment(rawValue: report))
-    let frame = toggle.convert(toggle.bounds, to: nil)
-    #expect(frame.width >= 18, Comment(rawValue: "toggle \(frame)\n\(report)"))
-    #expect(frame.height >= 18, Comment(rawValue: "toggle \(frame)\n\(report)"))
+    _ = gameLabels
+    // Since v1.1.1 the window has no toolbar. The sidebar toggle is the standalone round
+    // button at the bottom left, marked together with the status pill as table.statusPill.
+    #expect(window.toolbar == nil, Comment(rawValue: report))
+    let controls = probeControls(in: window)
+    let marker = try #require(controls.first { $0.identifier == "table.statusPill" }, Comment(rawValue: "bottom-left sidebar button and status pill missing\n\(report)"))
+    let content = try #require(window.contentView)
+    let bounds = content.convert(content.bounds, to: nil)
+    #expect(abs(marker.frame.height - 44) <= 2, Comment(rawValue: "bottom controls \(marker.frame)\n\(report)"))
+    #expect(marker.frame.minY - bounds.minY < 40, Comment(rawValue: "bottom controls \(marker.frame) bounds \(bounds)\n\(report)"))
+    // Round 44 pt button + 10 pt gap + the status pill.
+    #expect(marker.frame.width > 44 + 10 + 44, Comment(rawValue: "bottom controls \(marker.frame)\n\(report)"))
 }
 
 /// The view of the toolbar item whose identifier is the split view's sidebar toggle.
@@ -692,15 +696,15 @@ private func expectGameTitleClear(
     _ = sidebarOpen
     let titleName = model.gameTitle(model.game.metadata)
     #expect(window.title == titleName, Comment(rawValue: "window title \(window.title)\n\(report)"))
-    #expect(window.subtitle == model.toolbarStatsSubtitle, Comment(rawValue: "window subtitle \(window.subtitle)\n\(report)"))
-    #expect(window.titleVisibility == .visible, Comment(rawValue: report))
-    let title = try #require(toolbarText(titleName, in: window), Comment(rawValue: "title field\n\(report)"))
-    let subtitle = try #require(toolbarText(model.toolbarStatsSubtitle, in: window), Comment(rawValue: "subtitle field\n\(report)"))
-    #expect(title.midY > subtitle.midY, Comment(rawValue: "title \(title) subtitle \(subtitle)\n\(report)"))
-    #expect(abs(title.minX - subtitle.minX) < 4, Comment(rawValue: "title \(title) subtitle \(subtitle)\n\(report)"))
-    if let toggle = sidebarToggleFrame(window) {
-        #expect(title.minX >= toggle.maxX, Comment(rawValue: "title \(title) toggle \(toggle)\n\(report)"))
-    }
+    // Since v1.1.1 the game name and the live stats are drawn in the bottom-left status pill,
+    // and the window title stays hidden (it still names the window in the Window menu).
+    #expect(window.titleVisibility == .hidden, Comment(rawValue: report))
+    #expect(window.toolbar == nil, Comment(rawValue: report))
+    let pill = try #require(controls.first { $0.identifier == "table.statusPill" }, Comment(rawValue: "status pill missing\n\(report)"))
+    let content = try #require(window.contentView)
+    let bounds = content.convert(content.bounds, to: nil)
+    #expect(pill.frame.minY - bounds.minY < 40, Comment(rawValue: "status pill \(pill.frame) bounds \(bounds)\n\(report)"))
+    #expect(!model.toolbarStatsSubtitle.isEmpty, Comment(rawValue: report))
     let appTitle = model.text("app.title")
     #expect(toolbarTexts(in: window).contains(appTitle) == false || appTitle == titleName, Comment(rawValue: report))
     #expect(controls.contains { $0.identifier == "toolbar.gameTitle" || $0.identifier.hasPrefix("stat.") } == false, Comment(rawValue: report))
@@ -1151,7 +1155,10 @@ private func contrast(
     return (lighter + 0.05) / (darker + 0.05)
 }
 
-/// Brightness of the button's title ink. Lower is darker. Catalog colors resolve in the button's appearance.
+/// Brightness of the button's title ink as drawn on the sidebar. Lower is darker. Catalog colors resolve in the button's appearance.
+/// Since v1.1.1 the sidebar material sits behind the controls instead of containing them, so the controls
+/// resolve in Aqua, where the disabled title differs from the enabled one only by alpha (0.25 vs 0.85).
+/// Composite the ink over the sidebar background so that difference is measured.
 @MainActor
 private func buttonInk(_ button: NSButton) -> CGFloat? {
     let color = button.attributedTitle.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
@@ -1162,7 +1169,11 @@ private func buttonInk(_ button: NSButton) -> CGFloat? {
         resolved = color.usingColorSpace(.sRGB)
     }
     guard let rgb = resolved else { return nil }
-    return (rgb.redComponent + rgb.greenComponent + rgb.blueComponent) / 3
+    let brightness = (rgb.redComponent + rgb.greenComponent + rgb.blueComponent) / 3
+    let dark = button.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+    let background: CGFloat = dark ? 0 : 1
+    let alpha = rgb.alphaComponent
+    return brightness * alpha + background * (1 - alpha)
 }
 
 /// A hidden toolbar can leave an item view with a frame. Only a control in the titlebar band counts.

@@ -278,7 +278,9 @@ struct V111RegressionTests {
 
     // MARK: - Item 4: 60 fps RT optimization at Fill & Full Screen resolutions
 
-    @Test func rayTracingSustains60FPSAtFillAndFullScreenResolutions() throws {
+    // Since the v1.1.1 pacing change, Ray Tracing renders the full scene every frame (no stationary cache)
+    // and is paced at 30 fps, so the GPU budget per frame is 33.3 ms.
+    @Test func rayTracingFitsThe30FPSBudgetAtFillAndFullScreenResolutions() throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         let renderer = try MetalTableRenderer(device: device)
         guard renderer.supportsRayTracing else { return }
@@ -335,23 +337,29 @@ struct V111RegressionTests {
             let avg = times.reduce(0, +) / Double(times.count)
             let hits = renderer.stationaryCacheHits - hitsBefore
             print(String(format: "PERF_RT %@: avg=%.2f ms max=%.2f ms cacheHits=%d", label, avg, times.max() ?? 0, hits))
-            #expect(hits >= 10, "RT stationary cache should hit on consecutive drag frames at \(label)")
-            #expect(avg < 10.0, "RT drag GPU time at \(label) exceeded 10 ms target (avg=\(avg) ms)")
+            #expect(hits == 0, "RT must not reuse the stationary board cache, which ignores moving cards (hits=\(hits))")
+            #expect(avg < 1000.0 / 30.0, "RT drag GPU time at \(label) exceeded the 30 fps frame budget (avg=\(avg) ms)")
         }
     }
 
     // MARK: - Item 5: Fullscreen sidebar native chrome policy
 
-    @Test func fullscreenChromePolicyHidesToolbarAndRemovesSeparators() {
-        #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: true) == .none)
-        #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false) == .automatic)
-        #expect(FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false, windowed: .line) == .line)
-        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: true, windowed: true) == false)
-        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: true, windowed: false) == false)
-        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: false, windowed: true) == true)
-        #expect(FullscreenChromePolicy.toolbarIsVisible(inFullScreen: false, windowed: false) == false)
-        #expect(FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: true) == .none)
-        #expect(FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: false) == .automatic)
+    @Test func gameWindowChromeRemovesTheToolbar() {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 600),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.toolbar = NSToolbar(identifier: "test.zero.toolbar")
+        GameWindowChrome.apply(to: window)
+        #expect(window.toolbar == nil)
+        #expect(window.titleVisibility == .hidden)
+        #expect(window.titlebarAppearsTransparent)
+        #expect(window.titlebarSeparatorStyle == .none)
+        #expect(window.styleMask.contains(.fullSizeContentView))
+        window.close()
     }
 
     // MARK: - Deep waste pile is not treated as a vertical cascade

@@ -1,8 +1,4 @@
 import Foundation
-#if canImport(Metal)
-import Metal
-#endif
-
 /// Which card-handling samples the table plays. Deck ("Baralho") is the default for new players.
 public enum CardSoundSet: String, Codable, Equatable, Sendable, CaseIterable {
     /// The bundled CC0 card recordings in `DeckSounds`.
@@ -195,15 +191,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     /// Always `.overlap`. Kept so older saved profiles keep their key; a stored `"fade"` reads as overlap.
     /// Cascade fan spacing. Compact fits long Spider and Klondike columns; relaxed shows more of each card.
     public var cardSpacing: CardSpacing
-    /// Default Ray Tracing preference for fresh profiles: enabled on Macs whose GPU supports
-    /// Metal ray tracing, disabled otherwise.
-    public static var defaultRayTracingEnabled: Bool {
-        #if canImport(Metal)
-        MTLCreateSystemDefaultDevice()?.supportsRaytracing ?? false
-        #else
-        false
-        #endif
-    }
+    /// Default Ray Tracing preference for fresh profiles: off, so the table starts at 60 fps.
+    /// Ray Tracing stays available as an opt-in in Settings, paced at 30 fps.
+    public static var defaultRayTracingEnabled: Bool { false }
 
     /// Frisco internal light color.
     public var friscoGlow: FriscoGlowColor

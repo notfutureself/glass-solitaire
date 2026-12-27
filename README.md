@@ -6,7 +6,7 @@
   <img src="docs/screenshots/glass-solitaire-itanhaem.png" alt="Glass Solitaire default look playing Klondike with the prismatic Frisco Liquid Glass deck and Fog City internal light on the Itanhaém metallic table" width="840" />
 </p>
 <p align="center">
-  <em>Official v1.1.0 default look: Klondike with prismatic Frisco — Classic Liquid Glass cards (Fog City internal light) on the Itanhaém coastal-sunset metallic table and native Liquid Glass sidebar.</em>
+  <em>Official default look (Ray Tracing off): Klondike with prismatic Frisco — Classic Liquid Glass cards (Fog City internal light) on the Itanhaém coastal-sunset metallic table and native Liquid Glass sidebar.</em>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   <img src="docs/screenshots/glass-solitaire-obsidian.png" alt="Glass Solitaire full-width table view with Frisco Liquid Glass cards, The Bay internal light, and the optional Pro FPS HUD on the Obsidian metallic table" width="840" />
 </p>
 <p align="center">
-  <em>Full-width table view with The Bay internal light on the Obsidian brushed-titanium metallic table and the optional Pro FPS HUD (<code>⌥⌘F</code>) showing Idle state.</em>
+  <em>Full-width table view with The Bay internal light on the Obsidian brushed-titanium metallic table and the optional Pro FPS HUD (<code>⌥⌘F</code>) showing live frame-rate readings.</em>
 </p>
 
 > **Localization & App Store Note:** The application name is **Glass Solitaire** in both English and Brazilian Portuguese. For Brazilian Portuguese Mac App Store discovery, the App Store subtitle and keywords include *paciência*.
@@ -31,7 +31,7 @@
 
 Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
 
-1. Download `Glass-Solitaire-1.1.0.dmg`.
+1. Download `Glass-Solitaire-1.1.1.dmg`.
 2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
 3. Launch **Glass Solitaire** from Applications.
 
@@ -49,14 +49,14 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
     - **The Bay** (`#87CED2`)
     - **Fog City** (`#F0EEE9`, default)
     - **Custom** / *Personalizada* (`ColorPicker` + `#HEX` code)
-  - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows (automatically enabled on GPUs that support Metal ray tracing).
+  - Optional **Ray Tracing (Metal)** for real-time glass reflections, caustics, and soft inter-card shadows. It is off by default, available on GPUs that support Metal ray tracing, and paced at a steady 30 fps when on.
 - **Siri, App Shortcuts & Spotlight:** Open any of the 220 games directly from Spotlight or the Shortcuts app in English and Brazilian Portuguese (including natural aliases such as *“Russian Solitaire”* / *“Paciência Russa”*), and play moves by voice with Siri or the Shortcuts app.
 - **Pro FPS HUD (`⌥⌘F`):** Optional, off-by-default Liquid Glass telemetry pill showing real presented frame rate, GPU frame time in milliseconds, an `RT` badge when Metal Ray Tracing is active, and `Idle` / *Em repouso* when the table is at rest.
 - **Classic Deck:** Vector playing cards by Byron Knoll (CC0 1.0 Public Domain). The Frisco decks' faces, court artwork, corner rank masks, and Liquid Glass app icon card layers are derived from the same CC0 artwork.
 - **Custom Table Backgrounds:** Procedural metallic table collections (*Lawn*, *Resonance*, *Waves*, *Forbidden Fruit*, *Obsidian*, *Itanhaém*; *Itanhaém* is the default), table tiles, or choose any **HEIC** or **JPEG** photo from your Mac.
 - **CC0 Sound Engine:** Bundled *Deck* and *Casino* card sound packs, per-event customization, victory fanfares, and reversed-undo audio.
 - **On-Device Winnability Solver & Hints:** Deterministic deals, cycling hints (`H`), move history with JSON export, and background solvability checks (`⌥⌘C`).
-- **Apple Native Experience:** 0% idle GPU usage (renders on demand up to 120 Hz on ProMotion displays), polished Liquid Glass app icon, native Liquid Glass toolbar & sidebar, full Apple HIG keyboard shortcut symbols (`⌘ ⇧ ⌥ ⌃ ␣`), and VoiceOver accessibility.
+- **Apple Native Experience:** 0% idle GPU usage (renders on demand, paced at a steady 30 fps with Ray Tracing on and 60 fps with Ray Tracing off), polished Liquid Glass app icon, a Liquid Glass window with no top bar (traffic lights and sidebar placed as in Finder), a round blue sidebar button beside the 44 pt status pill at the bottom left, full Apple HIG keyboard shortcut symbols (`⌘ ⇧ ⌥ ⌃ ␣`), and VoiceOver accessibility.
 
 ---
 
@@ -89,12 +89,12 @@ NOTARY_PROFILE="your-keychain-profile" \
 Build a drag-to-Applications `.dmg` installer:
 
 ```bash
-./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-1.1.0.dmg"
+./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-1.1.1.dmg"
 ```
 
 ### Profile & Data
 
-**Glass Solitaire 1.1.0** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) in Settings (`⌘,`).
+**Glass Solitaire 1.1.1** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
 
 ---
 

@@ -250,14 +250,12 @@ enum GameWindows {
     }
 }
 
-/// On macOS 26/27, the fullscreen toolbar lives in a child window (NSToolbarFullScreenWindow)
-/// that paints an opaque, sidebar-width strip above the sidebar's Liquid Glass. The Telegram-style
-/// public fix hides the window's NSToolbar while the window is fullscreen and removes the titlebar
-/// separators, so that strip is not painted, and restores the saved toolbar visibility and
-/// separators on exit. titlebarAppearsTransparent is deliberately left alone: making it true in
-/// fullscreen turned the detail toolbar white in the Dec 25 research. Only public AppKit APIs are
-/// used; no private view classes are inspected. Runs on fullscreen, resize, split-view and sidebar
-/// transitions, never once per frame.
+/// The game window has no toolbar and no title bar strip, in windowed and fullscreen modes.
+/// The traffic lights stay. The sidebar toggle and the live game status live in the
+/// Liquid Glass pill at the bottom-left of the table, and View > Show/Hide Sidebar still works.
+/// SwiftUI's NavigationSplitView installs a toolbar again after layout and sidebar changes,
+/// so the removal is reapplied on those window events, never once per frame.
+
 /// Removes closure-based NotificationCenter tokens automatically when its owner deallocates.
 final class NotificationObserverBag: @unchecked Sendable {
     private let tokens: [NSObjectProtocol]
@@ -274,143 +272,274 @@ final class NotificationObserverBag: @unchecked Sendable {
     }
 }
 
-/// Pure policy for the public AppKit fullscreen chrome: in fullscreen the toolbar is hidden and
-/// the titlebar separators are removed; on exit the saved windowed values come back.
-enum FullscreenChromePolicy {
-    static func titlebarSeparatorStyle(inFullScreen: Bool, windowed: NSTitlebarSeparatorStyle = .automatic) -> NSTitlebarSeparatorStyle {
-        inFullScreen ? .none : windowed
-    }
-
-    static func toolbarIsVisible(inFullScreen: Bool, windowed: Bool) -> Bool {
-        inFullScreen ? false : windowed
-    }
-
-    static func splitViewItemTitlebarSeparatorStyle(inFullScreen: Bool, windowed: NSTitlebarSeparatorStyle = .automatic) -> NSTitlebarSeparatorStyle {
-        inFullScreen ? .none : windowed
-    }
-}
-
 @MainActor
-enum FullscreenSidebarTitlebar {
+enum GameWindowChrome {
     private static var observersKey: UInt8 = 0
-    private static var activeKey: UInt8 = 0
+    private static var applyingKey: UInt8 = 0
 
     static func attach(to window: NSWindow) {
-        if objc_getAssociatedObject(window, &observersKey) != nil {
-            sync(window: window)
-            return
-        }
+        apply(to: window)
+        watchTrafficLights(in: window)
+        if objc_getAssociatedObject(window, &observersKey) != nil { return }
         let center = NotificationCenter.default
-        let specs: [(Notification.Name, Bool)] = [
-            (NSWindow.willEnterFullScreenNotification, true),
-            (NSWindow.didEnterFullScreenNotification, true),
-            (NSWindow.willExitFullScreenNotification, false),
-            (NSWindow.didExitFullScreenNotification, false)
+        let names: [Notification.Name] = [
+            NSWindow.didBecomeKeyNotification,
+            NSWindow.didResizeNotification,
+            NSWindow.didEndLiveResizeNotification,
+            NSWindow.willEnterFullScreenNotification,
+            NSWindow.didEnterFullScreenNotification,
+            NSWindow.willExitFullScreenNotification,
+            NSWindow.didExitFullScreenNotification
         ]
-        let tokens = specs.map { name, hide in
+        let tokens = names.map { name in
             center.addObserver(forName: name, object: window, queue: .main) { [weak window] _ in
                 MainActor.assumeIsolated {
                     guard let window else { return }
-                    setActive(hide, on: window)
-                    apply(hidden: hide, in: window)
+                    apply(to: window)
+                    // Leaving fullscreen finishes its title-bar layout after this notification.
+                    if name == NSWindow.didExitFullScreenNotification {
+                        for delay in [0.15, 0.5, 0.9] {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak window] in
+                                guard let window, !window.styleMask.contains(.fullScreen) else { return }
+                                apply(to: window)
+                            }
+                        }
+                    }
                 }
             }
         }
         objc_setAssociatedObject(window, &observersKey, NotificationObserverBag(tokens), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-        let inFullScreen = window.styleMask.contains(.fullScreen)
-        setActive(inFullScreen, on: window)
-        if inFullScreen {
-            apply(hidden: true, in: window)
-        }
     }
 
     static func sync(window: NSWindow) {
-        let hide = isActive(on: window) || window.styleMask.contains(.fullScreen)
-        if hide {
-            apply(hidden: true, in: window)
+        apply(to: window)
+    }
+
+    static func apply(to window: NSWindow) {
+        if (objc_getAssociatedObject(window, &applyingKey) as? NSNumber)?.boolValue == true { return }
+        objc_setAssociatedObject(window, &applyingKey, NSNumber(value: true), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        defer { objc_setAssociatedObject(window, &applyingKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
+
+        // Drop the toolbar itself. Do not use SwiftUI toolbar(.hidden, for: .windowToolbar):
+        // that hides the traffic lights together with the toolbar.
+        if window.toolbar != nil {
+            window.toolbar = nil
+        }
+        if window.titleVisibility != .hidden {
+            window.titleVisibility = .hidden
+        }
+        if !window.titlebarAppearsTransparent {
+            window.titlebarAppearsTransparent = true
+        }
+        if window.titlebarSeparatorStyle != .none {
+            window.titlebarSeparatorStyle = .none
+        }
+        // Keep the native traffic lights. Removing the toolbar must not drop the titled
+        // window buttons, and nothing here hides them.
+        let chrome: NSWindow.StyleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+        if !window.styleMask.contains(chrome) {
+            window.styleMask.insert(chrome)
+        }
+        for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            if let control = window.standardWindowButton(button) {
+                control.isHidden = false
+                control.alphaValue = 1
+            }
+        }
+        if !window.styleMask.contains(.fullScreen) {
+            placeTrafficLights(in: window)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak window] in
+                guard let window, !window.styleMask.contains(.fullScreen) else { return }
+                placeTrafficLights(in: window)
+            }
+        }
+        if window.styleMask.contains(.fullScreen) {
+            clearFullScreenTitlebar(of: window)
+        }
+        if let root = window.contentView {
+            setTableTopScrollPocketHidden(!window.styleMask.contains(.fullScreen), in: root, window: window)
+        }
+        if !window.styleMask.contains(.fullScreen), let theme = window.contentView?.superview {
+            hideWindowedTitlebarBackground(in: theme)
+        }
+        if let root = window.contentViewController {
+            walkControllers(root) { controller in
+                guard let split = controller as? NSSplitViewController else { return }
+                for item in split.splitViewItems where item.titlebarSeparatorStyle != .none {
+                    item.titlebarSeparatorStyle = .none
+                }
+            }
         }
     }
 
-    /// Windowed chrome saved on the way into fullscreen, restored on the way out.
-    private final class SavedChrome {
-        let toolbarVisible: Bool?
-        let separator: NSTitlebarSeparatorStyle
-        var splitSeparators: [ObjectIdentifier: NSTitlebarSeparatorStyle] = [:]
-        init(toolbarVisible: Bool?, separator: NSTitlebarSeparatorStyle) {
-            self.toolbarVisible = toolbarVisible
-            self.separator = separator
+    private static var buttonObserversKey: UInt8 = 0
+
+    /// AppKit puts the traffic lights back at the compact 8 pt inset, and shows the title again,
+    /// whenever it lays the title bar out, for example while the sidebar opens or closes.
+    /// Watch the buttons' frames and the title bar layout and put the inset and hidden title back.
+    private static func watchTrafficLights(in window: NSWindow) {
+        guard objc_getAssociatedObject(window, &buttonObserversKey) == nil else { return }
+        var tokens: [NSObjectProtocol] = []
+        let center = NotificationCenter.default
+        for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+            guard let button = window.standardWindowButton(type) else { continue }
+            button.postsFrameChangedNotifications = true
+            tokens.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: button, queue: .main) { [weak window] _ in
+                MainActor.assumeIsolated {
+                    guard let window else { return }
+                    reassertChrome(window)
+                }
+            })
+            if let container = button.superview {
+                container.postsFrameChangedNotifications = true
+                tokens.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: container, queue: .main) { [weak window] _ in
+                    MainActor.assumeIsolated {
+                        guard let window else { return }
+                        reassertChrome(window)
+                    }
+                })
+            }
+        }
+        objc_setAssociatedObject(window, &buttonObserversKey, NotificationObserverBag(tokens), .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    }
+
+    private static func reassertChrome(_ window: NSWindow) {
+        // The title-bar layout that moves the traffic lights during a sidebar toggle
+        // can also restore the opaque title-bar background. Reapply the full chrome,
+        // including after that layout finishes.
+        if !window.styleMask.contains(.fullScreen) {
+            apply(to: window)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak window] in
+                guard let window, !window.styleMask.contains(.fullScreen) else { return }
+                apply(to: window)
+            }
+        }
+        if window.titleVisibility != .hidden {
+            window.titleVisibility = .hidden
+        }
+        if !window.styleMask.contains(.fullScreen) {
+            placeTrafficLights(in: window)
+        }
+        // Closing the sidebar relays the title bar after this pass and puts the zoom button
+        // back at the compact 8 pt top. Place the buttons again once that layout has finished.
+        DispatchQueue.main.async { [weak window] in
+            guard let window, !window.styleMask.contains(.fullScreen) else { return }
+            placeTrafficLights(in: window)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak window] in
+            guard let window, !window.styleMask.contains(.fullScreen) else { return }
+            placeTrafficLights(in: window)
         }
     }
 
-    private static var savedKey: UInt8 = 0
+    /// Finder on macOS 26/27 puts the close button 18 pt from the left and 18 pt from the top
+    /// of the window, with 23 pt between buttons. Without a toolbar the window falls back to the
+    /// compact 28 pt title bar, which puts them 8 pt from the corner. Move the native buttons to
+    /// the Finder inset; AppKit lays them out again on resize and activation, so this runs from
+    /// the same window events as the rest of the chrome.
+    static let trafficLightInset: CGFloat = 18
+    static let trafficLightSpacing: CGFloat = 23
 
-    private static func splitItems(in window: NSWindow) -> [NSSplitViewItem] {
-        var items: [NSSplitViewItem] = []
-        if let rootController = window.contentViewController {
-            walkControllers(rootController) { controller in
-                if let split = controller as? NSSplitViewController {
-                    items.append(contentsOf: split.splitViewItems)
-                }
+    private static func placeTrafficLights(in window: NSWindow) {
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton]
+            .compactMap { window.standardWindowButton($0) }
+        for (index, button) in buttons.enumerated() {
+            guard let container = button.superview else { continue }
+            let x = trafficLightInset + CGFloat(index) * trafficLightSpacing
+            let y = container.isFlipped
+                ? trafficLightInset
+                : container.bounds.height - trafficLightInset - button.frame.height
+            let origin = NSPoint(x: x, y: y)
+            if abs(button.frame.origin.x - origin.x) > 0.5 || abs(button.frame.origin.y - origin.y) > 0.5 {
+                button.setFrameOrigin(origin)
             }
-        }
-        return items
-    }
-
-    static func apply(hidden: Bool, in window: NSWindow) {
-        let items = splitItems(in: window)
-        if hidden {
-            // Save the windowed chrome once, before the first fullscreen change.
-            let saved: SavedChrome
-            if let existing = objc_getAssociatedObject(window, &savedKey) as? SavedChrome {
-                saved = existing
-            } else {
-                saved = SavedChrome(toolbarVisible: window.toolbar?.isVisible, separator: window.titlebarSeparatorStyle)
-                for item in items {
-                    saved.splitSeparators[ObjectIdentifier(item)] = item.titlebarSeparatorStyle
-                }
-                objc_setAssociatedObject(window, &savedKey, saved, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
-            }
-            // Telegram-style: hide the toolbar in fullscreen so macOS does not paint the opaque
-            // fullscreen toolbar strip over the sidebar. The menu bar keeps View > Show/Hide
-            // Sidebar, so the sidebar can still be toggled.
-            if let toolbar = window.toolbar, toolbar.isVisible {
-                toolbar.isVisible = false
-            }
-            let style = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: true)
-            if window.titlebarSeparatorStyle != style {
-                window.titlebarSeparatorStyle = style
-            }
-            let splitStyle = FullscreenChromePolicy.splitViewItemTitlebarSeparatorStyle(inFullScreen: true)
-            for item in items {
-                if saved.splitSeparators[ObjectIdentifier(item)] == nil {
-                    saved.splitSeparators[ObjectIdentifier(item)] = item.titlebarSeparatorStyle
-                }
-                if item.titlebarSeparatorStyle != splitStyle {
-                    item.titlebarSeparatorStyle = splitStyle
-                }
-            }
-        } else {
-            guard let saved = objc_getAssociatedObject(window, &savedKey) as? SavedChrome else { return }
-            if let toolbar = window.toolbar, let visible = saved.toolbarVisible, toolbar.isVisible != visible {
-                toolbar.isVisible = visible
-            }
-            window.titlebarSeparatorStyle = FullscreenChromePolicy.titlebarSeparatorStyle(inFullScreen: false, windowed: saved.separator)
-            for item in items {
-                let restored = saved.splitSeparators[ObjectIdentifier(item)] ?? .automatic
-                if item.titlebarSeparatorStyle != restored {
-                    item.titlebarSeparatorStyle = restored
-                }
-            }
-            objc_setAssociatedObject(window, &savedKey, nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         }
     }
 
-    private static func setActive(_ active: Bool, on window: NSWindow) {
-        objc_setAssociatedObject(window, &activeKey, active ? NSNumber(value: true) : nil, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+    /// In fullscreen the title bar lives in a separate child window (NSToolbarFullScreenWindow)
+    /// that slides in under the menu bar when the pointer reaches the top edge. With no toolbar
+    /// it paints an opaque light strip across the whole width. Make that child window and its
+    /// views clear so the table and the sidebar show through under the menu bar.
+    private static func clearFullScreenTitlebar(of window: NSWindow) {
+        for child in window.childWindows ?? [] {
+            guard child.frame.height < 120, child.frame.width >= window.frame.width - 1 else { continue }
+            if child.isOpaque { child.isOpaque = false }
+            if child.backgroundColor != .clear { child.backgroundColor = .clear }
+            if let content = child.contentView {
+                clearBackgrounds(content)
+            }
+        }
     }
 
-    private static func isActive(on window: NSWindow) -> Bool {
-        (objc_getAssociatedObject(window, &activeKey) as? NSNumber)?.boolValue == true
+    /// In windowed mode the table's SwiftUI ScrollView owns an NSScrollPocket (and its
+    /// BackdropView) pinned to the top 32 pt of the table. While the pointer rests on the
+    /// window's top edge, that pocket fades in a blurred, gray translucent strip across the
+    /// table only. `scrollEdgeEffectHidden` does not stop it, so hide those two pocket views.
+    /// Fullscreen is left alone: its top edge is already clean.
+    private static func setTableTopScrollPocketHidden(_ hidden: Bool, in view: NSView, window: NSWindow) {
+        let name = String(describing: type(of: view))
+        if name == "NSScrollPocket" || name.hasSuffix("BackdropView"),
+           let scroll = hostingScrollAncestor(of: view) {
+            let frame = view.convert(view.bounds, to: nil)
+            // The sidebar's own scroll view sits at the left edge and is about 292 pt wide.
+            // Everything else that scrolls here is the table, with or without the sidebar.
+            let scrollFrame = scroll.convert(scroll.bounds, to: nil)
+            let inTable = !(scrollFrame.minX < 1 && scrollFrame.width <= 300)
+            let atTop = abs(frame.maxY - window.contentView!.bounds.maxY) < 1 && frame.height <= 40
+            if inTable && atTop && view.isHidden != hidden {
+                view.isHidden = hidden
+            }
+        }
+        for sub in view.subviews {
+            setTableTopScrollPocketHidden(hidden, in: sub, window: window)
+        }
+    }
+
+
+    /// The pocket is usually a direct child of the hosting scroll view, but after a
+    /// fullscreen exit AppKit can wrap it. Walk up so the table pocket is still found.
+    private static func hostingScrollAncestor(of view: NSView) -> NSView? {
+        var current = view.superview
+        while let node = current {
+            if String(describing: type(of: node)).contains("HostingScrollView") {
+                return node
+            }
+            current = node.superview
+        }
+        return nil
+    }
+
+    /// In windowed mode the title bar background stays hidden while the title bar is transparent.
+    /// After exiting fullscreen with the sidebar open, a later sidebar toggle can show
+    /// NSTitlebarBackgroundView across the whole top of the window. Hide it again.
+    /// Fullscreen is left alone: its revealed title bar lives in a child window.
+    private static func hideWindowedTitlebarBackground(in view: NSView) {
+        let name = String(describing: type(of: view))
+        if name == "NSTitlebarBackgroundView", !view.isHidden {
+            view.isHidden = true
+        }
+        if (name == "NSScrollPocket" || name.hasSuffix("BackdropView")),
+           let parent = view.superview,
+           String(describing: type(of: parent)).contains("TitlebarBackground"),
+           !view.isHidden {
+            view.isHidden = true
+        }
+        for sub in view.subviews {
+            hideWindowedTitlebarBackground(in: sub)
+        }
+    }
+
+    private static func clearBackgrounds(_ view: NSView) {
+        view.wantsLayer = true
+        if let layer = view.layer, layer.backgroundColor != nil {
+            layer.backgroundColor = NSColor.clear.cgColor
+        }
+        if let effect = view as? NSVisualEffectView, !effect.isHidden {
+            effect.isHidden = true
+        }
+        for sub in view.subviews {
+            clearBackgrounds(sub)
+        }
     }
 
     private static func walkControllers(_ controller: NSViewController, _ visit: (NSViewController) -> Void) {

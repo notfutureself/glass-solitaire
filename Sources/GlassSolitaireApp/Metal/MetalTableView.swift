@@ -36,6 +36,7 @@ final class MetalTableBridge {
         self.scene = scene
         self.atlasSource = atlasSource
         self.topSafeAreaInset = topSafeAreaInset
+        metalView?.applyFrameRateRange()
         if sceneChanged || atlasChanged || insetChanged {
             metalView?.requestFrame()
         }
@@ -144,9 +145,6 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
     private var inFullScreenTransition = false
     /// Frames drawn through the display link or synchronously. Tests read this.
     private(set) var renderedFrames = 0
-    /// Adaptive refresh: 60 Hz on a MacBook Air display, up to 120 Hz on ProMotion.
-    /// The springs integrate real presentation timestamps, so motion looks the same at either rate.
-    static let frameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
     /// Phase 3 motion: springs, drag tilt, stack lag, 3D flips, and the victory cascade.
     let motion = CardMotionEngine()
 
@@ -457,6 +455,29 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         CATransaction.commit()
     }
 
+    /// Frame pacing is split by rendering mode. With Ray Tracing the full, uniform RT frame
+    /// costs more GPU time than a 60 fps budget allows at large Retina sizes, so RT runs at a
+    /// locked 30 fps. Without Ray Tracing the table runs at a locked 60 fps. Locking minimum,
+    /// maximum and preferred to the same value avoids switching between rates.
+    /// The springs integrate real presentation timestamps, so motion looks the same at either rate.
+    static let rayTracingFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 30, preferred: 30)
+    static let classicFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 60, preferred: 60)
+    static let frameRateRange = classicFrameRateRange
+
+    static func frameRateRange(rayTracing: Bool) -> CAFrameRateRange {
+        rayTracing ? rayTracingFrameRateRange : classicFrameRateRange
+    }
+
+    /// Applies the pacing for the current scene's Ray Tracing setting. Idle pausing is unchanged.
+    func applyFrameRateRange() {
+        guard let displayLink else { return }
+        let rayTracing = (bridge?.scene.glassAppearance.rayTracing ?? false) && (MetalTableSupport.renderer?.supportsRayTracing ?? false)
+        let range = Self.frameRateRange(rayTracing: rayTracing)
+        let current = displayLink.preferredFrameRateRange
+        if current.minimum != range.minimum || current.maximum != range.maximum || current.preferred != range.preferred {
+            displayLink.preferredFrameRateRange = range
+        }
+    }
     private func startDisplayLinkIfNeeded() {
         guard !isFrozen, displayLink == nil, let metalLayer, MetalTableSupport.renderer != nil else { return }
         let link = CAMetalDisplayLink(metalLayer: metalLayer)
@@ -466,6 +487,7 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         link.isPaused = true
         link.add(to: .main, forMode: .common)
         displayLink = link
+        applyFrameRateRange()
     }
 
     private func syncScale() {

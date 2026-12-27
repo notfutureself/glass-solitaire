@@ -1281,8 +1281,12 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             // cascades (resting or dragged) and cards peeling off/landing on stock/waste from
             // compounding brightness into a 1-frame flash.
             bool isMovingFlag = (in.flags & ((1u << 1) | (1u << 2))) != 0u;
-            float attenWeight = isMovingFlag ? brightBackdrop : brightBackdrop * (1.0 - stackFactor * 0.6);
-            float cascadeEmitAtten = mix(1.0, isMovingFlag ? 0.16 : 0.30, attenWeight);
+            // 0 while a card is lifted, 1 once it is at rest. A moving card converges to the
+            // resting look as its elevation reaches 0, so touchdown does not change its light in one frame.
+            float landingSettle = isMovingFlag ? (1.0 - smoothstep(0.0, 0.12, clamp(in.cardElevation, 0.0, 1.0))) : 1.0;
+            float movingAtten = mix(1.0, 0.16, brightBackdrop);
+            float restingAtten = mix(1.0, 0.30, brightBackdrop * (1.0 - stackFactor * 0.6));
+            float cascadeEmitAtten = mix(movingAtten, restingAtten, landingSettle);
             // Smooth center-out tint of the frosted glass slab (-15% calmer center so luminous suits/numbers pop).
             body = mix(body, body * mix(float3(1.0), goldWarm * 1.05, 0.74) + goldCore * (0.068 * cascadeEmitAtten), 0.72 * internalLight);
 
@@ -1321,6 +1325,8 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             if (rtOn && d < 0.0) {
                 float scale = max(in.cardScale, 0.4);
                 float3 P = float3(in.cardCenter + rtRotate(in.localPos, in.cardRotation), 0.0);
+                bool rtMovingFlag = (in.flags & ((1u << 1) | (1u << 2))) != 0u;
+                float landingSettleRT = rtMovingFlag ? (1.0 - smoothstep(0.0, 0.12, clamp(in.cardElevation, 0.0, 1.0))) : 1.0;
                 // Continuous height matching RayTracingScene.swift (zero snap when flagMoving clears).
                 P.z = (rtRestingHeight(in.borderAlpha) + clamp(in.cardElevation, 0.0, 1.0) * 36.0) * scale;
                 // Exact early-out: if no card plane is above P, no shadow/AO ray can hit a card.
@@ -1335,7 +1341,8 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // Held/moving cards stay at the same balanced brightness as resting cards (no lift boost).
                 uint totalInfo = uint(max(glass.instanceCount, 0.0));
                 bool isMovingCard = ((in.flags & ((1u << 1) | (1u << 2))) != 0u) || (in.cardElevation > 0.05);
-                if (!isMovingCard && in.borderAlpha > 0.001) {
+                float restingLightWeight = isMovingCard ? landingSettleRT : 1.0;
+                if (restingLightWeight > 0.001 && in.borderAlpha > 0.001) {
                     for (uint ei = 0u; ei < totalInfo; ei++) {
                         RTCardInfo einfo = rtInfos[ei];
                         if ((einfo.flags & (1u << 30)) != 0u || einfo.alpha < 0.5) { continue; }
@@ -1348,6 +1355,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                         float zAtten = exp(-dz / (14.0 * scale));
                         underBleed += radSub * zAtten * einfo.emitterWeight;
                     }
+                    underBleed *= restingLightWeight;
                 }
 
                 // Bevel normal: flat in the middle, tilting outward across the rim.
@@ -1395,7 +1403,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // bevel-rim reflection from the passing card's internal light without washing out faces.
                 uint movingStart = uint(max(glass.movingInfoRange.x, 0.0));
                 uint movingEnd = min(uint(max(glass.movingInfoRange.y, 0.0)), totalInfo);
-                if (!isMovingCard && movingStart < movingEnd) {
+                if (restingLightWeight > 0.001 && movingStart < movingEnd) {
                     float bounceSum = 0.0;
                     for (uint ei = movingStart; ei < movingEnd; ei++) {
                         RTCardInfo einfo = rtInfos[ei];
@@ -1422,7 +1430,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                         float stackCalm = 1.0 - 0.50 * clamp(in.borderAlpha, 0.0, 1.0);
                         float bounce = 1.0 - exp(-bounceSum * 0.65);
                         float3 bounceTint = mix(goldWarm, goldCore, 0.42);
-                        rtSurfaceAdd += bounceTint * bounce * stackCalm * (0.08 + 0.12 * rimT2);
+                        rtSurfaceAdd += bounceTint * bounce * stackCalm * restingLightWeight * (0.08 + 0.12 * rimT2);
                     }
                 }
             }

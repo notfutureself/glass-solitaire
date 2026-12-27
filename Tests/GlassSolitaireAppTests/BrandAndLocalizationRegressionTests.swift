@@ -86,10 +86,17 @@ struct BrandAndLocalizationRegressionTests {
             let table = StringCatalog.table(lang)
             #expect(table["whatsNew.look.body"]?.isEmpty == false)
             #expect(table["whatsNew.shortcuts.body"]?.isEmpty == false)
-            #expect(table["whatsNew.fpshud.title"]?.contains("⌥⌘F") == true)
+            #expect(table["whatsNew.fpshud.title"]?.isEmpty == false)
             #expect(table["whatsNew.fpshud.body"]?.isEmpty == false)
-            #expect(table["whatsNew.storage.body"]?.contains("⌘,") == true)
-            #expect(table["whatsNew.storage.body"]?.contains("Command") == false)
+            // Since v1.1.1 the Data tab item (key whatsNew.fpshud) carries the ⌘, shortcut.
+            #expect(table["whatsNew.fpshud.body"]?.contains("⌘,") == true)
+            #expect(table["whatsNew.storage.body"]?.isEmpty == false)
+            for key in ["whatsNew.look.body", "whatsNew.shortcuts.body", "whatsNew.fpshud.body", "whatsNew.storage.body", "whatsNew.polish.body"] {
+                let value = table[key] ?? ""
+                for spelled in ["Command", "Shift", "Option", "Control"] {
+                    #expect(!value.contains(spelled), "Spelled-out modifier '\(spelled)' in \(key) [\(lang)]: \(value)")
+                }
+            }
             #expect(table["whatsNew.polish.body"]?.isEmpty == false)
             #expect(HelpContent.text("help.math.credits.p1", lang).contains("220"))
         }

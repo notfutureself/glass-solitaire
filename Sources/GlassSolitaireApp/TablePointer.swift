@@ -220,6 +220,9 @@ enum TablePointerRouter {
             if current is NSControl {
                 return true
             }
+            // SwiftUI buttons are not NSControls. The bottom-left status pill marks itself so
+            // its sidebar toggle keeps the click instead of the table swallowing it.
+            if StatusPillHitArea.contains(event) { return true }
             if let field = current as? NSTextField, field.isEditable { return true }
             view = current.superview
         }
@@ -228,5 +231,51 @@ enum TablePointerRouter {
 
     private static func prune() {
         anchors = anchors.filter { $0.value.anchor != nil }
+    }
+}
+
+/// Placed behind the bottom-left status pill. Hit testing returns nil, so the SwiftUI button
+/// above still gets the click; the pointer router only reads the identifier and the frame.
+@MainActor
+enum StatusPillHitArea {
+    static let identifier = NSUserInterfaceItemIdentifier("table.statusPill")
+}
+
+struct StatusPillHitMarker: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = StatusPillHitView(frame: .zero)
+        view.identifier = StatusPillHitArea.identifier
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        view.identifier = StatusPillHitArea.identifier
+    }
+}
+
+private final class StatusPillHitView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil {
+            StatusPillHitArea.views.remove(self)
+        } else {
+            StatusPillHitArea.views.add(self)
+        }
+    }
+}
+
+extension StatusPillHitArea {
+    static let views = NSHashTable<NSView>.weakObjects()
+
+    /// True when the click lands inside a status pill, whatever SwiftUI view is hit there.
+    static func contains(_ event: NSEvent) -> Bool {
+        guard let window = event.window else { return false }
+        for view in views.allObjects where view.window === window && !view.isHiddenOrHasHiddenAncestor {
+            let rect = view.convert(view.bounds, to: nil)
+            if rect.contains(event.locationInWindow) { return true }
+        }
+        return false
     }
 }

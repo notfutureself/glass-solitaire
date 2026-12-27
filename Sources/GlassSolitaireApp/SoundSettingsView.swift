@@ -13,6 +13,9 @@ struct SettingsWindowView: View {
             Tab(model.text("toolbar.sound"), systemImage: "speaker.wave.2") {
                 SoundSettingsTab(model: model)
             }
+            Tab(model.text("settings.data.section"), systemImage: "externaldrive") {
+                DataSettingsTab(model: model)
+            }
             Tab(model.text("settings.diagnostics"), systemImage: "stethoscope") {
                 DiagnosticsSettingsTab(model: model)
             }
@@ -89,7 +92,6 @@ struct DiagnosticsSettingsTab: View {
 /// The appearance and play settings, the same ones the sidebar's Settings page shows.
 struct GeneralSettingsTab: View {
     @Bindable var model: AppModel
-    @State private var confirmsEraseLocalData = false
 
     var body: some View {
         Form {
@@ -113,6 +115,18 @@ struct GeneralSettingsTab: View {
             Section(model.text("settings.play")) {
                 HintModePicker(model: model)
             }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+/// Local data controls. Kept apart from Appearance; ready for the v1.1.2 import and export.
+struct DataSettingsTab: View {
+    @Bindable var model: AppModel
+    @State private var confirmsEraseLocalData = false
+
+    var body: some View {
+        Form {
             Section(model.text("settings.data.section")) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(model.text("settings.eraseLocalData.caption"))

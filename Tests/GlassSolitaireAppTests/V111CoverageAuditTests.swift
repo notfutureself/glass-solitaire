@@ -71,6 +71,9 @@ struct V111CoverageAuditTests {
         return cards
     }
 
+    /// Since the v1.1.1 RT pacing change the stationary board cache is bypassed while Ray Tracing is on
+    /// (moving cards change the RT lighting), so every RT frame is a miss. The theme check still proves
+    /// a theme change renders the new table.
     @Test func rayTracingStationaryCacheInvalidatesOnThemeResizeStationaryMoveAndRTToggle() throws {
         guard let device = MTLCreateSystemDefaultDevice() else { return }
         let renderer = try MetalTableRenderer(device: device)
@@ -98,25 +101,25 @@ struct V111CoverageAuditTests {
         let atlasA = try Self.atlas(renderer, theme: .itanhaem)
         _ = try render("populate", theme: .itanhaem, size: (pw, ph), points: pts, drag: 0, glass: rt, atlas: atlasA)
         let steady = try render("steady", theme: .itanhaem, size: (pw, ph), points: pts, drag: 12, glass: rt, atlas: atlasA)
-        #expect(steady.hit, "RT cache should hit while only the dragged card moves")
+        #expect(!steady.hit, "RT renders the full scene every frame, so the stationary cache does not hit")
 
         let atlasB = try Self.atlas(renderer, theme: .obsidian)
         let themed = try render("theme", theme: .obsidian, size: (pw, ph), points: pts, drag: 24, glass: rt, atlas: atlasB)
         #expect(!themed.hit, "RT cache must miss after a table theme change")
 
         let steadyB = try render("steadyObsidian", theme: .obsidian, size: (pw, ph), points: pts, drag: 30, glass: rt, atlas: atlasB)
-        #expect(steadyB.hit)
+        #expect(!steadyB.hit)
 
         let pts2 = CGSize(width: 700, height: 450)
         let resized = try render("resize", theme: .obsidian, size: (1400, 900), points: pts2, drag: 36, glass: rt, atlas: atlasB)
         #expect(!resized.hit, "RT cache must miss after a viewport resize")
         let steadyR = try render("steadyResized", theme: .obsidian, size: (1400, 900), points: pts2, drag: 40, glass: rt, atlas: atlasB)
-        #expect(steadyR.hit)
+        #expect(!steadyR.hit)
 
         let moved = try render("stationaryMoved", theme: .obsidian, size: (1400, 900), points: pts2, shift: 14, drag: 44, glass: rt, atlas: atlasB)
         #expect(!moved.hit, "RT cache must miss after a stationary card moves")
         let steadyM = try render("steadyMoved", theme: .obsidian, size: (1400, 900), points: pts2, shift: 14, drag: 48, glass: rt, atlas: atlasB)
-        #expect(steadyM.hit)
+        #expect(!steadyM.hit)
 
         let off = try render("rtOff", theme: .obsidian, size: (1400, 900), points: pts2, shift: 14, drag: 52, glass: noRT, atlas: atlasB)
         #expect(!off.hit, "Turning RT off must not reuse the RT stationary board")
@@ -125,7 +128,7 @@ struct V111CoverageAuditTests {
         let on = try render("rtOn", theme: .obsidian, size: (1400, 900), points: pts2, shift: 14, drag: 60, glass: rt, atlas: atlasB)
         #expect(!on.hit, "Turning RT back on must rebuild the stationary board")
         let on2 = try render("rtOn2", theme: .obsidian, size: (1400, 900), points: pts2, shift: 14, drag: 64, glass: rt, atlas: atlasB)
-        #expect(on2.hit, "RT cache should hit again after being rebuilt")
+        #expect(!on2.hit, "RT still bypasses the stationary cache after being turned back on")
         let freshRenderer = try MetalTableRenderer(device: device)
         let freshAtlas = try Self.atlas(freshRenderer, theme: .obsidian)
         let b = Self.board()
@@ -344,24 +347,27 @@ struct V111CoverageAuditTests {
         #expect(initialToolbarVisible)
         let initialItems = split.splitViewItems.map(\.titlebarSeparatorStyle)
 
-        FullscreenSidebarTitlebar.attach(to: window)
+        _ = (initialSeparator, initialTransparent, initialToolbarVisible, initialItems)
+        GameWindowChrome.attach(to: window)
+        // Since v1.1.1 the toolbar is removed in windowed mode too (zero top bar).
+        #expect(window.toolbar == nil, "windowed mode has no toolbar")
+        #expect(window.titlebarAppearsTransparent)
         NotificationCenter.default.post(name: NSWindow.willEnterFullScreenNotification, object: window)
         #expect(window.titlebarSeparatorStyle == .none)
-        // Telegram-style public fix: the toolbar is hidden in fullscreen and the titlebar is not made transparent.
-        #expect(toolbar.isVisible == false, "toolbar should be hidden while fullscreen")
-        #expect(window.titlebarAppearsTransparent == initialTransparent, "fullscreen must not change titlebar transparency")
-        // Re-syncing while fullscreen (sidebar toggle, resize) keeps the toolbar hidden and does not lose the saved state.
-        FullscreenSidebarTitlebar.sync(window: window)
-        #expect(toolbar.isVisible == false)
+        #expect(window.toolbar == nil, "fullscreen keeps no toolbar")
+        #expect(window.titlebarAppearsTransparent, "fullscreen keeps the transparent title bar")
+        // Re-syncing while fullscreen (sidebar toggle, resize) keeps the toolbar removed.
+        GameWindowChrome.sync(window: window)
+        #expect(window.toolbar == nil)
         for item in split.splitViewItems {
             #expect(item.titlebarSeparatorStyle == .none, "split item separator should be .none in fullscreen")
         }
 
         NotificationCenter.default.post(name: NSWindow.didExitFullScreenNotification, object: window)
-        #expect(window.titlebarSeparatorStyle == initialSeparator)
-        #expect(window.titlebarAppearsTransparent == initialTransparent)
-        #expect(toolbar.isVisible == initialToolbarVisible, "toolbar visibility should be restored on exit")
-        #expect(split.splitViewItems.map(\.titlebarSeparatorStyle) == initialItems)
+        #expect(window.titlebarSeparatorStyle == .none, "windowed mode keeps no title-bar separator")
+        #expect(window.titlebarAppearsTransparent, "leaving fullscreen keeps the transparent title bar")
+        #expect(window.toolbar == nil, "leaving fullscreen must not bring the toolbar back")
+        #expect(split.splitViewItems.allSatisfy { $0.titlebarSeparatorStyle == .none })
         #expect(!window.isVisible)
     }
 }

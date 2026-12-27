@@ -270,6 +270,30 @@ final class RayTracingScene {
                 alpha: card.opacity,
                 flags: card.flags
             ))
+
+            // A moving card settling onto a pile carries a blended stack count (see
+            // MetalTableRenderer). Fade in the light of the cards beneath it before touchdown,
+            // weighted by how close it is to rest, so landing does not add that light in one frame.
+            let rawStack = Int((card.flags & CardInstance.stackCountMask) >> 8)
+            let pileCount = min(max(rawStack, 1), Self.maxEmittersPerPile)
+            if pileCount > 1 {
+                let settle = 1.0 - min(max(elevation / 0.45, 0), 1)
+                let beneathCount = Float(pileCount - 1) * settle
+                if beneathCount > 0.001 {
+                    let minZ: Float = 0.45 * scale
+                    let maxZ: Float = max(minZ, height - 0.25 * scale)
+                    extraEmitters.append(RTCardInfo(
+                        center: card.center,
+                        halfSize: SIMD2(hx, hy),
+                        rotation: card.rotationZ,
+                        height: (minZ + maxZ) * 0.5,
+                        radius: card.cornerRadius,
+                        alpha: card.opacity,
+                        emitterWeight: beneathCount,
+                        flags: Self.emitterOnlyFlag
+                    ))
+                }
+            }
         }
 
         movingInfoEnd = infos.count
