@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "1.1.2"
+    static let currentID = "2.0.0"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -39,15 +39,21 @@ struct WhatsNewSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
 
-    private let items: [WhatsNewItem] = [
-        WhatsNewItem(id: "look", symbol: "macwindow", tint: .orange),
-        // The ids are kept from 1.1.1; the symbols follow the 1.1.2 topics.
-        WhatsNewItem(id: "shortcuts", symbol: "suit.spade", tint: .blue),
-        WhatsNewItem(id: "fpshud", symbol: "magnifyingglass", tint: .teal),
-        WhatsNewItem(id: "storage", symbol: "square.and.arrow.up", tint: .purple),
-        WhatsNewItem(id: "polish", symbol: "arrow.down.circle", tint: .green),
-        WhatsNewItem(id: "volume", symbol: "opticaldisc", tint: .indigo)
-    ]
+    private let items: [WhatsNewItem] = WhatsNewSheet.releaseItems
+
+    /// 2.0.0 items. The Mac App Store edition adds the store and the Privacy and Support (Tip Jar) tabs;
+    /// direct downloads add the Privacy tab. Both describe the Draw 3 waste counter fix.
+    static let releaseItems: [WhatsNewItem] = {
+        var items: [WhatsNewItem] = []
+        #if APP_STORE
+        items.append(WhatsNewItem(id: "store", symbol: "bag", tint: .orange))
+        items.append(WhatsNewItem(id: "abouttabs", symbol: "heart", tint: .pink))
+        #else
+        items.append(WhatsNewItem(id: "privacytab", symbol: "hand.raised", tint: .blue))
+        #endif
+        items.append(WhatsNewItem(id: "draw3", symbol: "square.stack", tint: .teal))
+        return items
+    }()
 
     /// The Glass Solitaire icon. Inside the app bundle this is the application icon; a test host has none,
     /// so fall back to the bundled icon file.

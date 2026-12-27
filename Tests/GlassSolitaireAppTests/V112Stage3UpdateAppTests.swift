@@ -149,7 +149,12 @@ struct V112Stage3UpdateAppTests {
         defer { try? FileManager.default.removeItem(at: dir) }
         try FileManager.default.createDirectory(at: dir.appendingPathComponent("Contents"), withIntermediateDirectories: true)
         let bundle = try #require(Bundle(url: dir))
+        #if APP_STORE
+        // Compiled for the Mac App Store, every bundle is a store build.
+        #expect(AppDistribution.detect(bundle: bundle) == .macAppStore)
+        #else
         #expect(AppDistribution.detect(bundle: bundle) == .directDownload)
+        #endif
         let receiptDir = dir.appendingPathComponent("Contents/_MASReceipt", isDirectory: true)
         try FileManager.default.createDirectory(at: receiptDir, withIntermediateDirectories: true)
         try Data("receipt".utf8).write(to: receiptDir.appendingPathComponent("receipt"))
@@ -199,7 +204,7 @@ struct V112Stage3UpdateAppTests {
         #expect(settings.contains("update.settings.automatic"))
         let project = try source("GlassSolitaire.xcodeproj/project.pbxproj")
         #expect(project.components(separatedBy: "MARKETING_VERSION = 2.0.0;").count - 1 == 3)
-        #expect(WhatsNewRelease.currentID == "1.1.2")
+        #expect(WhatsNewRelease.currentID == "2.0.0")
         let entitlements = try source("Resources/GlassSolitaire.entitlements")
         #expect(entitlements.contains("com.apple.security.network.client"))
 

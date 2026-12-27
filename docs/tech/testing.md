@@ -65,7 +65,7 @@ The full suite is slow. For iterative work, build a Release build for a human vi
 | Metal, decks, tables | `MetalFoundationTests`, `MetalPhase2Tests`, `MetalPhase3Tests`, `MetalPhase4Tests`, `MetalDecoratorLayeringTests`, `MetalFreezeThawTests`, `MetallicBackgroundTests`, `MetallicCardReflectionTests`, `RayTracingLandingLightingTests`, `RenderingSafetyRegressionTests`, `FriscoDeckTests`, `FriscoMarginTests`, `FriscoRayTracingSettingsTests`, `AllVariantsVisualRegressionTests`, `AllVariantsBoundsAuditTests` |
 | Sound | `CC0SoundEngineTests`, `OpeningDealSoundAndReserveTests` |
 | Diagnostics and FPS HUD | `DiagnosticsTests`, `FPSHUDTests` |
-| Mac App Store, privacy link, Tip Jar | `TipJarTests` |
+| Mac App Store, privacy link, Tip Jar | `TipJarTests`, `V20Audit1CoverageTests` (About tabs hosted headless, StoreKit linkage), `V20Audit1TipJarStoreTests` (StoreKit Testing, only when compiled with `APP_STORE`) |
 | Release regression suites | `V111RegressionTests`, `V111CoverageAuditTests`, `V111Stage1ReleaseCoverageTests`, `V112Audit1CoverageTests`, `V112ReviewFixTests`, `V112ReviewFixAppTests` |
 
 When a feature changes, update or add tests in the matching area, and check for stale tests that still expect the old behavior. See [agents/audit-1-regression-coverage.md](agents/audit-1-regression-coverage.md).

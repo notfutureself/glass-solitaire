@@ -15,24 +15,23 @@ import Testing
         return try String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)
     }
 
-    @Test func whatsNewSymbolsMatchTheV112Topics() throws {
+    @Test func whatsNewSymbolsMatchTheV200Topics() throws {
         let view = try Self.source("Sources/GlassSolitaireApp/WhatsNewView.swift")
+        // 2.0.0: the Mac App Store edition shows the store and the Privacy/Support tabs; direct downloads show the Privacy tab.
         let expected: [(String, String)] = [
-            ("look", "macwindow"),
-            ("shortcuts", "suit.spade"),
-            ("fpshud", "magnifyingglass"),
-            ("storage", "square.and.arrow.up"),
-            ("polish", "arrow.down.circle"),
-            ("volume", "opticaldisc")
+            ("store", "bag"),
+            ("abouttabs", "heart"),
+            ("privacytab", "hand.raised"),
+            ("draw3", "square.stack")
         ]
         for (id, symbol) in expected {
             #expect(view.contains("WhatsNewItem(id: \"\(id)\", symbol: \"\(symbol)\""), "\(id) should use \(symbol)")
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) is not an SF Symbol on this macOS")
         }
-        for stale in ["sidebar.leading", "externaldrive\", tint", "speedometer"] {
-            #expect(!view.contains("symbol: \"\(stale)"), "stale 1.1.1 symbol \(stale)")
+        for stale in ["sidebar.leading", "externaldrive\", tint", "speedometer", "suit.spade", "magnifyingglass", "opticaldisc"] {
+            #expect(!view.contains("symbol: \"\(stale)"), "stale What's New symbol \(stale)")
         }
-        #expect(WhatsNewRelease.currentID == "1.1.2")
+        #expect(WhatsNewRelease.currentID == "2.0.0")
     }
 
     @Test func menuShortcutCatalogHasNoConflictsWithSystemShortcuts() {

@@ -41,6 +41,18 @@ final class TipJarStore {
     private(set) var tipState: TipState = .none
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
+    /// Finishes a verified tip. StoreKit Testing sometimes leaves the transaction unfinished
+    /// after `finish()` on the copy returned by the purchase or by `Transaction.updates`
+    /// (seen with transaction id 0 in the Xcode environment), so any copy of the same
+    /// transaction still listed in `Transaction.unfinished` is finished as well.
+    static func finishTip(_ transaction: Transaction) async {
+        await transaction.finish()
+        for await result in Transaction.unfinished {
+            guard case .verified(let leftover) = result, leftover.id == transaction.id else { continue }
+            await leftover.finish()
+        }
+    }
+
     /// Listens for transactions created outside the purchase flow (Ask to Buy, interrupted
     /// purchases) from launch on, and finishes them.
     func startTransactionListener() {
@@ -48,7 +60,7 @@ final class TipJarStore {
         updatesTask = Task.detached {
             for await update in Transaction.updates {
                 guard case .verified(let transaction) = update else { continue }
-                await transaction.finish()
+                await Self.finishTip(transaction)
             }
         }
     }
@@ -77,7 +89,7 @@ final class TipJarStore {
                 tipState = .failed
                 return
             }
-            await transaction.finish()
+            await Self.finishTip(transaction)
             tipState = .thanked
         case .success(.userCancelled):
             tipState = .none
@@ -99,7 +111,7 @@ final class TipJarStore {
                     tipState = .failed
                     return
                 }
-                await transaction.finish()
+                await Self.finishTip(transaction)
                 tipState = .thanked
             case .userCancelled:
                 tipState = .none
