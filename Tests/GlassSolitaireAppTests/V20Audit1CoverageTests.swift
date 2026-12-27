@@ -146,37 +146,52 @@ import SwiftUI
 
     @Test func whatsNewDescribesThe200ReleaseInBothLanguages() throws {
         #expect(WhatsNewRelease.currentID == "2.0.0")
-        var ids = ["draw3"]
+        #expect(StringCatalog.text("whatsNew.tab.features", .en) == "Features")
+        #expect(StringCatalog.text("whatsNew.tab.features", .ptBR) == "Novidades")
+        #expect(StringCatalog.text("whatsNew.tab.fixes", .en) == "Fixes")
+        #expect(StringCatalog.text("whatsNew.tab.fixes", .ptBR) == "Correções")
+        var features: [String]
         #if APP_STORE
-        ids += ["store", "abouttabs"]
-        #expect(StringCatalog.text("whatsNew.store.title", .en).contains("Mac App Store"))
-        #expect(StringCatalog.text("whatsNew.store.title", .ptBR).contains("Mac App Store"))
-        #expect(StringCatalog.text("whatsNew.abouttabs.title", .en).contains("Support"))
-        #expect(StringCatalog.text("whatsNew.abouttabs.title", .ptBR).contains("Apoiar"))
-        #expect(StringCatalog.text("whatsNew.abouttabs.body", .en).contains("tips unlock nothing"))
-        #expect(StringCatalog.text("whatsNew.abouttabs.body", .ptBR).contains("não desbloqueiam nada"))
+        features = ["glass", "games", "tables", "private", "native"]
+        #expect(StringCatalog.text("whatsNew.games.title", .en).contains("220"))
+        #expect(StringCatalog.text("whatsNew.tables.body", .en).contains("Itanhaém"))
+        #expect(StringCatalog.text("whatsNew.tables.body", .ptBR).contains("Itanhaém"))
+        #expect(StringCatalog.text("whatsNew.private.title", .en).contains("Private"))
+        #expect(StringCatalog.text("whatsNew.private.title", .ptBR).contains("Privado"))
         #else
-        ids.append("privacytab")
+        features = ["privacytab", "sidebar", "motion"]
         #expect(StringCatalog.text("whatsNew.privacytab.title", .en).contains("Privacy"))
         #expect(StringCatalog.text("whatsNew.privacytab.title", .ptBR).contains("Privacidade"))
         #endif
+        #expect(WhatsNewSheet.featureItems.map(\.id) == features)
+        let fixes = ["draw3", "reflow", "drag", "layering", "voiceover"]
+        #expect(WhatsNewSheet.fixItems.map(\.id) == fixes)
         #expect(StringCatalog.text("whatsNew.draw3.title", .en).contains("waste"))
         #expect(StringCatalog.text("whatsNew.draw3.title", .ptBR).contains("descarte"))
         #expect(StringCatalog.text("whatsNew.draw3.body", .en).contains("Draw 3"))
         #expect(StringCatalog.text("whatsNew.draw3.body", .ptBR).contains("Draw 3"))
         let view = try String(contentsOf: Self.repoRoot.appendingPathComponent("Sources/GlassSolitaireApp/WhatsNewView.swift"), encoding: .utf8)
-        for id in ids {
+        #expect(view.contains(".pickerStyle(.segmented)"), "What's New should use a native segmented tab control")
+        for id in features + fixes {
             #expect(view.contains("WhatsNewItem(id: \"\(id)\""), "What's New should list \(id)")
             for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
                 for field in ["title", "body"] {
                     let value = StringCatalog.text("whatsNew.\(id).\(field)", lang)
                     #expect(!value.isEmpty && value != "whatsNew.\(id).\(field)", "missing whatsNew.\(id).\(field)")
+                    for bad in ["Pantone", "Paciência de Bruxo"] {
+                        #expect(!value.contains(bad), "\(bad) in whatsNew.\(id).\(field)")
+                    }
                 }
             }
         }
+        // Features are for players: bug fixes live only on the Fixes tab.
+        for fix in fixes {
+            #expect(!features.contains(fix))
+        }
         // The 1.1.2 notes stay in the catalog as the previous release, but the sheet no longer lists them.
-        for stale in ["look", "shortcuts", "fpshud", "storage", "polish", "volume"] {
-            #expect(!view.contains("WhatsNewItem(id: \"\(stale)\""), "1.1.2 item \(stale) is still on the 2.0.0 sheet")
+        for stale in ["look", "shortcuts", "fpshud", "storage", "polish", "volume", "store", "abouttabs"] {
+            #expect(!view.contains("WhatsNewItem(id: \"\(stale)\""), "stale item \(stale) is still on the 2.0.0 sheet")
         }
     }
+
 }

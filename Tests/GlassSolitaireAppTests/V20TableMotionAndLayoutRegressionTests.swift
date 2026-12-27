@@ -200,8 +200,10 @@ struct V20TableMotionAndLayoutRegressionTests {
         }
         let expectedTailX = leader.center.x
         let expectedTailY = leader.center.y + 9 * 24
-        #expect(abs(tail.center.x - expectedTailX) < 55)
-        #expect(abs(tail.center.y - expectedTailY) < 55)
+        // Fluid lag restored (0.014 s per card, gentle 0.12 s cap): the 10th card trails the
+        // leader by about 79 x 61 pt on this fast drag, still ordered and far from the old whip.
+        #expect(abs(tail.center.x - expectedTailX) < 100)
+        #expect(abs(tail.center.y - expectedTailY) < 100)
     }
 
     // MARK: - 4. Move-to-pile z-index stays above stationary destination cards during settleOffsets hold
@@ -269,5 +271,64 @@ struct V20TableMotionAndLayoutRegressionTests {
             result.append(contentsOf: collectScrollViews(in: child))
         }
         return result
+    }
+
+    // MARK: - 6. After an animated opening deal, undo/redo keeps cascade order inside a column
+
+    @Test func cascadeOrderHoldsAfterAnimatedOpeningDeal() {
+        let area = CGSize(width: 1200, height: 820)
+        var sawInversion = false
+        var exercised = 0
+        for deal in [2, 4, 5, 7, 8, 10, 12] {
+            let (model, dir) = makeModel()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            model.installGame(GameCatalog.make(id: "russian-solitaire", dealNumber: deal)!)
+            model.updateTableArea(area)
+            let engine = CardMotionEngine()
+            engine.setReduceMotionForTesting(false)
+            var t: CFTimeInterval = 1
+            _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+            // Animate the opening deal, as on launch or New Deal.
+            model.newDeal()
+            for _ in 0..<500 {
+                t += 1.0 / 120
+                _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+            }
+            func painted(_ cards: [CardInstance]) -> [CardInstance] {
+                cards.filter { ($0.flags & CardInstance.movingPassMask) == 0 } + cards.filter { ($0.flags & CardInstance.movingPassMask) != 0 }
+            }
+            for step in 0..<14 {
+                let multi = model.legalMoves.filter { if case .transfer(_, _, let c) = $0.action { return c >= 2 }; return false }
+                guard let move = multi.first ?? model.legalMoves.first else { break }
+                if step % 3 == 2 { model.undo() } else { _ = model.accessibilityApply(move) }
+                exercised += 1
+                for k in 0..<100 {
+                    let scene = TableCanvas.buildMetalScene(model: model, area: area)
+                    t += 1.0 / 120
+                    let p = painted(engine.step(scene: scene, at: t))
+                    var byPile: [Int: [(Int, Int)]] = [:]
+                    for (i, c) in p.enumerated() where c.cardID != CardInstance.noCardID {
+                        guard let pile = scene.cardPiles[c.cardID], let idx = scene.cardPileIndices[c.cardID],
+                              model.game.state.piles[pile].kind == .tableau else { continue }
+                        byPile[pile, default: []].append((idx, i))
+                    }
+                    for (pile, arr) in byPile {
+                        let sorted = arr.sorted { $0.0 < $1.0 }
+                        for i in 0..<sorted.count {
+                            for j in (i + 1)..<sorted.count where sorted[j].1 < sorted[i].1 {
+                                let ca = p[sorted[i].1], cb = p[sorted[j].1]
+                                guard abs(ca.center.x - cb.center.x) < ca.size.x * 0.9, abs(ca.center.y - cb.center.y) < ca.size.y else { continue }
+                                if !sawInversion {
+                                    Issue.record("deal \(deal) step \(step) frame \(k): pile \(pile) card \(sorted[i].0) painted over card \(sorted[j].0)")
+                                }
+                                sawInversion = true
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        #expect(exercised > 20)
+        #expect(!sawInversion)
     }
 }

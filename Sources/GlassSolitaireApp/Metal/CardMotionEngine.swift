@@ -82,10 +82,11 @@ enum CardMotionTuning {
     /// Grabbed card follows the pointer almost rigidly.
     static let dragResponse: Float = 0.035
     /// Each trailing card in a dragged stack lags a little more.
-    static let stackLagPerCard: Float = 0.008
-    /// Upper bound on trailing-card drag response so large stacks (Russian Solitaire, Yukon)
-    /// stay cohesive instead of fanning out into a wide whip.
-    static let maxStackDragResponse: Float = 0.075
+    static let stackLagPerCard: Float = 0.014
+    /// Gentle upper bound on trailing-card drag response. With 0.014 s per card it only applies
+    /// from the 8th card of a dragged stack on, so normal 2-6 card columns keep their fluid lag
+    /// while tall stacks (Russian Solitaire, Yukon) stay cohesive instead of fanning out.
+    static let maxStackDragResponse: Float = 0.12
     static let dragDamping: Float = 1.0
     static let liftResponse: Float = 0.16
     static let tiltResponse: Float = 0.12
@@ -732,7 +733,19 @@ final class CardMotionEngine {
                     v.arc = nil
                     v.holdPosition = nil
                 } else if isReflow && simd_distance(v.target.center, card.center) > 0.5 {
-                    v.reflowing = true
+                    // A card that is mid-flight between piles (arc, drop settle, pre-flight hold,
+                    // or still travelling from an earlier move) keeps its flight when a layout
+                    // reflow shifts its target, so it stays in the moving pass above the pile it
+                    // lands on. Cards already gliding with the reflow stay flat.
+                    let travellingFromEarlierMove = !v.reflowing
+                        && simd_distance(SIMD2(v.x.value, v.y.value), v.target.center) > 0.05
+                    let inFlight = v.arc != nil || v.settling
+                        || scene.pendingFlightCardIDs.contains(id) || travellingFromEarlierMove
+                    if inFlight {
+                        v.reflowing = false
+                    } else {
+                        v.reflowing = true
+                    }
                 } else if flightOrder[id] != nil || scene.pendingFlightCardIDs.contains(id) {
                     v.reflowing = false
                 }
@@ -1567,7 +1580,11 @@ final class CardMotionEngine {
         // waiting cards that must stay behind the stock, so they never take part here.
         func isDealCard(_ id: Int32) -> Bool {
             guard let v = visuals[id] else { return false }
-            return v.dealLaunchOrder >= 0 || v.openingDealCard || v.waitsAsSpawn || v.arc?.isDealFlight == true
+            // `openingDealCard` stays set after an opening-deal card has landed, so it must not
+            // count here: otherwise every card dealt at the start stays excluded from cascade
+            // ordering for the rest of the deal, and a landed child can flash under its
+            // still-flying parent on undo / redo. Only cards still waiting or flying in a deal do.
+            return v.dealLaunchOrder >= 0 || v.waitsAsSpawn || v.arc?.isDealFlight == true
         }
         func isCascadeCard(_ card: CardInstance) -> Bool {
             card.cardID != CardInstance.noCardID

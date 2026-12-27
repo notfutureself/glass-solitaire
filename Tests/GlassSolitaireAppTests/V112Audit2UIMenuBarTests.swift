@@ -17,18 +17,27 @@ import Testing
 
     @Test func whatsNewSymbolsMatchTheV200Topics() throws {
         let view = try Self.source("Sources/GlassSolitaireApp/WhatsNewView.swift")
-        // 2.0.0: the Mac App Store edition shows the store and the Privacy/Support tabs; direct downloads show the Privacy tab.
+        // 2.0.0: Features tab (store showcase in the Mac App Store edition, 2.0.0 highlights in direct downloads) and Fixes tab.
         let expected: [(String, String)] = [
-            ("store", "bag"),
-            ("abouttabs", "heart"),
+            ("glass", "sparkles"),
+            ("games", "suit.spade"),
+            ("tables", "photo.on.rectangle"),
+            ("private", "hand.raised"),
+            ("native", "macwindow"),
             ("privacytab", "hand.raised"),
-            ("draw3", "square.stack")
+            ("sidebar", "sidebar.leading"),
+            ("motion", "wand.and.stars"),
+            ("draw3", "square.stack"),
+            ("reflow", "rectangle.split.2x1"),
+            ("drag", "hand.draw"),
+            ("layering", "square.3.layers.3d"),
+            ("voiceover", "accessibility")
         ]
         for (id, symbol) in expected {
             #expect(view.contains("WhatsNewItem(id: \"\(id)\", symbol: \"\(symbol)\""), "\(id) should use \(symbol)")
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) is not an SF Symbol on this macOS")
         }
-        for stale in ["sidebar.leading", "externaldrive\", tint", "speedometer", "suit.spade", "magnifyingglass", "opticaldisc"] {
+        for stale in ["externaldrive\", tint", "speedometer", "magnifyingglass", "opticaldisc", "bag", "heart"] {
             #expect(!view.contains("symbol: \"\(stale)"), "stale What's New symbol \(stale)")
         }
         #expect(WhatsNewRelease.currentID == "2.0.0")

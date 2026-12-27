@@ -71,7 +71,7 @@ The renderer that draws these frames is in [metal-rendering.md](metal-rendering.
 
 ## Move history
 
-`MoveHistory` (`Rules/MoveHistory.swift`) builds a `MoveHistoryReport` of the current deal: the game, the deal number, whether it is on a known-solvable list, the status, and each move with localized pile names. `MoveHistoryPopover` (`MoveHistoryView.swift`) shows it from Move History… on the Current Game page and exports JSON or CSV (`MoveHistoryExportFormat`).
+`MoveHistory` (`Rules/MoveHistory.swift`) builds a `MoveHistoryReport` of the current deal: the game, the deal number, whether it is on a known-solvable list, the status, and each move with localized pile names. `MoveHistoryPopover` (`MoveHistoryView.swift`) shows it from Move History on the Current Game page and exports JSON or CSV (`MoveHistoryExportFormat`).
 
 ## Tests
 

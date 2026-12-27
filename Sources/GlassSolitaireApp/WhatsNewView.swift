@@ -27,33 +27,55 @@ enum WhatsNewRelease {
     }
 }
 
+enum WhatsNewTab: Hashable {
+    case features
+    case fixes
+}
+
 struct WhatsNewItem: Identifiable {
     let id: String
     let symbol: String
     let tint: Color
 }
 
-/// Apple-style What's New sheet: app icon, title, feature rows, and two buttons.
+/// Apple-style What's New sheet: app icon, title, a Features | Fixes tab control, feature rows, and two buttons.
 struct WhatsNewSheet: View {
     @Bindable var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openWindow) private var openWindow
+    @State private var tab: WhatsNewTab = .features
 
-    private let items: [WhatsNewItem] = WhatsNewSheet.releaseItems
-
-    /// 2.0.0 items. The Mac App Store edition adds the store and the Privacy and Support (Tip Jar) tabs;
-    /// direct downloads add the Privacy tab. Both describe the Draw 3 waste counter fix.
-    static let releaseItems: [WhatsNewItem] = {
-        var items: [WhatsNewItem] = []
+    /// Features tab: end-user highlights only. The Mac App Store edition is the first store release,
+    /// so it showcases the app's best features; direct downloads show what 2.0.0 adds for players.
+    static let featureItems: [WhatsNewItem] = {
         #if APP_STORE
-        items.append(WhatsNewItem(id: "store", symbol: "bag", tint: .orange))
-        items.append(WhatsNewItem(id: "abouttabs", symbol: "heart", tint: .pink))
+        return [
+            WhatsNewItem(id: "glass", symbol: "sparkles", tint: .purple),
+            WhatsNewItem(id: "games", symbol: "suit.spade", tint: .primary),
+            WhatsNewItem(id: "tables", symbol: "photo.on.rectangle", tint: .orange),
+            WhatsNewItem(id: "private", symbol: "hand.raised", tint: .blue),
+            WhatsNewItem(id: "native", symbol: "macwindow", tint: .teal)
+        ]
         #else
-        items.append(WhatsNewItem(id: "privacytab", symbol: "hand.raised", tint: .blue))
+        return [
+            WhatsNewItem(id: "privacytab", symbol: "hand.raised", tint: .blue),
+            WhatsNewItem(id: "sidebar", symbol: "sidebar.leading", tint: .indigo),
+            WhatsNewItem(id: "motion", symbol: "wand.and.stars", tint: .purple)
+        ]
         #endif
-        items.append(WhatsNewItem(id: "draw3", symbol: "square.stack", tint: .teal))
-        return items
     }()
+
+    /// Fixes tab: corrections in 2.0.0, the same in both editions.
+    static let fixItems: [WhatsNewItem] = [
+        WhatsNewItem(id: "draw3", symbol: "square.stack", tint: .teal),
+        WhatsNewItem(id: "reflow", symbol: "rectangle.split.2x1", tint: .indigo),
+        WhatsNewItem(id: "drag", symbol: "hand.draw", tint: .orange),
+        WhatsNewItem(id: "layering", symbol: "square.3.layers.3d", tint: .pink),
+        WhatsNewItem(id: "voiceover", symbol: "accessibility", tint: .blue)
+    ]
+
+    /// Every row the sheet can show, for tests.
+    static var releaseItems: [WhatsNewItem] { featureItems + fixItems }
 
     /// The Glass Solitaire icon. Inside the app bundle this is the application icon; a test host has none,
     /// so fall back to the bundled icon file.
@@ -65,6 +87,10 @@ struct WhatsNewSheet: View {
             return icon
         }
         return NSApplication.shared.applicationIconImage
+    }
+
+    private var items: [WhatsNewItem] {
+        tab == .features ? WhatsNewSheet.featureItems : WhatsNewSheet.fixItems
     }
 
     var body: some View {
@@ -80,8 +106,20 @@ struct WhatsNewSheet: View {
                     .multilineTextAlignment(.center)
             }
             .padding(.top, 26)
-            .padding(.bottom, 20)
+            .padding(.bottom, 16)
 
+            Picker("", selection: $tab) {
+                Text(model.text("whatsNew.tab.features")).tag(WhatsNewTab.features)
+                Text(model.text("whatsNew.tab.fixes")).tag(WhatsNewTab.fixes)
+            }
+            .pickerStyle(.segmented)
+            .controlSize(.large)
+            .labelsHidden()
+            .frame(width: 280)
+            .padding(.bottom, 20)
+            .accessibilityIdentifier("whatsNew.tabs")
+
+            // Only the selected tab's rows are in the view tree, so VoiceOver never reaches the other tab.
             VStack(alignment: .leading, spacing: 15) {
                 ForEach(items) { item in
                     HStack(alignment: .center, spacing: 16) {
@@ -106,6 +144,7 @@ struct WhatsNewSheet: View {
                 }
             }
             .padding(.horizontal, 44)
+            .id(tab)
 
             HStack {
                 Button(model.text("whatsNew.openHelp")) {
