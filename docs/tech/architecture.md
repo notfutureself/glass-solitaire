@@ -14,7 +14,9 @@ Glass Solitaire is a native macOS app: Swift 6, SwiftUI, AppKit, and Metal. Mini
 | `Tests/GlassSolitaireAppTests/` | App tests, including offscreen Metal renders and headless window checks. |
 | `Tests/GlassSolitaireEngineTests/` | Engine tests. |
 | `Resources/` | Icon, decks, sounds, bundled solvable deals, entitlements, localizations. |
-| `scripts/` | `build-app.sh`, `build-dmg.sh`, `make-dmg-volume-icon.swift`, and DMG artwork helpers. |
+| `scripts/` | `build-app.sh`, `build-dmg.sh`, `make-dmg-volume-icon.swift`, DMG artwork helpers, and `validate-docs.swift`. |
+| `docs/tech/` | PageIndex technical documentation. See [_index.md](_index.md). |
+| `AGENTS.md` | Entry point for coding agents, at the repository root. |
 
 The Xcode project uses file-system synchronized groups, so new files under the source and test folders are picked up without editing the project file.
 
@@ -51,4 +53,11 @@ The Xcode project uses file-system synchronized groups, so new files under the s
 - `RedoMoveIntent`
 - `ShowHintIntent`
 
-`GlassSolitaireShortcuts.swift` publishes the App Shortcuts. The build extracts App Intents metadata when the framework is linked.
+`GlassSolitaireShortcuts.swift` publishes the App Shortcuts. The build extracts App Intents metadata when the framework is linked. Details are in [app-intents.md](app-intents.md).
+
+## Where to read next
+
+- Rules, catalog, and search: [game-catalog.md](game-catalog.md).
+- Game flow, input, and motion: [gameplay.md](gameplay.md).
+- Windows, sidebar, Settings, Help, and menus: [interface.md](interface.md).
+- Tests: [testing.md](testing.md).

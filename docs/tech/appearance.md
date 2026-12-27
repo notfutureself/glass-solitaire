@@ -1,0 +1,44 @@
+# Appearance: decks, tables, and spacing
+
+Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSpacing`, `friscoGlow`, `friscoCustomGlowHex`, `friscoRayTracing`, `customTableBackground`). They can be changed in Settings > Appearance and in the Game menu. How the cards are drawn is in [metal-rendering.md](metal-rendering.md).
+
+## Decks
+
+`AppearanceID` (`Sources/GlassSolitaireEngine/Assets/AssetLibrary.swift`) names the cardsets:
+
+| Cardset | Id | Files |
+| --- | --- | --- |
+| Frisco — Classic (default) | `frisco.classic` | `Resources/FriscoDeck` |
+| Frisco — Monochrome | `frisco.monochrome` | `Resources/FriscoDeck` |
+| Frisco — Etched | `frisco.etched` | `Resources/FriscoDeck` |
+| Classic | `classic` | `Resources/ClassicDeck` |
+
+`AppearanceID.defaultCardset` is `frisco.classic`. `FriscoVariation` (`Assets/FriscoDeck.swift`) lists the three Frisco variations. Legacy cardset ids from earlier builds are mapped once by `AppearanceID.migrateLegacyCardsetID(_:)`. `CardsetPicker` (`TableView.swift`) lists the Classic deck, the Frisco variations, and any other cardsets `AssetLibrary` discovers.
+
+`CardArt` (`AssetSession.swift`) loads and caches card images. `AppModel.faceImage(for:)`, `backImage()`, and `tileImage()` serve the table.
+
+## Frisco Internal Light and Ray Tracing
+
+`FriscoGlowColor`: Golden Gate, The Bay, Fog City (default), and Custom. Custom uses `friscoCustomGlowHex`, chosen with a `ColorPicker` or typed as a hex code. Older stored names are mapped when decoding.
+
+`friscoRayTracing` turns Metal Ray Tracing on for Frisco decks when the GPU supports it (`supportsMetalRayTracing`). It is off by default.
+
+`FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls only while a Frisco deck is selected.
+
+## Tables
+
+`FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, and Itanhaém. `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.
+
+A custom table background can be a HEIC or JPEG photo (`chooseCustomTableBackground()`). It is copied into the app's Application Support folder as `custom-table-background.heic`, `.jpg`, or `.jpeg` (`GameStore.customBackgroundFileNames`). Erase Local Data removes it.
+
+`TablePicker` (Settings) and `TableMenuPicker` (Game menu) list the collections, tiles, and the custom image, with Choose and Remove commands for the custom image.
+
+Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that choice into the profile once, then removes the old keys.
+
+## Card spacing
+
+`CardSpacing`: Compact (fan factor 0.7), Normal (1), Relaxed (1.35). It scales the face-up and face-down fan offsets in columns.
+
+## Tests
+
+`Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift` (engine).

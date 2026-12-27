@@ -1,0 +1,77 @@
+# Gameplay and app model
+
+Source: `Sources/GlassSolitaireApp/AppModel.swift`, with extensions in `SolverModel.swift`, `SolvableDealModel.swift`, `SolverDealTransfer.swift`, `MoveHistoryView.swift`, `DiagnosticsExport.swift`, and `TableAccessibility.swift`.
+
+`AppModel` is the main-actor observable model of the running app. `AppRuntime.model` (`GlassSolitaireApp.swift`) is the single instance shared by the game window, Settings, Help, and App Intents. It owns the current `PlayableGame`, the `PlayerProfile`, the asset library, selection and drag state, motion state, and the presentation flags for sheets and popovers.
+
+The rules themselves are in [game-catalog.md](game-catalog.md). Saving is in [persistence.md](persistence.md).
+
+## Deals
+
+| Request | Entry point | Behavior |
+| --- | --- | --- |
+| New Deal (`⌘N`) | `requestNewDeal()` | Asks first when `shouldConfirmDealReplacement` is true (moves played and not won), then `newDeal()` deals the next number. At the top of the range the same number is dealt again. |
+| New Deal Immediately (`⌃⌘N`) | `newDeal()` | Skips the confirmation. |
+| Restart Deal (`⌘R`) | `requestRestartDeal()` | Same confirmation, then `restartDeal()` deals the same number again. |
+| Deal number field, Previous / Next (`⌥⌘[`, `⌥⌘]`) | `commitDealField()`, `stepDeal(by:)` | Loads a typed number between `minimumDealNumber` and `maximumDealNumber`. Invalid text restores the current number. |
+| Surprise Me (`⇧⌘N`) | `requestSurpriseMe()` | Same confirmation, then `surpriseMe()` opens another catalog game. |
+| New Solvable Deal (`⌥⌘N`) | `requestNewSolvableDeal()` | Same confirmation. See [engine-and-solvers.md](engine-and-solvers.md). |
+| Won card's New Deal | `newDealFromWinCard()` | Starts the next deal without prompting. |
+
+The confirmation alert lives in `ContentView` (`GlassSolitaireApp.swift`). `pendingDealConfirmation` records which action waits, and `confirmPendingDealAction()` or `cancelPendingDealAction()` finishes it.
+
+Switching games: `selectGame(_:)` parks the current deal with `parkCurrentDeal()` and opens the chosen game at its remembered deal number. If the chosen game is the parked one, it returns to that parked deal instead. `returnToPreviousGame()` (`⌘[`) restores the parked deal with its cards, undo stack, and time. A ruleset change swaps `game` inside a transaction with animations disabled, because the old slot views would otherwise index the new, shorter pile array.
+
+`beginFreshDeal()` resets the per-deal state (timer, selection, hints, motion, recorded sounds), increments `dealSerial`, saves, plays the deal sound sized to `estimatedDealAnimationDuration()`, and shows the Current Game sidebar page.
+
+`closeDeal()` records the result when a deal is left: a win through `recordWinIfNeeded()`, otherwise an abandon through `abandonIfNeeded()`. `SessionBookkeeping.recordIfNeeded` counts a deal once, and a deal with no moves that was not won is not counted as played.
+
+## Pointer input
+
+`TablePointerRouter` and `TableCanvasAnchor` (`TablePointer.swift`) deliver presses in canvas coordinates, because a SwiftUI gesture inside the scrolled column is shifted by the sidebar width.
+
+- `pointerDown(at:clickCount:)` records the hit from `TableGeometry.hit`. A second click calls `doubleClick(_:)`.
+- `pointerDragged(to:)` starts a drag after 6 pt of movement when `canDrag(_:)` is true, which asks `game.canPickUp(pile:at:)`.
+- `pointerUp(at:)` ends a drag with `endDrag(at:area:)`, or passes a tap to `receiveTap(_:)`.
+- Stock and talon deals run on the first click (`dealsImmediately(_:)`). Other taps wait for the system double-click interval (`scheduleClick(_:)`), so a second tap can auto-move.
+- `handleClick(_:)` deals from the stock, drops the current selection when the clicked pile accepts it, plays a single-card removal on click, otherwise selects or deselects, and clears the selection on empty space.
+- `doubleClick(_:)` plays `accessibilityPreferredDoubleClick(_:)` when it is legal: a foundation move for a top card, a removal, a waste move, an Accordion join, or the only legal move. A card the rules will not let the player lift never plays on a double click.
+- `endDrag(at:area:)` looks for a legal drop under the release point with a small slop. `commitDrag(_:visuals:)` keeps the release position for one frame and eases the cards into the slot. Otherwise `returnHome(ids:selection:)` sends them back.
+
+Every committed move goes through `accessibilityApply(_:)`, which probes the move on a copy, plays it with `game.apply(_:)`, and starts the matching animation. VoiceOver, App Intents, and auto-complete use the same path, so legality is decided in one place.
+
+## Undo, redo, hints, auto-complete
+
+- `undo()` (`⌘Z`) and `redo()` (`⇧⌘Z`) restore checkpoints and animate the cards that changed with `playOverlapFlightReturningLayout`. A rapid burst (under 0.16 s between presses) is detected so repeated presses stay smooth. Undo and redo play sounds; see [audio.md](audio.md).
+- `showHint()` (`H`) cycles through the distinct ranked hints, one per press, and shows `hintCycleIndicator` ("1/3") when there is more than one. With no hint it suggests dealing from the stock when that is possible. When Solver as Hint is on, it follows the stored solver route instead (`solverHintMove()`).
+- `autoComplete()` computes the safe finishing moves on a copy, undoes them there, then replays them one by one every `TableMotion.replayStep` (0.38 s) while `isReplaying` is true. With nothing to finish it shows a status message.
+- `dealStock()` (Space) plays the stock deal move.
+
+Status messages (`showStatus(_:)`) stay for `standardStatusLifetime` (6 s).
+
+## Motion
+
+`TableMotion` holds the durations: flight 0.52 s, flip 0.24 s, settle 0.36 s, fade 0.50 s, reflow 0.60 s, replay step 0.38 s.
+
+- Overlap flight: moved cards fly above the resting cards and cover them. `CardStacking` sets the z order for flying and held cards.
+- Stock draw: `wasteDraw(before:after:layoutBefore:)` detects cards leaving the stock, and `startStockDeal(_:)` flies them to the waste, flipping face-up cards in mid-air.
+- Spider suit removal: `SuitGatherPlan` (`SuitGather.swift`) finds the thirteen cards that left a column, and `startSuitGather(_:visuals:)` shows them gathering before they fly to the foundation.
+- Lingering and landing: `CardMotionBoard`, `absorbOverlap`, and the sweep functions keep cards drawn while they settle, then raise landed cards.
+- Opening deal: `DealAnimationTiming` (`Metal/CardMotionEngine.swift`) schedules three stages: face-down cards, face-up cards, then waste cards. `estimatedDealAnimationDuration()` uses the same schedule so the deal sound matches the animation. With Reduce Motion the cards appear in place.
+- Victory: `finishIfWon()` records the win and `scheduleVictoryCelebrationIfNeeded(flightDuration:)` waits for flights, stock draws, and suit gathers to land before `presentVictoryCelebration()`. With Reduce Motion the celebration appears right away, and the suit rain becomes a still ring (`TableAccessibilityCopy.animatesVictoryRain(reduceMotion:)`).
+
+The renderer that draws these frames is in [metal-rendering.md](metal-rendering.md).
+
+## Clock and statistics
+
+`PlayClock.advances(won:replaying:appActive:gameWindowIsKey:)` lets the timer advance only while the deal is unfinished, not replaying, and the app and game window are active. `advanceClock` adds one second per tick.
+
+`GameStats` (`Persistence/GameStats.swift`) keeps played, won, best time, fewest moves, and streaks per game. A special win, which plays the special win sound, is the first win of a game or a win that beats the previous win of that game in moves or time (`VictorySounds.isSpecialWin`).
+
+## Move history
+
+`MoveHistory` (`Rules/MoveHistory.swift`) builds a `MoveHistoryReport` of the current deal: the game, the deal number, whether it is on a known-solvable list, the status, and each move with localized pile names. `MoveHistoryPopover` (`MoveHistoryView.swift`) shows it from Move History… on the Current Game page and exports JSON or CSV (`MoveHistoryExportFormat`).
+
+## Tests
+
+`Tests/GlassSolitaireAppTests/`: `DragAndReturnTests`, `KlondikeMotionTests`, `MotionProbeTests`, `WindowAndMotionTests`, `WasteFanTests`, `WasteDealTableauLiftTests`, `StockDealCountdownTests`, `SpiderGatherTests`, `HintCycleAndSpacingTests`, `DealConfirmationTests`, `MoveHistoryExportTests`, `OpeningDealSoundAndReserveTests`, `MultiCardZOrderTests`, `CascadeZOrderRegressionTests`.

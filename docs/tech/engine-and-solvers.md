@@ -1,5 +1,7 @@
 # Engine and solvers
 
+The catalog, rule families, and the `SolitaireGame` protocol are described in [game-catalog.md](game-catalog.md).
+
 ## Catalog
 
 `GameCatalog.allMetadata` is the union of `TableauVariant.allCases` and `GameCatalog.specialtyMetadata`.

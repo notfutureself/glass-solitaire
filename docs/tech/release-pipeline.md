@@ -39,14 +39,14 @@ To check a finished `.dmg`, attach it read-only with `-nobrowse -mountpoint <dir
 
 ## Pre-release audits
 
-After development, and before signing the release that goes out, run the full regression suite and four focused audits, one after another:
+The full regression suite is slow, and visual bugs often do not show up in it. Give a Release build for a human visual and UX check first. After that build is visually approved, run the full headless regression suite, then four focused audits, one after another, before signing and notarizing the release that goes out:
 
-1. Regression Test Coverage & Staleness Audit: compare current features, including on-screen rendering, with the regression tests.
-2. Licensing & Credits: third-party licenses, assets, and attribution.
-3. Textual & Terminology Consistency: names across the app, Help, and strings, including the full menu bar.
-4. UI / HIG review of windows, sidebars, Settings, Help, and the full menu bar.
+1. [Regression Test Coverage & Staleness Audit](agents/audit-1-regression-coverage.md): compare current features, including on-screen rendering, with the regression tests, and fix stale tests.
+2. [UI / HIG & Full macOS Universal Menu Bar Audit](agents/audit-2-ui-hig-menu-bar.md): windows, sidebars, Settings, Help, About, accessibility, and every menu, submenu, shortcut, disabled state, and label.
+3. [Textual & Terminology Consistency Audit (EN + pt-BR)](agents/audit-3-textual-terminology.md): catalog parity, terminology, capitalization, Help, menus, and App Intents.
+4. [Licensing, Credits, Privacy & Security Audit](agents/audit-4-licensing-privacy-security.md): third-party attribution, personal data and secrets scan, sandbox entitlements, and documentation validation.
 
-Give a Release build for a visual check before the full regression suite. Automated tests stay headless or offscreen unless a check needs the real screen.
+Automated tests stay headless or offscreen unless a check needs the real screen. The recommended workflow is also in [AGENTS.md](../../AGENTS.md), and the implementation guide is [agents/development.md](agents/development.md).
 
 ## Git
 

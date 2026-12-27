@@ -1,0 +1,89 @@
+# Interface, windows, and menu bar
+
+The interface is SwiftUI with AppKit where SwiftUI does not reach (window chrome, pointer routing, panels). Window chrome itself is in [window-chrome.md](window-chrome.md).
+
+## Scenes
+
+`GlassSolitaireMainApp` (`Sources/GlassSolitaireApp/GlassSolitaireApp.swift`) declares three scenes:
+
+| Scene | Content | Notes |
+| --- | --- | --- |
+| `WindowGroup(id: GameWindows.sceneID)` | `ContentView` | Default size 1200 × 800, minimum 960 × 640. Hosts the menu bar through `GameCommands`. |
+| `Window(…, id: HelpWindow.sceneID)` | `HelpView` | Default size 1000 × 700, with `.commandsRemoved()`. |
+| `Settings` | `SettingsWindowView` | The macOS Settings window (`⌘,`). |
+
+`AppDelegate` keeps the app running after the game window closes. A Dock click, `⌘N`, or Window > Show Game (`⇧⌘0`) reopens the same deal (`GameWindows.reopen()`). Window tabbing is off. While tests run, the app uses the accessory activation policy. `GameWindowBridge` registers the SwiftUI openers for the game window, Help, and Settings (`SettingsWindowOpener`).
+
+`ContentView` presents the sheets: Statistics (`StatsSheet`), What's New (`WhatsNewSheet`), About (`AboutSheet`), Find Solvable Deals (`SolvableSearchSheet`), the update check result (`UpdateCheckResultSheet`), the solver interrupt confirmation, and the deal replacement confirmation. The update notice banner sits at the top.
+
+`GameSplitView` is a plain `HStack`, not `NavigationSplitView`, because the split view kept installing a toolbar. The sidebar is 292 pt wide (`GameSplitView.sidebarWidth`) over a native `.sidebar` visual effect, and slides with `TableMotion.reflow`. `model.columnVisibility` drives it from the bottom-left button and from View > Show/Hide Sidebar.
+
+## Sidebar
+
+`GameBrowser` (`BrowserView.swift`) has two pages (`SidebarPage`): Games and Current Game. The segmented control starts 52 pt below the window top, to clear the traffic lights the way Finder does.
+
+### Games page
+
+- `SidebarCommands`: Surprise Me (blue prominent Liquid Glass button, `sidebarButtonChrome(prominent:)`), then the All Games / Favorites filter.
+- Search field bound to `model.searchText`. `⌘F` focuses it (`focusGameSearch()`).
+- Games grouped by category. `AppModel.sidebarSnapshot()` computes the visible games once per change of search text, favorites filter, favorites, or language, and caches the result.
+- `GameRow` highlights the open game. When nothing matches, the list is replaced by `ContentUnavailableView`, and the search field stays so the query can be cleared.
+- `SidebarSearchFocus` (`GlassSolitaireApp.swift`) ends text editing when a click lands outside the field, so `H` and Space reach the table again.
+
+### Current Game page
+
+A segmented control switches between Actions and Solver (`CurrentSection`, `SolverModel.swift`).
+
+- Actions: Deal group (New Deal, New Solvable Deal when offered, Restart Deal, deal number field with previous and next buttons, Back), Play group (Undo, Redo, Hint, Auto-complete, Deal from Stock), Info group (Move History…, Rules, Statistics).
+- Solver (`SolverPane`): warning and caveat, the solver strategy menu with its note, Check Deal or progress with Cancel, the verdict, Solver as Hint, Automatic Solver, and, for games in `SolvableDealGames`, Find Solvable Deals with the status line and `SolvableSearchIndicator`.
+
+Solver behavior is in [engine-and-solvers.md](engine-and-solvers.md).
+
+## Table
+
+`TableScreen` and `TableCanvas` (`TableView.swift`) host the Metal table. `TableGeometry` (`TableGeometry.swift`) computes card, slot, and column frames from the `LayoutMap`, card spacing, and the visible area, and answers hit tests (`TableHit`). `WasteFan` lays out the Draw 3 waste fan. `TableBottomLeadingControls` (`FPSHUDOverlay.swift`) holds the round sidebar button and the status pill. The win card (`WinOverlay`) offers New Deal.
+
+Pickers shared by Settings and the Game menu live in `TableView.swift`: `CardsetPicker`, `TablePicker`, `SoundPicker`, `CardSpacingPicker`, `SoundSetPicker`, `HintModePicker`, and `SettingsSwitchRow`.
+
+## Settings
+
+`SettingsWindowView` (`SoundSettingsView.swift`) has four tabs:
+
+| Tab | Content |
+| --- | --- |
+| Appearance (`GeneralSettingsTab`) | Deck, table, card spacing, Frisco Internal Light and Ray Tracing (`FriscoDeckOptions`); Performance: FPS HUD; Play: automatic hints; Updates: Check for updates automatically (direct-download builds only). |
+| Sound (`SoundSettingsTab`) | Sound on/off, sound pack, reversed undo, per-event rows. See [audio.md](audio.md). |
+| Data (`DataSettingsTab`) | Solver deals count, Export Solver Deals…, Import & Reconcile Solver Deals…, Erase Local Data…. See [persistence.md](persistence.md). |
+| Diagnostics (`DiagnosticsSettingsTab`) | Diagnostics logging switch, export, reveal, and clear. See [diagnostics.md](diagnostics.md). |
+
+## Help, About, What's New
+
+- Help (`HelpView.swift`, `HelpContent.swift`, `HelpStrings.swift`): a sidebar of topics (`HelpTopic`): Getting Started, Keyboard Shortcuts, Hints & Solver, Math of Deals & the Solver, Appearance, Spacing & Sounds, Diagnostics & Privacy, and Current Game Rules (`CurrentGameRulesCard`). Shortcuts are drawn as key caps (`KeyCap`) with Apple symbols. `HelpWindow.open()` opens or brings it forward. `⌘?` is caught by `GameWindows.installKeyMonitor()` across keyboard layouts.
+- About (`AboutView.swift`): `AboutSheet` with Credits and Algorithms tabs (`AboutTab`). Algorithms describes the exact and heuristic searches and keeps the solver credits.
+- What's New (`WhatsNewView.swift`): `WhatsNewRelease.currentID` is `1.1.2`. The sheet shows once per release unless tests are running. The 1.1.2 items use the symbols `suit.spade`, `magnifyingglass`, `square.and.arrow.up`, and `arrow.down.circle`.
+
+## Universal menu bar
+
+`GameCommands` (`GlassSolitaireApp.swift`) builds the menu bar. Shortcuts come from `MenuCatalog.shortcut(for:)` (`MenuCommands.swift`) through the `MenuKey` modifier, so menus and tests share one table. Help lists the same shortcuts with Apple symbols.
+
+| Menu | Items |
+| --- | --- |
+| Glass Solitaire | About Glass Solitaire (replaces the app info item); Check for Updates… (direct-download builds only, disabled while checking); Settings… (`⌘,`). |
+| File (replaces New) | New Deal (`⌘N`), New Deal Immediately (`⌃⌘N`), New Solvable Deal (`⌥⌘N`, only when offered), Restart Deal (`⌘R`), Previous Deal (`⌥⌘[`), Next Deal (`⌥⌘]`), Surprise Me (`⇧⌘N`), Back (`⌘[`). |
+| Edit | Undo (`⌘Z`), Redo (`⇧⌘Z`); Find Game (`⌘F`) after the text editing group. |
+| View (replaces Sidebar) | Show/Hide Sidebar (`⌃⌘S`), Games (`⌘1`), Current Game (`⌘2`), FPS HUD (`⌥⌘F`). |
+| Game (`CommandMenu`) | Hint (`H`), Auto-complete, Deal from Stock (Space); Deal Number; Solver submenu: Check Deal (`⌥⌘C`), Stop Solver (`⌘.`), Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
+| Window | Show Game (`⇧⌘0`), after the window arrangement group. |
+| Help | Glass Solitaire Help (`⌘?`), What's New in Glass Solitaire, Export Diagnostics…. |
+
+Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Solver as Hint and Automatic Solver follow their availability.
+
+Rules uses `⌥⌘R` because `⌘?` is the standard Help shortcut. `⌥⌘F` is free because `⌘F` is Find Game and `⌃⌘F` is full screen.
+
+When no game window is visible, `GameWindows.installKeyMonitor()` makes `⌘N` and `⇧⌘0` reopen the window instead of beeping.
+
+Any UI or menu change should be checked against this table, the Help shortcut list, and the menu tests. See [agents/audit-2-ui-hig-menu-bar.md](agents/audit-2-ui-hig-menu-bar.md).
+
+## Tests
+
+`Tests/GlassSolitaireAppTests/`: `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `Audit1AccessibilityMenuTests`, `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `SidebarGameRowAccessibilityTests`, `InterfaceRoundTests`, `TableScaleTests`, `CarpetLayoutScaleTests`.
