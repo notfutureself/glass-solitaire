@@ -88,5 +88,5 @@ The implementation guide is [docs/tech/agents/development.md](docs/tech/agents/d
 - **Credits.** Credit every third-party source, asset, and library, even when its license does not require credit. See `CREDITS.md`, `Resources/CREDITS.txt`, and About > Credits.
 - **Scripts.** Scripts are written only in Swift (`.swift`) or Shell (`.sh`). Do not add Python, Node, Ruby, or other scripting languages.
 - **Distribution.** Direct-download releases are a `.dmg` with the app beside an Applications shortcut. See [docs/tech/release-pipeline.md](docs/tech/release-pipeline.md).
-- **Git.** Work on a local branch. Do not push, tag, publish, or delete branches without the maintainer's approval. Do not move existing tags. Commit as the repository's GitHub noreply identity, with the co-author trailer `Co-authored-by: Gael (Grok Bot) <noreply@x.ai>`.
+- **Git.** Work on a local branch. Do not push, tag, publish, or delete branches without the maintainer's approval. Do not move existing tags. Use your own Git identity (prefer a GitHub noreply email in public commits).
 - **Cleanup.** Do not delete files or folders without approval. Propose moving leftover build or audit folders to the Trash instead.

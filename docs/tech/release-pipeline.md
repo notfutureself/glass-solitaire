@@ -50,4 +50,4 @@ Automated tests stay headless or offscreen unless a check needs the real screen.
 
 ## Git
 
-Release branches are local until a push is approved. Existing tags are not moved. Commits use the repository noreply author and the co-author trailer for Gael (Grok Bot).
+Release branches are local until a push is approved. Existing tags are not moved. Commits use the contributor's Git identity (preferring a GitHub noreply email for public history).
