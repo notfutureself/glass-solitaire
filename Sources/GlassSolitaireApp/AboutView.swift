@@ -73,8 +73,10 @@ struct AboutSheet: View {
         return String(format: model.text("about.version"), short)
     }
 
-    /// One independently scrolling About tab. The hidden tab keeps its scroll state but is
-    /// invisible, ignores clicks and stays out of accessibility and keyboard focus.
+    /// One independently scrolling About tab. An inactive tab stays alive, so it keeps its
+    /// scroll position, but it is invisible, ignores clicks and stays out of keyboard focus.
+    /// SwiftUI's `accessibilityHidden` on the `ScrollView` does not reach the AppKit scroll
+    /// view, so `ScrollAccessibilityVisibility` marks that scroll view for VoiceOver.
     @ViewBuilder
     private func aboutTabScroll<Content: View>(
         visible: Bool,
@@ -85,6 +87,7 @@ struct AboutSheet: View {
             content()
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .background(ScrollAccessibilityVisibility(hidden: !visible))
         }
         .background(FrameMarker(name: marker))
         .opacity(visible ? 1 : 0)
@@ -215,6 +218,35 @@ struct AboutSheet: View {
             .padding(.vertical, 12)
         }
         .frame(width: 520, height: 600)
+    }
+}
+
+/// Marks the AppKit scroll view of an About tab as hidden from accessibility while the tab
+/// is inactive. The tab stays in the hierarchy, so its scroll position is kept.
+private struct ScrollAccessibilityVisibility: NSViewRepresentable {
+    var hidden: Bool
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView(frame: .zero)
+        view.setAccessibilityElement(false)
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        let hidden = hidden
+        // The scroll view exists only after this update lays out, so mark it on the next turn.
+        DispatchQueue.main.async {
+            Self.enclosingScrollView(of: view)?.setAccessibilityHidden(hidden)
+        }
+    }
+
+    static func enclosingScrollView(of view: NSView) -> NSScrollView? {
+        var current = view.superview
+        while let candidate = current {
+            if let scroll = candidate as? NSScrollView { return scroll }
+            current = candidate.superview
+        }
+        return nil
     }
 }
 

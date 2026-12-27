@@ -58,7 +58,7 @@ The full suite is slow. For iterative work, build a Release build for a human vi
 | Update check | `V112Stage3UpdateCheckTests`, `V112Stage3UpdateAppTests` |
 | Localization and text | `LocalizationTests`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `BrandAndLocalizationRegressionTests`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests` |
 | App Intents and voice | `AppIntentsStage3Tests`, `AppIntentsLookupAndVoiceTests` |
-| Menus, Help, What's New, sidebar | `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `InterfaceRoundTests` |
+| Menus, Help, What's New, sidebar | `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `V20Audit2UIMenuBarTests` (About tab accessibility order, scroll position, tab labels, Privacy text, What's New 2.0.0 rows, update item in the live menu bar), `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `InterfaceRoundTests` |
 | Accessibility | `Audit1AccessibilityMenuTests`, `SidebarGameRowAccessibilityTests` |
 | Pointer, motion, dealing | `DragAndReturnTests`, `DragHaloPreviewTests`, `KlondikeMotionTests`, `MotionProbeTests`, `WindowAndMotionTests`, `WasteFanTests`, `WasteDealTableauLiftTests`, `StockDealCountdownTests`, `Draw3WasteCounterTests`, `SpiderGatherTests`, `DealConfirmationTests`, `MoveHistoryExportTests` |
 | Window chrome | `V112FocusChromeTests`, `WindowAndMotionTests` |
