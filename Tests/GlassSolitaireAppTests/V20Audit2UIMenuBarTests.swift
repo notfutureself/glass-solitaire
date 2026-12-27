@@ -64,7 +64,7 @@ import SwiftUI
     }
 
     private var expectedTabCount: Int {
-        #if APP_STORE
+        #if GLASS_SOLITAIRE_TIP_JAR
         return 4
         #else
         return 3
@@ -72,7 +72,7 @@ import SwiftUI
     }
 
     private var tabs: [AboutTab] {
-        #if APP_STORE
+        #if GLASS_SOLITAIRE_TIP_JAR
         return [.credits, .privacy, .algorithms, .support]
         #else
         return [.credits, .privacy, .algorithms]
@@ -151,7 +151,7 @@ import SwiftUI
             let content = try #require(window.contentView)
             let control = try #require(segmentedControls(in: content).first)
             var expected = ["about.tab.credits", "about.tab.privacy", "about.tab.algorithms"].map { model.text($0) }
-            #if APP_STORE
+            #if GLASS_SOLITAIRE_TIP_JAR
             expected.append(model.text("about.tab.support"))
             #endif
             let labels = (0..<control.segmentCount).map { control.label(forSegment: $0) ?? "" }
@@ -163,10 +163,10 @@ import SwiftUI
             let privacy = try #require(scrollViews(in: content).first { !$0.isAccessibilityHidden() })
             let body = text(in: privacy)
             #expect(body.contains(model.text("about.privacy.local")), "\(language) Privacy tab is missing its local-only summary")
-            #if APP_STORE
+            #if GLASS_SOLITAIRE_TIP_JAR
             #expect(body.contains(model.text("about.privacy.tips")))
             #else
-            #expect(!body.contains(model.text("about.privacy.tips")), "direct build Privacy tab mentions the Tip Jar")
+            #expect(!body.contains(model.text("about.privacy.tips")), "Privacy tab mentions the Tip Jar while it is compiled out")
             #endif
         }
         #expect(TipJarProducts.privacyPolicyURL.scheme == "https")

@@ -1,6 +1,7 @@
 import Foundation
 
-/// Tip Jar product identifiers, in display order. The Tip Jar exists only in the Mac App Store build.
+/// Tip Jar product identifiers, in display order. The Tip Jar is compiled only when
+/// `GLASS_SOLITAIRE_TIP_JAR` is defined (off by default, including the free Mac App Store build).
 enum TipJarProducts {
     static let small = "io.glasssolitaire.mac.tip.small"
     static let medium = "io.glasssolitaire.mac.tip.medium"
@@ -11,7 +12,7 @@ enum TipJarProducts {
     static let privacyPolicyURL = URL(string: "https://github.com/notfutureself/glass-solitaire/blob/main/PRIVACY.md")!
 }
 
-#if APP_STORE
+#if GLASS_SOLITAIRE_TIP_JAR
 import StoreKit
 import Observation
 

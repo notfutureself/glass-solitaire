@@ -2,11 +2,11 @@ import Testing
 import Foundation
 @testable import GlassSolitaireApp
 
-#if APP_STORE
+#if GLASS_SOLITAIRE_TIP_JAR
 import StoreKit
 import StoreKitTest
 
-/// Pre-release audit 1 for v2.0: StoreKit 2 Tip Jar behavior, compiled only with APP_STORE.
+/// Pre-release audit 1 for v2.0: StoreKit 2 Tip Jar behavior, compiled only with GLASS_SOLITAIRE_TIP_JAR (off by default).
 /// Uses the local Resources/GlassSolitaire.storekit configuration, with dialogs disabled.
 @Suite(.serialized) @MainActor struct V20Audit1TipJarStoreTests {
     static let repoRoot = URL(fileURLWithPath: #filePath)

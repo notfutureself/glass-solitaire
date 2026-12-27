@@ -120,7 +120,7 @@ struct AboutSheet: View {
                     Text(model.text("about.tab.credits")).tag(AboutTab.credits)
                     Text(model.text("about.tab.privacy")).tag(AboutTab.privacy)
                     Text(model.text("about.tab.algorithms")).tag(AboutTab.algorithms)
-                    #if APP_STORE
+                    #if GLASS_SOLITAIRE_TIP_JAR
                     Text(model.text("about.tab.support")).tag(AboutTab.support)
                     #endif
                 }
@@ -196,7 +196,7 @@ struct AboutSheet: View {
                     aboutTabScroll(visible: model.aboutTab == .algorithms, marker: "about.algorithms") {
                     AlgorithmsAboutView(model: model)
                     }
-                    #if APP_STORE
+                    #if GLASS_SOLITAIRE_TIP_JAR
                     aboutTabScroll(visible: model.aboutTab == .support, marker: "about.support") {
                     TipJarSection(model: model)
                         .padding(.top, 8)
@@ -261,7 +261,7 @@ private struct PrivacyAboutView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(model.text("about.privacy.diagnostics"))
                     .fixedSize(horizontal: false, vertical: true)
-                #if APP_STORE
+                #if GLASS_SOLITAIRE_TIP_JAR
                 Text(model.text("about.privacy.tips"))
                     .fixedSize(horizontal: false, vertical: true)
                 #endif

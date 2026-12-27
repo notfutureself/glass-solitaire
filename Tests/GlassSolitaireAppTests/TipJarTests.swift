@@ -65,21 +65,32 @@ import Foundation
         #expect(StringCatalog.text("tip.body", .ptBR).contains("não desbloqueiam nada"))
     }
 
-    @Test func tipJarIsCompiledOnlyForTheMacAppStoreAndTheDirectBuildLinksNoStoreKit() throws {
+    @Test func tipJarIsCompiledOnlyWithItsOwnFlagAndNoReleaseConfigurationDefinesIt() throws {
         let store = try Self.source("Sources/GlassSolitaireApp/TipJarStore.swift")
         let view = try Self.source("Sources/GlassSolitaireApp/TipJarView.swift")
         let about = try Self.source("Sources/GlassSolitaireApp/AboutView.swift")
         let app = try Self.source("Sources/GlassSolitaireApp/GlassSolitaireApp.swift")
-        #expect(store.contains("#if APP_STORE\nimport StoreKit"))
-        #expect(view.contains("#if APP_STORE\nimport StoreKit"))
-        #expect(about.contains("#if APP_STORE\n                    Text(model.text(\"about.tab.support\"))"))
+        #expect(store.contains("#if GLASS_SOLITAIRE_TIP_JAR\nimport StoreKit"))
+        #expect(view.contains("#if GLASS_SOLITAIRE_TIP_JAR\nimport StoreKit"))
+        #expect(about.contains("#if GLASS_SOLITAIRE_TIP_JAR\n                    Text(model.text(\"about.tab.support\"))"))
         #expect(about.contains("TipJarSection(model: model)"))
-        #expect(app.contains("#if APP_STORE\n        TipJarStore.shared.startTransactionListener()"))
+        #expect(app.contains("#if GLASS_SOLITAIRE_TIP_JAR\n        TipJarStore.shared.startTransactionListener()"))
         // The privacy tab and its link are in every build, and Credits no longer holds them.
         #expect(about.contains("aboutTabScroll(visible: model.aboutTab == .privacy"))
         #expect(about.contains("TipJarProducts.privacyPolicyURL"))
         #expect(!about.contains("PrivacyPolicyLink"))
         #expect(TipJarProducts.privacyPolicyURL.absoluteString == "https://github.com/notfutureself/glass-solitaire/blob/main/PRIVACY.md")
+        // The Tip Jar is off unless GLASS_SOLITAIRE_TIP_JAR is defined, in every configuration.
+        for text in [store, view, about, app] {
+            #expect(!text.contains("#if APP_STORE\nimport StoreKit"))
+        }
+        #expect(!about.contains("#if APP_STORE\n                    Text(model.text(\"about.tab.support\"))"))
+        #expect(!app.contains("#if APP_STORE\n        TipJarStore.shared.startTransactionListener()"))
+        let project = try Self.source("GlassSolitaire.xcodeproj/project.pbxproj")
+        #expect(!project.contains("GLASS_SOLITAIRE_TIP_JAR"), "no build configuration defines GLASS_SOLITAIRE_TIP_JAR")
+        #if GLASS_SOLITAIRE_TIP_JAR
+        Issue.record("the test build defines GLASS_SOLITAIRE_TIP_JAR, but the Tip Jar is off by default")
+        #endif
         #if APP_STORE
         #expect(Bool(true))
         #endif

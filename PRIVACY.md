@@ -21,9 +21,9 @@ Diagnostic logging is optional and **off by default**. When you turn it on, the 
 - **Direct-download version (.dmg):** the app can check GitHub Releases for a newer version when it opens, if automatic update checks are on. This request goes to GitHub and includes no personal information. You can turn it off in Settings.
 - **Mac App Store version:** the app does not check for updates itself; the Mac App Store updates it. Links such as credits, source code, and this policy open in your browser only when you click them.
 
-## Tips (Mac App Store version)
+## Purchases
 
-The Mac App Store version offers an optional Tip Jar. Tips are in-app purchases processed entirely by Apple through your Apple Account. The app never sees your payment details and receives only the result of the purchase. Tips are optional and unlock nothing.
+Glass Solitaire is free. It has no in-app purchases, in either the direct-download version or the Mac App Store version, and nothing in the app costs money.
 
 ## Children
 
@@ -47,4 +47,4 @@ O registro de diagnóstico é opcional e vem **desligado por padrão**. Quando l
 
 Na versão de download direto (.dmg), o app pode consultar o GitHub Releases para saber se há versão nova, sem enviar dados pessoais, e isso pode ser desligado nos Ajustes. Na versão da Mac App Store, as atualizações vêm pela própria loja.
 
-A gorjeta opcional da versão da Mac App Store é uma compra dentro do app processada inteiramente pela Apple. O app nunca vê seus dados de pagamento. Gorjetas são opcionais e não desbloqueiam nada.
+O Glass Solitaire é gratuito. Não há compras dentro do app, nem na versão de download direto nem na versão da Mac App Store, e nada no app custa dinheiro.

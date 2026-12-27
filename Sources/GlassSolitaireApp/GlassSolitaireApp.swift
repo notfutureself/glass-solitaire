@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             GameWindows.removeTabCommands(from: menu)
         }
         DiagnosticsService.shared.startMonitoring()
-        #if APP_STORE
+        #if GLASS_SOLITAIRE_TIP_JAR
         TipJarStore.shared.startTransactionListener()
         #endif
         Task { @MainActor in

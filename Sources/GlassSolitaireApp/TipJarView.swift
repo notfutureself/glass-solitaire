@@ -1,9 +1,9 @@
 import SwiftUI
 
-#if APP_STORE
+#if GLASS_SOLITAIRE_TIP_JAR
 import StoreKit
 
-/// "Support Development" section of About in the Mac App Store build: three optional tips.
+/// "Support Development" section of About, compiled only with `GLASS_SOLITAIRE_TIP_JAR`: three optional tips.
 struct TipJarSection: View {
     @Bindable var model: AppModel
     @State private var store = TipJarStore.shared

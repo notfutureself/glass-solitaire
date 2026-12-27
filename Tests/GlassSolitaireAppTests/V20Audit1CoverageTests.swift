@@ -33,7 +33,7 @@ import SwiftUI
     }
 
     /// Hosts the About sheet in a transparent window, so layout runs without showing anything.
-    @Test func aboutSheetShowsCreditsPrivacyAlgorithmsAndSupportOnlyInTheMacAppStore() async throws {
+    @Test func aboutSheetShowsCreditsPrivacyAlgorithmsAndSupportOnlyWithTheTipJar() async throws {
         await AppKitTurnstile.enter()
         defer { AppKitTurnstile.leave() }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("about-tabs-\(UUID().uuidString)")
@@ -68,7 +68,7 @@ import SwiftUI
             #expect(controls.count == 1)
             let labels = (0..<control.segmentCount).map { control.label(forSegment: $0) ?? "" }
             var expected = ["about.tab.credits", "about.tab.privacy", "about.tab.algorithms"].map { model.text($0) }
-            #if APP_STORE
+            #if GLASS_SOLITAIRE_TIP_JAR
             expected.append(model.text("about.tab.support"))
             #endif
             #expect(labels == expected, "\(language) About tabs \(labels)")
@@ -86,7 +86,7 @@ import SwiftUI
             #expect(marks.contains("about.credits"))
             #expect(marks.contains("about.privacy"))
             #expect(marks.contains("about.algorithms"))
-            #if APP_STORE
+            #if GLASS_SOLITAIRE_TIP_JAR
             #expect(marks.contains("about.support"))
             #else
             #expect(!marks.contains("about.support"))
@@ -94,8 +94,8 @@ import SwiftUI
         }
     }
 
-    /// The direct-download binary must not link StoreKit; the Mac App Store binary does.
-    @Test func storeKitIsLinkedOnlyInTheMacAppStoreBinary() throws {
+    /// Only a build compiled with the Tip Jar (`GLASS_SOLITAIRE_TIP_JAR`, off by default) links StoreKit.
+    @Test func storeKitIsLinkedOnlyWhenTheTipJarIsCompiledIn() throws {
         let stub = try #require(Bundle.main.executableURL)
         // Debug builds keep the app code in GlassSolitaire.debug.dylib next to a small stub.
         let dylib = stub.deletingLastPathComponent().appendingPathComponent("GlassSolitaire.debug.dylib")
@@ -111,10 +111,10 @@ import SwiftUI
         let output = String(decoding: data, as: UTF8.self)
         #expect(process.terminationStatus == 0)
         #expect(output.contains("SwiftUI.framework"), "otool did not list the app's frameworks")
-        #if APP_STORE
-        #expect(output.contains("StoreKit.framework"), "Mac App Store build should link StoreKit")
+        #if GLASS_SOLITAIRE_TIP_JAR
+        #expect(output.contains("StoreKit.framework"), "Tip Jar build should link StoreKit")
         #else
-        #expect(!output.contains("StoreKit.framework"), "direct-download build must not link StoreKit")
+        #expect(!output.contains("StoreKit.framework"), "builds without the Tip Jar must not link StoreKit")
         #endif
     }
 
@@ -130,7 +130,7 @@ import SwiftUI
         let body = String(about[privacy.lowerBound...])
         #expect(body.contains("about.privacy.local"))
         #expect(body.contains("about.privacy.diagnostics"))
-        #expect(body.contains("#if APP_STORE\n                Text(model.text(\"about.privacy.tips\"))"))
+        #expect(body.contains("#if GLASS_SOLITAIRE_TIP_JAR\n                Text(model.text(\"about.privacy.tips\"))"))
         #expect(body.contains("TipJarProducts.privacyPolicyURL"))
     }
 
@@ -158,6 +158,13 @@ import SwiftUI
         #expect(StringCatalog.text("whatsNew.tables.body", .ptBR).contains("Itanhaém"))
         #expect(StringCatalog.text("whatsNew.private.title", .en).contains("Private"))
         #expect(StringCatalog.text("whatsNew.private.title", .ptBR).contains("Privado"))
+        // The free Mac App Store release has no Tip Jar, so What's New does not mention tips.
+        for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
+            for field in ["title", "body"] {
+                let value = StringCatalog.text("whatsNew.private.\(field)", lang).lowercased()
+                #expect(!value.contains("tip") && !value.contains("gorjeta"), "whatsNew.private.\(field) mentions tips")
+            }
+        }
         #else
         features = ["privacytab", "sidebar", "motion"]
         #expect(StringCatalog.text("whatsNew.privacytab.title", .en).contains("Privacy"))

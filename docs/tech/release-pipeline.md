@@ -45,6 +45,16 @@ To check a finished `.dmg`, attach it read-only with `-nobrowse -mountpoint <dir
 - Shared scheme `GlassSolitaire-MAS` launches, profiles, and archives `Release-MAS`, and its launch action uses `Resources/GlassSolitaire.storekit` (three consumable tips, English and pt-BR). Its test action uses `Debug`, because Release configurations are built without `-enable-testing`.
 - `scripts/build-mas.sh`, with an optional output directory argument, archives `Release-MAS` and exports a signed `.pkg` with method `app-store-connect`. Signing comes from the environment: `DEVELOPMENT_TEAM`, `APP_SIGNING_IDENTITY` (default `Apple Distribution`), and `INSTALLER_SIGNING_IDENTITY` (default `3rd Party Mac Developer Installer`). Without `DEVELOPMENT_TEAM` it builds an ad-hoc Release-MAS preview app and does not export a package. The default output directory is `build-mas/`, which Git ignores.
 - The privacy policy is `PRIVACY.md` at the repository root, in English with a Portuguese summary.
+
+## Tip Jar (gated and off by default)
+
+The StoreKit 2 Tip Jar is implemented but disabled for the free v2.0 release, in both the direct-download and the Mac App Store editions. It is compiled only when `GLASS_SOLITAIRE_TIP_JAR` is defined in `SWIFT_ACTIVE_COMPILATION_CONDITIONS`, and no build configuration defines it.
+
+- Gated code: `TipJarStore.swift` and `TipJarView.swift` (`#if GLASS_SOLITAIRE_TIP_JAR`), the **Support** / **Apoiar** tab and the tips sentence in the Privacy tab of `AboutView.swift`, and the `TipJarStore.shared.startTransactionListener()` call at launch in `GlassSolitaireApp.swift`.
+- Without the flag, `Release` and `Release-MAS` show three About tabs, **Credits | Privacy | Algorithms** / **Créditos | Privacidade | Algoritmos**, make no StoreKit product request, start no transaction listener, and do not link StoreKit. The Mac App Store flag `APP_STORE` still controls only the distribution checks (no GitHub update check, Mac App Store What's New highlights).
+- `TipJarProducts.privacyPolicyURL` stays outside the flag, because the Privacy tab links to it in every build.
+- `Resources/GlassSolitaire.storekit` and `TipJarTests.swift` stay in the repository. `V20Audit1TipJarStoreTests` is compiled only with `GLASS_SOLITAIRE_TIP_JAR`.
+- To turn the Tip Jar on later, add `GLASS_SOLITAIRE_TIP_JAR` to the `Release-MAS` configuration of the app and test targets, and update the What's New privacy highlight and `PRIVACY.md`, which currently say the app is free with no in-app purchases. In-app purchases on the Mac App Store require the Paid Apps agreement.
 - The sandbox allows outgoing connections through `com.apple.security.network.client` in `Resources/GlassSolitaire.entitlements`, used only by this check.
 
 ## Pre-release audits
