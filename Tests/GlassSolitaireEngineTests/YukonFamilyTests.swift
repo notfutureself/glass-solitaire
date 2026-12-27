@@ -334,7 +334,7 @@ private let yukonShapes: [YukonShape] = [
         #expect(ids.contains(pick))
     }
     #expect(StringCatalog.text("toolbar.surprise", .en) == "Surprise Me")
-    #expect(StringCatalog.text("toolbar.surprise", .ptBR) == "Jogo Aleatório")
+    #expect(StringCatalog.text("toolbar.surprise", .ptBR) == "Jogo aleatório")
     #expect(StringCatalog.table(.ptBR)["game.russian-solitaire.name"] == "Paciência Russa")
     #expect(StringCatalog.table(.ptBR)["game.alaska.name"] == "Alasca")
 }

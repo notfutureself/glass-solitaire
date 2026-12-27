@@ -169,7 +169,8 @@ import SwiftUI
         #expect(StringCatalog.text("whatsNew.draw3.title", .en).contains("waste"))
         #expect(StringCatalog.text("whatsNew.draw3.title", .ptBR).contains("descarte"))
         #expect(StringCatalog.text("whatsNew.draw3.body", .en).contains("Draw 3"))
-        #expect(StringCatalog.text("whatsNew.draw3.body", .ptBR).contains("Draw 3"))
+        #expect(StringCatalog.text("whatsNew.draw3.body", .ptBR).contains("Klondike (3 Cartas)"))
+        #expect(!StringCatalog.text("whatsNew.draw3.body", .ptBR).contains("Draw 3"))
         let view = try String(contentsOf: Self.repoRoot.appendingPathComponent("Sources/GlassSolitaireApp/WhatsNewView.swift"), encoding: .utf8)
         #expect(view.contains(".pickerStyle(.segmented)"), "What's New should use a native segmented tab control")
         for id in features + fixes {
