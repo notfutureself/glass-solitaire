@@ -57,7 +57,9 @@ private enum OriginalProject {
 
 enum AboutTab: Hashable {
     case credits
+    case privacy
     case algorithms
+    case support
 }
 
 struct AboutSheet: View {
@@ -113,13 +115,18 @@ struct AboutSheet: View {
                 .frame(maxWidth: .infinity)
                 Picker("", selection: $model.aboutTab) {
                     Text(model.text("about.tab.credits")).tag(AboutTab.credits)
+                    Text(model.text("about.tab.privacy")).tag(AboutTab.privacy)
                     Text(model.text("about.tab.algorithms")).tag(AboutTab.algorithms)
+                    #if APP_STORE
+                    Text(model.text("about.tab.support")).tag(AboutTab.support)
+                    #endif
                 }
                 .pickerStyle(.segmented)
                 .controlSize(.large)
                 .labelsHidden()
                 .onAppear { model.aboutTab = .credits }
-                .frame(width: 260)
+                // Wide enough for Créditos | Privacidade | Algoritmos | Apoiar with no truncation.
+                .frame(width: 460)
                 .padding(.bottom, 8)
                 .accessibilityIdentifier("about.tabs")
                 Divider()
@@ -163,12 +170,6 @@ struct AboutSheet: View {
                         Text(model.text("about.ai"))
                             .fixedSize(horizontal: false, vertical: true)
                         Divider()
-                        PrivacyPolicyLink(model: model)
-                        #if APP_STORE
-                        Divider()
-                        TipJarSection(model: model)
-                        #endif
-                        Divider()
                         Text(model.text("about.credits"))
                             .font(.headline)
                         Text(model.text("about.note"))
@@ -186,9 +187,18 @@ struct AboutSheet: View {
                     .font(.body)
                     .foregroundStyle(Color(nsColor: .labelColor))
                     }
+                    aboutTabScroll(visible: model.aboutTab == .privacy, marker: "about.privacy") {
+                    PrivacyAboutView(model: model)
+                    }
                     aboutTabScroll(visible: model.aboutTab == .algorithms, marker: "about.algorithms") {
                     AlgorithmsAboutView(model: model)
                     }
+                    #if APP_STORE
+                    aboutTabScroll(visible: model.aboutTab == .support, marker: "about.support") {
+                    TipJarSection(model: model)
+                        .padding(.top, 8)
+                    }
+                    #endif
                 }
             Divider()
             HStack {
@@ -205,6 +215,35 @@ struct AboutSheet: View {
             .padding(.vertical, 12)
         }
         .frame(width: 520, height: 600)
+    }
+}
+
+/// Privacy tab: a short local-only summary and a link to the full policy.
+private struct PrivacyAboutView: View {
+    @Bindable var model: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Group {
+                Text(model.text("about.privacy.local"))
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(model.text("about.privacy.diagnostics"))
+                    .fixedSize(horizontal: false, vertical: true)
+                #if APP_STORE
+                Text(model.text("about.privacy.tips"))
+                    .fixedSize(horizontal: false, vertical: true)
+                #endif
+            }
+            .foregroundStyle(Color(nsColor: .labelColor))
+            Link(destination: TipJarProducts.privacyPolicyURL) {
+                Label(model.text("about.privacy.read"), systemImage: "arrow.up.right.square")
+            }
+            .foregroundStyle(.tint)
+            .accessibilityIdentifier("about.privacy")
+            .padding(.top, 4)
+        }
+        .font(.body)
+        .textSelection(.enabled)
     }
 }
 

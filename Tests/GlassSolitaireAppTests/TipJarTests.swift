@@ -36,7 +36,9 @@ import Foundation
 
     @Test func tipJarAndPrivacyStringsExistInEnglishAndPortuguese() {
         let keys = [
-            "about.privacy", "tip.title", "tip.body", "tip.loading", "tip.unavailable",
+            "about.privacy", "about.tab.privacy", "about.tab.support",
+            "about.privacy.local", "about.privacy.diagnostics", "about.privacy.tips", "about.privacy.read",
+            "tip.title", "tip.body", "tip.loading", "tip.unavailable",
             "tip.retry", "tip.thanks", "tip.pending", "tip.failed"
         ]
         for key in keys {
@@ -49,6 +51,16 @@ import Foundation
         #expect(StringCatalog.text("about.privacy", .ptBR) == "Política de Privacidade")
         #expect(StringCatalog.text("tip.title", .en) == "Support Development")
         #expect(StringCatalog.text("tip.title", .ptBR) == "Apoiar o desenvolvimento")
+        #expect(StringCatalog.text("about.tab.credits", .en) == "Credits")
+        #expect(StringCatalog.text("about.tab.credits", .ptBR) == "Créditos")
+        #expect(StringCatalog.text("about.tab.privacy", .en) == "Privacy")
+        #expect(StringCatalog.text("about.tab.privacy", .ptBR) == "Privacidade")
+        #expect(StringCatalog.text("about.tab.algorithms", .en) == "Algorithms")
+        #expect(StringCatalog.text("about.tab.algorithms", .ptBR) == "Algoritmos")
+        #expect(StringCatalog.text("about.tab.support", .en) == "Support")
+        #expect(StringCatalog.text("about.tab.support", .ptBR) == "Apoiar")
+        #expect(StringCatalog.text("about.privacy.read", .en) == "Read full Privacy Policy")
+        #expect(StringCatalog.text("about.privacy.read", .ptBR) == "Ler Política de Privacidade completa")
         #expect(StringCatalog.text("tip.body", .en).contains("unlock nothing"))
         #expect(StringCatalog.text("tip.body", .ptBR).contains("não desbloqueiam nada"))
     }
@@ -60,10 +72,13 @@ import Foundation
         let app = try Self.source("Sources/GlassSolitaireApp/GlassSolitaireApp.swift")
         #expect(store.contains("#if APP_STORE\nimport StoreKit"))
         #expect(view.contains("#if APP_STORE\nimport StoreKit"))
-        #expect(about.contains("#if APP_STORE\n                        Divider()\n                        TipJarSection(model: model)"))
+        #expect(about.contains("#if APP_STORE\n                    Text(model.text(\"about.tab.support\"))"))
+        #expect(about.contains("TipJarSection(model: model)"))
         #expect(app.contains("#if APP_STORE\n        TipJarStore.shared.startTransactionListener()"))
-        // The privacy link is in every build.
-        #expect(about.contains("PrivacyPolicyLink(model: model)"))
+        // The privacy tab and its link are in every build, and Credits no longer holds them.
+        #expect(about.contains("aboutTabScroll(visible: model.aboutTab == .privacy"))
+        #expect(about.contains("TipJarProducts.privacyPolicyURL"))
+        #expect(!about.contains("PrivacyPolicyLink"))
         #expect(TipJarProducts.privacyPolicyURL.absoluteString == "https://github.com/notfutureself/glass-solitaire/blob/main/PRIVACY.md")
         #if APP_STORE
         #expect(Bool(true))
@@ -108,5 +123,22 @@ import Foundation
         #else
         #expect(direct == .directDownload)
         #endif
+    }
+
+    @Test func aboutTabsAreCreditsPrivacyAlgorithmsAndSupportOnlyInTheMacAppStore() throws {
+        let about = try Self.source("Sources/GlassSolitaireApp/AboutView.swift")
+        let credits = try #require(about.range(of: "Text(model.text(\"about.tab.credits\"))"))
+        let privacy = try #require(about.range(of: "Text(model.text(\"about.tab.privacy\"))"))
+        let algorithms = try #require(about.range(of: "Text(model.text(\"about.tab.algorithms\"))"))
+        let support = try #require(about.range(of: "Text(model.text(\"about.tab.support\"))"))
+        #expect(credits.lowerBound < privacy.lowerBound)
+        #expect(privacy.lowerBound < algorithms.lowerBound)
+        #expect(algorithms.lowerBound < support.lowerBound)
+        #expect(about.contains(".frame(width: 460)"))
+        #expect(about.contains(".frame(width: 520, height: 600)"))
+        let creditsBody = about.components(separatedBy: "aboutTabScroll(visible: model.aboutTab == .credits")[1]
+            .components(separatedBy: "aboutTabScroll(visible: model.aboutTab == .privacy")[0]
+        #expect(!creditsBody.contains("TipJarSection"))
+        #expect(!creditsBody.contains("privacyPolicyURL"))
     }
 }

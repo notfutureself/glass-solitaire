@@ -1,15 +1,5 @@
 import SwiftUI
 
-/// Privacy Policy link shown in About, in every build.
-struct PrivacyPolicyLink: View {
-    @Bindable var model: AppModel
-
-    var body: some View {
-        Link(model.text("about.privacy"), destination: TipJarProducts.privacyPolicyURL)
-            .accessibilityIdentifier("about.privacy")
-    }
-}
-
 #if APP_STORE
 import StoreKit
 
