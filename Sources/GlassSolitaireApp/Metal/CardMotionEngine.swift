@@ -1003,7 +1003,43 @@ final class CardMotionEngine {
     /// each pile and disappear completely once a pile empties. During the opening deal the stock
     /// badge also counts the dealt cards that have not left the stock yet.
     func activePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
-        stockDealBadges(adjusting: basePileBadges(for: scene), scene: scene)
+        let stockAdjusted = stockDealBadges(adjusting: basePileBadges(for: scene), scene: scene)
+        return wasteDealBadges(adjusting: stockAdjusted, scene: scene)
+    }
+
+    /// Waste cards of the opening deal (stage 2, dealt last) that have not landed yet.
+    private func openingDealWasteCardsPending(scene: MetalTableScene) -> Int {
+        guard visuals.values.contains(where: { $0.openingDealCard && $0.dealLaunchOrder >= 0 }) else { return 0 }
+        var pending = 0
+        for (id, plan) in scene.dealPlan where plan.stage == 2 {
+            guard let v = visuals[id] else { pending += 1; continue }
+            if v.dealLaunchOrder >= 0 { pending += 1 }
+        }
+        return pending
+    }
+
+    /// The waste count badge counts only cards that have landed during the opening deal
+    /// (Draw 3 games deal three cards onto the waste last). Later stock draws already leave
+    /// the drawn cards out of the badge until they land, through the landing marks.
+    /// Like the resting badge, it stays hidden until two cards are there.
+    private func wasteDealBadges(adjusting badges: [TableDecorator], scene: MetalTableScene) -> [TableDecorator] {
+        guard scene.wastePileIndex >= 0 else { return badges }
+        let pending = openingDealWasteCardsPending(scene: scene)
+        guard pending > 0 else { return badges }
+        var out: [TableDecorator] = []
+        out.reserveCapacity(badges.count)
+        for badge in badges {
+            guard badge.style == .pileBadge, badge.pileIndex == scene.wastePileIndex else {
+                out.append(badge)
+                continue
+            }
+            let landed = (Int(badge.text) ?? 0) - pending
+            guard landed > 1 else { continue }
+            var updated = badge
+            updated.text = "\(landed)"
+            out.append(updated)
+        }
+        return out
     }
 
     /// Opening-deal cards that are still on the stock: waiting for their turn, or just launched

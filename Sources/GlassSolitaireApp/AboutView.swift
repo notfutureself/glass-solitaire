@@ -163,6 +163,12 @@ struct AboutSheet: View {
                         Text(model.text("about.ai"))
                             .fixedSize(horizontal: false, vertical: true)
                         Divider()
+                        PrivacyPolicyLink(model: model)
+                        #if APP_STORE
+                        Divider()
+                        TipJarSection(model: model)
+                        #endif
+                        Divider()
                         Text(model.text("about.credits"))
                             .font(.headline)
                         Text(model.text("about.note"))

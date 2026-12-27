@@ -1131,6 +1131,9 @@ struct TableCanvas: View {
                 )
             }
         }
+        if model.game.presentsWaste, let waste = model.game.layout.waste.first, piles.indices.contains(waste) {
+            scene.wastePileIndex = waste
+        }
         scene.dealPlan = Self.cachedDealPlan(serial: model.dealSerial, gameID: model.game.metadata.id, dealNumber: model.game.state.dealNumber) {
             buildDealPlan(geometry: geometry, piles: piles)
         }

@@ -19,6 +19,7 @@
 		A100000A0000000000000001 /* CREDITS.txt in Resources */ = {isa = PBXBuildFile; fileRef = A200000A0000000000000001 /* CREDITS.txt */; };
 		A100000B0000000000000001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = A200000B0000000000000001 /* LICENSE */; };
 		A100000C0000000000000001 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A200000C0000000000000001 /* InfoPlist.strings */; };
+		A100000E0000000000000001 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000120000000000000001 /* PrivacyInfo.xcprivacy */; };
 		A100000D0000000000000001 /* GlassSolitaireEngine in Frameworks */ = {isa = PBXBuildFile; productRef = A60000030000000000000001 /* GlassSolitaireEngine */; };
 /* End PBXBuildFile section */
 
@@ -48,6 +49,8 @@
 		A200000E0000000000000001 /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "Resources/pt-BR.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		A200000F0000000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Resources/Info.plist; sourceTree = "<group>"; };
 		A20000100000000000000001 /* GlassSolitaire.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Resources/GlassSolitaire.entitlements; sourceTree = "<group>"; };
+		A20000120000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = Resources/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A20000130000000000000001 /* GlassSolitaire-MAS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "Resources/GlassSolitaire-MAS.entitlements"; sourceTree = "<group>"; };
 		A20000110000000000000001 /* GlassSolitaireEngineTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = GlassSolitaireEngineTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -124,6 +127,8 @@
 			children = (
 				A200000F0000000000000001 /* Info.plist */,
 				A20000100000000000000001 /* GlassSolitaire.entitlements */,
+				A20000130000000000000001 /* GlassSolitaire-MAS.entitlements */,
+				A20000120000000000000001 /* PrivacyInfo.xcprivacy */,
 				A200000C0000000000000001 /* InfoPlist.strings */,
 				A20000030000000000000001 /* AppIcon.icon */,
 				A20000040000000000000001 /* ClassicDeck */,
@@ -271,6 +276,7 @@
 				A100000A0000000000000001 /* CREDITS.txt in Resources */,
 				A100000B0000000000000001 /* LICENSE in Resources */,
 				A100000C0000000000000001 /* InfoPlist.strings in Resources */,
+				A100000E0000000000000001 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -343,7 +349,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -352,7 +358,7 @@
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 2.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				MTL_LANGUAGE_REVISION = Metal31;
@@ -372,7 +378,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 6;
+				CURRENT_PROJECT_VERSION = 7;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -380,7 +386,7 @@
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
 				GCC_NO_COMMON_BLOCKS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 27.0;
-				MARKETING_VERSION = 1.1.2;
+				MARKETING_VERSION = 2.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				MTL_LANGUAGE_REVISION = Metal31;
@@ -391,9 +397,37 @@
 			};
 			name = Release;
 		};
+		AA0000090000000000000001 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 7;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				MACOSX_DEPLOYMENT_TARGET = 27.0;
+				MARKETING_VERSION = 2.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				MTL_LANGUAGE_REVISION = Metal31;
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = "Release-MAS";
+		};
 		AA0000030000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GLASS_SOLITAIRE_DISTRIBUTION = "direct-download";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_IDENTITY = "-";
@@ -420,6 +454,7 @@
 		AA0000040000000000000001 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				GLASS_SOLITAIRE_DISTRIBUTION = "direct-download";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = Resources/GlassSolitaire.entitlements;
@@ -446,6 +481,38 @@
 				SWIFT_EMIT_LOC_STRINGS = YES;
 			};
 			name = Release;
+		};
+		AA00000A0000000000000001 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_ENTITLEMENTS = Resources/GlassSolitaire-MAS.entitlements;
+				GLASS_SOLITAIRE_DISTRIBUTION = "mac-app-store";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE $(inherited)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				COMBINE_HIDPI_IMAGES = YES;
+				DEPLOYMENT_POSTPROCESSING = YES;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_APPINTENTS_METADATA_GENERATION = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_USER_SELECTED_FILES = readwrite;
+				EXECUTABLE_NAME = GlassSolitaire;
+				INFOPLIST_FILE = Resources/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac;
+				PRODUCT_MODULE_NAME = GlassSolitaireApp;
+				PRODUCT_NAME = "Glass Solitaire";
+				STRIP_INSTALLED_PRODUCT = YES;
+				STRIP_STYLE = "non-global";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+			};
+			name = "Release-MAS";
 		};
 		AA0000050000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -485,6 +552,26 @@
 			};
 			name = Release;
 		};
+		AA00000B0000000000000001 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "APP_STORE $(inherited)";
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.mac.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Glass Solitaire.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/GlassSolitaire";
+			};
+			name = "Release-MAS";
+		};
 		AA0000070000000000000001 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -521,6 +608,24 @@
 			};
 			name = Release;
 		};
+		AA00000C0000000000000001 /* Release-MAS */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@loader_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.glasssolitaire.engine.tests;
+				ENABLE_APPINTENTS_METADATA_GENERATION = NO;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = "Release-MAS";
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -529,6 +634,7 @@
 			buildConfigurations = (
 				AA0000010000000000000001 /* Debug */,
 				AA0000020000000000000001 /* Release */,
+				AA0000090000000000000001 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -538,6 +644,7 @@
 			buildConfigurations = (
 				AA0000030000000000000001 /* Debug */,
 				AA0000040000000000000001 /* Release */,
+				AA00000A0000000000000001 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -547,6 +654,7 @@
 			buildConfigurations = (
 				AA0000050000000000000001 /* Debug */,
 				AA0000060000000000000001 /* Release */,
+				AA00000B0000000000000001 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -556,6 +664,7 @@
 			buildConfigurations = (
 				AA0000070000000000000001 /* Debug */,
 				AA0000080000000000000001 /* Release */,
+				AA00000C0000000000000001 /* Release-MAS */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

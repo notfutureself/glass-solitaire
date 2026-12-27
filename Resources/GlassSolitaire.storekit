@@ -1,0 +1,79 @@
+{
+  "identifier": "6A5B7C00",
+  "nonRenewingSubscriptions": [],
+  "products": [
+    {
+      "displayPrice": "1.99",
+      "familyShareable": false,
+      "internalID": "6A5B7C01",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Small Tip",
+          "description": "An optional tip. It unlocks nothing."
+        },
+        {
+          "locale": "pt_BR",
+          "displayName": "Gorjeta pequena",
+          "description": "Uma gorjeta opcional. Não desbloqueia nada."
+        }
+      ],
+      "productID": "io.glasssolitaire.mac.tip.small",
+      "referenceName": "Small Tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "4.99",
+      "familyShareable": false,
+      "internalID": "6A5B7C02",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Medium Tip",
+          "description": "An optional tip. It unlocks nothing."
+        },
+        {
+          "locale": "pt_BR",
+          "displayName": "Gorjeta média",
+          "description": "Uma gorjeta opcional. Não desbloqueia nada."
+        }
+      ],
+      "productID": "io.glasssolitaire.mac.tip.medium",
+      "referenceName": "Medium Tip",
+      "type": "Consumable"
+    },
+    {
+      "displayPrice": "9.99",
+      "familyShareable": false,
+      "internalID": "6A5B7C03",
+      "localizations": [
+        {
+          "locale": "en_US",
+          "displayName": "Large Tip",
+          "description": "An optional tip. It unlocks nothing."
+        },
+        {
+          "locale": "pt_BR",
+          "displayName": "Gorjeta grande",
+          "description": "Uma gorjeta opcional. Não desbloqueia nada."
+        }
+      ],
+      "productID": "io.glasssolitaire.mac.tip.large",
+      "referenceName": "Large Tip",
+      "type": "Consumable"
+    }
+  ],
+  "settings": {
+    "_applicationInternalID": "",
+    "_developerTeamID": "",
+    "_failTransactionsEnabled": false,
+    "_locale": "en_US",
+    "_storefront": "USA",
+    "_storeKitErrors": []
+  },
+  "subscriptionGroups": [],
+  "version": {
+    "major": 3,
+    "minor": 0
+  }
+}

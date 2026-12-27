@@ -388,6 +388,9 @@ struct MetalTableScene: Equatable, Sendable {
     /// Where the stock count badge sits when the stock ends the deal empty (no badge is built
     /// for an empty stock), so the countdown can still be shown while dealt cards wait there.
     var emptyStockBadge: TableDecorator? = nil
+    /// Waste pile of a game that shows a waste, or -1. During the opening deal its count badge
+    /// shows only the waste cards that have landed.
+    var wastePileIndex: Int = -1
 }
 
 /// Decides when the display link runs. The table is static most of the time, so the link stays

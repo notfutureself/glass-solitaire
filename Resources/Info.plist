@@ -32,7 +32,11 @@
 	<key>GCSupportsGameMode</key>
 	<false/>
 	<key>LSApplicationCategoryType</key>
-	<string>public.app-category.board-games</string>
+	<string>public.app-category.card-games</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>GlassSolitaireDistribution</key>
+	<string>$(GLASS_SOLITAIRE_DISTRIBUTION)</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSSupportsGameMode</key>

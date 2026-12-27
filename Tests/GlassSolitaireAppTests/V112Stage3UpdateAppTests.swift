@@ -35,11 +35,11 @@ struct V112Stage3UpdateAppTests {
         let seen = RequestBox()
         let model = AppModel(storeDirectory: f.dir, defaults: f.defaults, updateDistribution: .directDownload) { request in
             await seen.store(request)
-            return UpdateHTTPResponse(statusCode: 200, data: releaseData("v1.2.0"))
+            return UpdateHTTPResponse(statusCode: 200, data: releaseData("v2.1.0"))
         }
         let checker = try #require(model.updateChecker)
         await checker.checkAutomatically()
-        #expect(checker.notice?.version == "1.2.0")
+        #expect(checker.notice?.version == "2.1.0")
         let request = try #require(await seen.request)
         #expect(request.url == ReleaseUpdatePolicy.latestReleaseURL)
         #expect(request.value(forHTTPHeaderField: "Accept") == "application/vnd.github+json")
@@ -74,24 +74,24 @@ struct V112Stage3UpdateAppTests {
         let f = stage3Fixture("skip")
         defer { try? FileManager.default.removeItem(at: f.dir); f.defaults.removePersistentDomain(forName: f.suite) }
         let model = AppModel(storeDirectory: f.dir, defaults: f.defaults, updateDistribution: .directDownload) { _ in
-            UpdateHTTPResponse(statusCode: 200, data: releaseData("v1.2.0"))
+            UpdateHTTPResponse(statusCode: 200, data: releaseData("v2.1.0"))
         }
         let checker = try #require(model.updateChecker)
         await checker.checkAutomatically()
         #expect(checker.notice != nil)
         checker.skipNoticedVersion()
         #expect(checker.notice == nil)
-        #expect(model.profile.skippedUpdateVersion == "1.2.0")
+        #expect(model.profile.skippedUpdateVersion == "2.1.0")
 
         let again = AppModel(storeDirectory: f.dir, defaults: f.defaults, updateDistribution: .directDownload) { _ in
-            UpdateHTTPResponse(statusCode: 200, data: releaseData("v1.2.0"))
+            UpdateHTTPResponse(statusCode: 200, data: releaseData("v2.1.0"))
         }
-        #expect(again.profile.skippedUpdateVersion == "1.2.0")
+        #expect(again.profile.skippedUpdateVersion == "2.1.0")
         await again.updateChecker?.checkAutomatically()
         #expect(again.updateChecker?.notice == nil)
         // The menu check still reports the skipped version.
         if case .updateAvailable(let release, _)? = await again.updateChecker?.checkManually() {
-            #expect(release.version == "1.2.0")
+            #expect(release.version == "2.1.0")
         } else {
             Issue.record("manual check should report the skipped version")
         }
@@ -103,7 +103,7 @@ struct V112Stage3UpdateAppTests {
         let f = stage3Fixture("later")
         defer { try? FileManager.default.removeItem(at: f.dir); f.defaults.removePersistentDomain(forName: f.suite) }
         let model = AppModel(storeDirectory: f.dir, defaults: f.defaults, updateDistribution: .directDownload) { _ in
-            UpdateHTTPResponse(statusCode: 200, data: releaseData("v1.2.0"))
+            UpdateHTTPResponse(statusCode: 200, data: releaseData("v2.1.0"))
         }
         await model.updateChecker?.checkAutomatically()
         model.updateChecker?.dismissNotice()
@@ -116,7 +116,7 @@ struct V112Stage3UpdateAppTests {
         let f = stage3Fixture("toggle")
         defer { try? FileManager.default.removeItem(at: f.dir); f.defaults.removePersistentDomain(forName: f.suite) }
         let model = AppModel(storeDirectory: f.dir, defaults: f.defaults, updateDistribution: .directDownload) { _ in
-            UpdateHTTPResponse(statusCode: 200, data: releaseData("v1.2.0"))
+            UpdateHTTPResponse(statusCode: 200, data: releaseData("v2.1.0"))
         }
         #expect(model.profile.automaticUpdateChecksEnabled)
         model.setAutomaticUpdateChecks(false)
@@ -198,7 +198,7 @@ struct V112Stage3UpdateAppTests {
         let settings = try source("Sources/GlassSolitaireApp/SoundSettingsView.swift")
         #expect(settings.contains("update.settings.automatic"))
         let project = try source("GlassSolitaire.xcodeproj/project.pbxproj")
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 1.1.2;").count - 1 == 2)
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.0.0;").count - 1 == 3)
         #expect(WhatsNewRelease.currentID == "1.1.2")
         let entitlements = try source("Resources/GlassSolitaire.entitlements")
         #expect(entitlements.contains("com.apple.security.network.client"))

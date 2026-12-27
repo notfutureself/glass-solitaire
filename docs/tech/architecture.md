@@ -6,15 +6,15 @@ Glass Solitaire is a native macOS app: Swift 6, SwiftUI, AppKit, and Metal. Mini
 
 | Path | Role |
 | --- | --- |
-| `GlassSolitaire.xcodeproj` | App project. Scheme `GlassSolitaire`. Product `Glass Solitaire.app`, bundle id `io.glasssolitaire.mac`. |
+| `GlassSolitaire.xcodeproj` | App project. Schemes `GlassSolitaire` and `GlassSolitaire-MAS`. Configurations Debug, Release (direct download), and Release-MAS. Product `Glass Solitaire.app`, bundle id `io.glasssolitaire.mac`. |
 | `Sources/GlassSolitaireApp/` | App UI, window chrome, Metal renderer, settings, help, and intents. |
 | `Sources/GlassSolitaireEngine/` | Swift package library `GlassSolitaireEngine`: rules, catalog, persistence, localization. |
 | `Sources/SolvableDealTool/` | Package executable that searches numbered deals and writes solvable-deal lists. |
 | `Package.swift` | Package `GlassSolitaireEngine`, with products `GlassSolitaireEngine` and `SolvableDealTool`. |
 | `Tests/GlassSolitaireAppTests/` | App tests, including offscreen Metal renders and headless window checks. |
 | `Tests/GlassSolitaireEngineTests/` | Engine tests. |
-| `Resources/` | Icon, decks, sounds, bundled solvable deals, entitlements, localizations. |
-| `scripts/` | `build-app.sh`, `build-dmg.sh`, `make-dmg-volume-icon.swift`, DMG artwork helpers, and `validate-docs.swift`. |
+| `Resources/` | Icon, decks, sounds, bundled solvable deals, entitlements (direct-download and Mac App Store), privacy manifest, StoreKit configuration, localizations. |
+| `scripts/` | `build-app.sh`, `build-dmg.sh`, `build-mas.sh`, `make-dmg-volume-icon.swift`, DMG artwork helpers, and `validate-docs.swift`. |
 | `docs/tech/` | PageIndex technical documentation. See [_index.md](_index.md). |
 | `AGENTS.md` | Entry point for coding agents, at the repository root. |
 
