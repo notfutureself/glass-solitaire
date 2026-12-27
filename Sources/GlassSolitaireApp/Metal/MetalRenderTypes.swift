@@ -347,6 +347,9 @@ struct GlassUniforms {
 struct MetalTableScene: Equatable, Sendable {
     var glassAppearance = GlassAppearance()
     var slots: [SlotInstance] = []
+    /// Logical pile index for each slot in `slots` (parallel array). Used by the motion engine
+    /// so empty slots (including foundations) glide in lockstep with cards on sidebar toggle/resize.
+    var slotPileIndices: [Int] = []
     /// Empty-slot glyphs, drawn right after the slot outlines and before every card.
     var slotGlyphs: [TableDecorator] = []
     /// All visible cards in draw order. Stationary cards come first, then cards flagged
@@ -355,6 +358,13 @@ struct MetalTableScene: Equatable, Sendable {
     /// Logical pile index for each cardID in `cards`. Used by the motion engine so cascade
     /// z-ordering only couples cards that belong to the same logical pile.
     var cardPiles: [Int32: Int] = [:]
+    /// Logical card index within its pile (0 = bottom of pile) for each cardID in `cards`.
+    var cardPileIndices: [Int32: Int] = [:]
+    /// Resting vertical center (canvas points, without presentation/settle offsets) for each cardID.
+    var cardRestingY: [Int32: Float] = [:]
+    /// Cards currently held at their pre-flight or drop position by `settleOffsets` before
+    /// springing to their destination; they must stay in the moving pass during that hold.
+    var pendingFlightCardIDs: Set<Int32> = []
     /// Pile count badges, drawn after stationary cards and before moving cards.
     var pileBadges: [TableDecorator] = []
     /// The game is won: the motion engine runs the bouncing-card victory cascade.

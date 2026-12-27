@@ -107,8 +107,6 @@ struct WhatsNewSheet: View {
             }
             .padding(.horizontal, 44)
 
-            Spacer(minLength: 24)
-
             HStack {
                 Button(model.text("whatsNew.openHelp")) {
                     dismiss()
@@ -123,8 +121,10 @@ struct WhatsNewSheet: View {
             }
             .controlSize(.large)
             .padding(.horizontal, 24)
+            .padding(.top, 28)
             .padding(.bottom, 20)
         }
-        .frame(width: 560, height: 720)
+        .frame(width: 560)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

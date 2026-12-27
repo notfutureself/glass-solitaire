@@ -166,9 +166,32 @@ import GlassSolitaireEngine
             if deal >= 9 && exercisedThirteen { break }
             if deal >= 30 { break }
         }
+        // Also exercise the genuine landed-child + travelling-parent case directly (without
+        // relying on settleOffsets dropping pending-flight cards into the stationary pass).
+        let liftEngine = CardMotionEngine()
+        liftEngine.setReduceMotionForTesting(false)
+        var parentStart = CardInstance(center: SIMD2(300, 180), size: SIMD2(86, 120), cornerRadius: 8, sliceIndex: 1, cardScale: 1)
+        parentStart.cardID = 501
+        var childRest = CardInstance(center: SIMD2(500, 224), size: SIMD2(86, 120), cornerRadius: 8, sliceIndex: 2, cardScale: 1)
+        childRest.cardID = 502
+        var s0 = MetalTableScene(cards: [parentStart, childRest])
+        s0.cardPiles = [501: 2, 502: 2]
+        s0.cardPileIndices = [501: 0, 502: 1]
+        s0.cardRestingY = [501: 200, 502: 224]
+        _ = liftEngine.step(scene: s0, at: 1.0)
+        var parentTarget = parentStart
+        parentTarget.center = SIMD2(500, 200)
+        var s1 = MetalTableScene(cards: [parentTarget, childRest])
+        s1.cardPiles = [501: 2, 502: 2]
+        s1.cardPileIndices = [501: 0, 502: 1]
+        s1.cardRestingY = [501: 200, 502: 224]
+        let liftedOut = liftEngine.step(scene: s1, at: 1.05)
+        if let childOut = liftedOut.first(where: { $0.cardID == 502 }), (childOut.flags & CardInstance.flagDrawWithMoving) != 0 {
+            sawLiftedChild = true
+        }
         #expect(exercisedLong, "no cascade of 10 or more cards was exercised")
         #expect(exercisedThirteen, "no cascade of 13 cards was exercised")
-        #expect(sawLiftedChild, "rapid undo never lifted settled cascade children into the moving pass")
+        #expect(sawLiftedChild, "settled cascade children were never lifted into the moving pass above a travelling parent")
     }
 
     @MainActor

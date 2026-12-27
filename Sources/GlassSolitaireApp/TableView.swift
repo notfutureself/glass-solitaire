@@ -21,11 +21,20 @@ struct TableScreen: View {
                 // below them so the leftmost pile never runs under the buttons.
                 let clearance: CGFloat = (model.sidebarIsHidden || model.columnVisibility == .detailOnly) ? Self.trafficLightClearance : 0
                 let area = CGSize(width: width, height: max(proposed.height - clearance, 40))
-                ScrollView([.horizontal, .vertical]) {
+                let boardLayout = model.layout(in: area)
+                let needsHorizontalScroll = boardLayout.size.width > area.width + 0.5
+                ScrollView(needsHorizontalScroll ? [.horizontal, .vertical] : [.vertical]) {
                     // Identity follows the ruleset so a switch never diffs the previous game's slots.
-                    TableCanvas(model: model, area: area, metalBridge: model.metalBridge, topSafeAreaInset: proxy.safeAreaInsets.top)
-                        .id(model.game.metadata.id)
+                    TableCanvas(
+                        model: model,
+                        area: area,
+                        metalBridge: model.metalBridge,
+                        topSafeAreaInset: proxy.safeAreaInsets.top,
+                        allowsHorizontalScroll: needsHorizontalScroll
+                    )
+                    .id(model.game.metadata.id)
                 }
+                .scrollIndicators(needsHorizontalScroll ? .automatic : .hidden, axes: .horizontal)
                 .padding(.top, clearance)
                 .id(model.game.metadata.id)
                 .scrollContentBackground(.hidden)
@@ -561,6 +570,7 @@ struct TableCanvas: View {
     var area: CGSize
     var metalBridge: MetalTableBridge
     var topSafeAreaInset: CGFloat
+    var allowsHorizontalScroll: Bool = true
 
     var body: some View {
         // One snapshot: slot indices and the pile array come from the same game value.
@@ -622,7 +632,12 @@ struct TableCanvas: View {
         metalBridge.update(scene: scene, atlasSource: atlasSource, topSafeAreaInset: topSafeAreaInset)
         return ZStack(alignment: .topLeading) {
             Color.white.opacity(0.001)
-                .frame(width: board.width, height: board.height)
+                .frame(
+                    minWidth: allowsHorizontalScroll ? board.width : nil,
+                    maxWidth: allowsHorizontalScroll ? board.width : .infinity,
+                    minHeight: board.height,
+                    maxHeight: board.height
+                )
             ForEach(geometry.slots) { slot in
                 if piles.indices.contains(slot.pile), DragReveal.showsEmptyOutline(piles[slot.pile], held: absent) {
                     metalSlotSymbolView(slot, metrics: metrics)
@@ -682,7 +697,13 @@ struct TableCanvas: View {
                 }
             }
         }
-        .frame(width: board.width, height: board.height, alignment: .topLeading)
+        .frame(
+            minWidth: allowsHorizontalScroll ? board.width : nil,
+            maxWidth: allowsHorizontalScroll ? board.width : .infinity,
+            minHeight: board.height,
+            maxHeight: board.height,
+            alignment: .topLeading
+        )
         .background { TableCanvasAnchorBox(model: model, metalBridge: metalBridge) }
         // Since v1.1.1 the sidebar slide is a SwiftUI animation of the table width. The cards
         // take part in that same animation, so they ease with the sidebar instead of jumping
@@ -754,7 +775,9 @@ struct TableCanvas: View {
         metrics: CardMetrics
     ) -> MetalTableScene {
         var slots: [SlotInstance] = []
+        var slotPileIndices: [Int] = []
         slots.reserveCapacity(geometry.slots.count)
+        slotPileIndices.reserveCapacity(geometry.slots.count)
         let showAllSlotsForCascade = model.victoryCelebrationVisible
         for slot in geometry.slots {
             guard slot.rect.width > 0, slot.rect.height > 0,
@@ -773,6 +796,7 @@ struct TableCanvas: View {
                 strokeAlpha: 0.38,
                 ringColor: ring.map { FeltUniforms.srgbComponents($0) } ?? .zero
             ))
+            slotPileIndices.append(slot.pile)
         }
 
         var slotGlyphs: [TableDecorator] = []
@@ -788,7 +812,8 @@ struct TableCanvas: View {
                 style: .slotSymbol,
                 text: symbol,
                 center: SIMD2(Float(slot.rect.midX), Float(slot.rect.minY + metrics.height / 2)),
-                scale: Float(metrics.scale)
+                scale: Float(metrics.scale),
+                pileIndex: slot.pile
             ))
         }
         let absentFromResting = absent.union(dealingIDs).union(gatheringIDs)
@@ -841,6 +866,8 @@ struct TableCanvas: View {
 
         var entries: [(z: Double, order: Int, instance: CardInstance)] = []
         var cardPiles: [Int32: Int] = [:]
+        var cardPileIndices: [Int32: Int] = [:]
+        var cardRestingY: [Int32: Float] = [:]
         entries.reserveCapacity(geometry.cards.count + lingering.count + gathering.count + dealing.count + revealed.count)
         var order = 0
 
@@ -885,6 +912,8 @@ struct TableCanvas: View {
                 instance.stackIndex = Int32(max(0, frame.index - drag.anchorIndex))
             }
             cardPiles[instance.cardID] = frame.pile
+            cardPileIndices[instance.cardID] = frame.index
+            cardRestingY[instance.cardID] = Float(frame.rect.midY)
             return instance
         }
 
@@ -1104,7 +1133,11 @@ struct TableCanvas: View {
             return instance
         }
         var scene = MetalTableScene(slots: slots, slotGlyphs: slotGlyphs, cards: instances, pileBadges: pileBadges)
+        scene.slotPileIndices = slotPileIndices
         scene.cardPiles = cardPiles
+        scene.cardPileIndices = cardPileIndices
+        scene.cardRestingY = cardRestingY
+        scene.pendingFlightCardIDs = model.pendingFlightCardIDs
         scene.glassAppearance = GlassAppearance(
             glow: model.profile.friscoGlow,
             customGlowHex: model.profile.friscoCustomGlowHex,

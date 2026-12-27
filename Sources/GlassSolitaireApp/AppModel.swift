@@ -198,6 +198,7 @@ final class AppModel {
     @ObservationIgnored private(set) var lastPointerLocation: CGPoint?
     @ObservationIgnored private var pointerDragged = false
     @ObservationIgnored private var suppressPointerUp = false
+    @ObservationIgnored private var pendingDoubleClick: TableHit?
 
     /// Debounce before the background solver restarts after Cmd+Z / Cmd+Shift+Z.
     /// Every consecutive undo/redo resets this countdown so rapid bursts never wake the solver.
@@ -1967,19 +1968,34 @@ final class AppModel {
     /// A press on the table, in canvas coordinates. The canvas view converts the window
     /// point. A SwiftUI gesture in the scrolled column is shifted by the sidebar width.
     func pointerDown(at point: CGPoint, clickCount: Int) {
+        let hit = layout().hit(point)
         if clickCount >= 2 {
+            if case .card(let frame) = hit, canDrag(frame) {
+                // Allow a click-then-immediate-drag on a selected card (within the system
+                // double-click interval) to start a drag; if released without dragging, fire
+                // the double-click on mouse-up.
+                suppressPointerUp = false
+                pendingDoubleClick = hit
+                pointerOrigin = point
+                pointerHit = hit
+                pointerDragged = false
+                lastPointerLocation = point
+                return
+            }
             suppressPointerUp = true
+            pendingDoubleClick = nil
             pointerOrigin = nil
             pointerHit = nil
             pointerDragged = false
-            if let hit = layout().hit(point) {
+            if let hit {
                 doubleClick(hit)
             }
             return
         }
         suppressPointerUp = false
+        pendingDoubleClick = nil
         pointerOrigin = point
-        pointerHit = layout().hit(point)
+        pointerHit = hit
         pointerDragged = false
         lastPointerLocation = point
     }
@@ -1990,6 +2006,7 @@ final class AppModel {
         let distance = hypot(translation.width, translation.height)
         guard pointerDragged || distance >= 6 else { return }
         guard canDrag(frame) else { return }
+        pendingDoubleClick = nil
         pointerDragged = true
         updateDrag(frame: frame, translation: translation)
     }
@@ -1997,6 +2014,7 @@ final class AppModel {
     func pointerUp(at point: CGPoint) {
         if suppressPointerUp {
             suppressPointerUp = false
+            pendingDoubleClick = nil
             pointerOrigin = nil
             pointerHit = nil
             pointerDragged = false
@@ -2004,11 +2022,17 @@ final class AppModel {
         }
         let dragged = pointerDragged
         let hit = pointerHit
+        let doubleClickHit = pendingDoubleClick
+        pendingDoubleClick = nil
         pointerOrigin = nil
         pointerHit = nil
         pointerDragged = false
         if dragged {
             endDrag(at: point, area: tableArea)
+            return
+        }
+        if let doubleClickHit {
+            doubleClick(doubleClickHit)
             return
         }
         if let hit {
@@ -2126,6 +2150,11 @@ final class AppModel {
     /// foundation keeps its outline until the card has landed.
     var absentCardIDs: Set<Int> {
         heldCardIDs.union(unlandedCardIDs)
+    }
+
+    /// Cards currently held at their pre-flight or drop position by `settleOffsets`.
+    var pendingFlightCardIDs: Set<Int32> {
+        Set(settleOffsets.keys.map { Int32($0) })
     }
 
     var unlandedCardIDs: Set<Int> {

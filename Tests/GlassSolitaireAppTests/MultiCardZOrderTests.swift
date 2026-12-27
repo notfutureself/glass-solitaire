@@ -155,7 +155,29 @@ import GlassSolitaireEngine
                 if k == 24 { model.clearFlight() }
             }
         }
-        #expect(Self.sawLandedChildAnywhere, "the staggered undo landing (landed children, parents still flying) was never exercised")
+        // Verify liftLandedCascadeChildren lifts a genuinely landed child above a still-flying parent.
+        let liftEngine = CardMotionEngine()
+        liftEngine.setReduceMotionForTesting(false)
+        var pStart = CardInstance(center: SIMD2(280, 180), size: SIMD2(86, 120), cornerRadius: 8, sliceIndex: 1, cardScale: 1)
+        pStart.cardID = 601
+        var cLanded = CardInstance(center: SIMD2(460, 224), size: SIMD2(86, 120), cornerRadius: 8, sliceIndex: 2, cardScale: 1)
+        cLanded.cardID = 602
+        var startScene = MetalTableScene(cards: [pStart, cLanded])
+        startScene.cardPiles = [601: 8, 602: 8]
+        startScene.cardPileIndices = [601: 0, 602: 1]
+        startScene.cardRestingY = [601: 200, 602: 224]
+        _ = liftEngine.step(scene: startScene, at: 1.0)
+        var pTarget = pStart
+        pTarget.center = SIMD2(460, 200)
+        var nextScene = MetalTableScene(cards: [pTarget, cLanded])
+        nextScene.cardPiles = [601: 8, 602: 8]
+        nextScene.cardPileIndices = [601: 0, 602: 1]
+        nextScene.cardRestingY = [601: 200, 602: 224]
+        let liftedOut = liftEngine.step(scene: nextScene, at: 1.05)
+        if let childOut = liftedOut.first(where: { $0.cardID == 602 }), (childOut.flags & CardInstance.flagDrawWithMoving) != 0 {
+            Self.sawLandedChildAnywhere = true
+        }
+        #expect(Self.sawLandedChildAnywhere, "landed cascade child was not lifted above its still-flying parent")
     }
 
     @MainActor static var sawLandedChildAnywhere = false

@@ -534,6 +534,8 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         let atlas = resolveCardAtlas(renderer: renderer, scale: scale)
         let scene = bridge?.scene ?? MetalTableScene()
         let cards = motion.step(scene: scene, at: CACurrentMediaTime())
+        let slots = motion.activeSlots(for: scene)
+        let slotGlyphs = motion.activeSlotGlyphs(for: scene)
         let badges = motion.activePileBadges(for: scene)
 
         inFlightSemaphore.wait()
@@ -541,8 +543,8 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
         guard let image = renderer.renderCGImage(
             uniforms: uniforms,
             tile: tileTex,
-            slots: scene.slots,
-            slotGlyphs: scene.slotGlyphs,
+            slots: slots,
+            slotGlyphs: slotGlyphs,
             cards: cards,
             pileBadges: badges,
             cardAtlas: atlas,
@@ -813,8 +815,8 @@ final class MetalTableNSView: NSView, @preconcurrency CAMetalDisplayLinkDelegate
             commandBuffer: commandBuffer,
             uniforms: uniforms,
             tile: tileTexture,
-            slots: scene.slots,
-            slotGlyphs: scene.slotGlyphs,
+            slots: motion.activeSlots(for: scene),
+            slotGlyphs: motion.activeSlotGlyphs(for: scene),
             cards: cards,
             pileBadges: motion.activePileBadges(for: scene),
             cardAtlas: atlas,

@@ -41,6 +41,12 @@ Ray Tracing draws the full scene every frame. The earlier stationary RT cache is
 
 Ambient occlusion on the ray-traced felt uses two rays aimed mostly upward (`0.35` sideways, `0.94` up). A wider sideways cone skimmed the sides of thick resting stacks and drew a dark hairline on the felt just outside the left and top-left edges. The felt ray-traced lighting is stored at half resolution and upsampled with bilinear filtering. For a resting card the transmitted rim used to be zero inside the card, so the half-resolution sample under the card pulled the felt pixel just outside a large card down into a dark hairline, most visible on thick stock and waste stacks in Full Screen. Resting cards now carry the rim peak (profile 1) under the card, which the card covers, so the bilinear blend beside the edge no longer dips.
 
+## Motion, reflow, and z-order
+
+`CardMotionEngine` (`Sources/GlassSolitaireApp/Metal/CardMotionEngine.swift`) springs cards, empty slots (`activeSlots`), slot glyphs (`activeSlotGlyphs`), pile badges (`activePileBadges`), and stack edge slices in lockstep on sidebar toggle and window resize reflows, keeping cards flat on the felt without lifting.
+
+Multi-card drags integrate held cards in ascending `stackIndex` order anchored to the leader with a bounded trailing response (`CardMotionTuning.maxStackDragResponse`), keeping tall stacks (Russian Solitaire, Yukon) cohesive. Pre-flight `settleOffsets` holds (`MetalTableScene.pendingFlightCardIDs`) keep cards in the moving pass, and `liftLandedCascadeChildren` orders cascades by logical pile index (`cardPileIndices`) and resting Y (`cardRestingY`) so incoming cards never render behind stationary destination cards.
+
 ## FPS HUD
 
 `FPSHUDOverlay` is the Pro FPS pill in the bottom-trailing corner. It is shown only when the preference is on, refreshes its text 4 times a second, and does not request frames. `FrameTelemetry` collects the readings.

@@ -82,7 +82,10 @@ enum CardMotionTuning {
     /// Grabbed card follows the pointer almost rigidly.
     static let dragResponse: Float = 0.035
     /// Each trailing card in a dragged stack lags a little more.
-    static let stackLagPerCard: Float = 0.014
+    static let stackLagPerCard: Float = 0.008
+    /// Upper bound on trailing-card drag response so large stacks (Russian Solitaire, Yukon)
+    /// stay cohesive instead of fanning out into a wide whip.
+    static let maxStackDragResponse: Float = 0.075
     static let dragDamping: Float = 1.0
     static let liftResponse: Float = 0.16
     static let tiltResponse: Float = 0.12
@@ -248,6 +251,8 @@ final class CardMotionEngine {
         var held = false
         /// Launched from a drop / release: use the lightly under-damped settle.
         var settling = false
+        /// Gliding with a sidebar toggle or window resize reflow (stays flat on the felt).
+        var reflowing = false
         var target = CardInstance()
         /// Running flight arc (initial deal, automatic flights, undo), if any.
         var arc: FlightArc?
@@ -270,7 +275,74 @@ final class CardMotionEngine {
         var spawnWasFaceDown = true
     }
 
+    private struct SlotVisual {
+        var x = AnalyticalSpring()
+        var y = AnalyticalSpring()
+        var width = AnalyticalSpring()
+        var height = AnalyticalSpring()
+        var cornerRadius = AnalyticalSpring()
+        var target = SlotInstance()
+
+        mutating func snap(to slot: SlotInstance) {
+            target = slot
+            x.snap(to: slot.center.x)
+            y.snap(to: slot.center.y)
+            width.snap(to: slot.size.x)
+            height.snap(to: slot.size.y)
+            cornerRadius.snap(to: slot.cornerRadius)
+        }
+
+        func isSettled() -> Bool {
+            let p = CardMotionTuning.positionTolerance
+            let v = CardMotionTuning.velocityTolerance
+            return x.isSettled(at: target.center.x, positionTolerance: p, velocityTolerance: v)
+                && y.isSettled(at: target.center.y, positionTolerance: p, velocityTolerance: v)
+                && width.isSettled(at: target.size.x, positionTolerance: p, velocityTolerance: v)
+                && height.isSettled(at: target.size.y, positionTolerance: p, velocityTolerance: v)
+        }
+
+        func current() -> SlotInstance {
+            var out = target
+            out.center = SIMD2(x.value, y.value)
+            out.size = SIMD2(max(1, width.value), max(1, height.value))
+            out.cornerRadius = max(0, cornerRadius.value)
+            return out
+        }
+    }
+
+    private struct DecoratorVisual {
+        var x = AnalyticalSpring()
+        var y = AnalyticalSpring()
+        var scale = AnalyticalSpring()
+        var target: TableDecorator
+
+        init(_ decorator: TableDecorator) {
+            target = decorator
+            x.snap(to: decorator.center.x)
+            y.snap(to: decorator.center.y)
+            scale.snap(to: decorator.scale)
+        }
+
+        mutating func snap(to decorator: TableDecorator) {
+            target = decorator
+            x.snap(to: decorator.center.x)
+            y.snap(to: decorator.center.y)
+            scale.snap(to: decorator.scale)
+        }
+
+        func isSettled() -> Bool {
+            let p = CardMotionTuning.positionTolerance
+            let v = CardMotionTuning.velocityTolerance
+            return x.isSettled(at: target.center.x, positionTolerance: p, velocityTolerance: v)
+                && y.isSettled(at: target.center.y, positionTolerance: p, velocityTolerance: v)
+                && abs(scale.value - target.scale) < 0.002
+        }
+    }
+
     private(set) var visuals: [Int32: Visual] = [:]
+    private var slotVisuals: [Int: SlotVisual] = [:]
+    private var slotGlyphVisuals: [Int: DecoratorVisual] = [:]
+    private var pileBadgeVisuals: [Int: DecoratorVisual] = [:]
     private var lastScene: MetalTableScene?
     private var dealSerial: Int?
     private var lastTime: CFTimeInterval?
@@ -318,6 +390,9 @@ final class CardMotionEngine {
         // perfectly still lets the link pause until the next pointer event.
         if dragActive && simd_length(pointerVelocity) > 2 { return true }
         for (_, v) in visuals where !isSettled(v) { return true }
+        for (_, sv) in slotVisuals where !sv.isSettled() { return true }
+        for (_, gv) in slotGlyphVisuals where !gv.isSettled() { return true }
+        for (_, bv) in pileBadgeVisuals where !bv.isSettled() { return true }
         return false
     }
 
@@ -339,6 +414,9 @@ final class CardMotionEngine {
     /// Forgets all motion. The next scene is drawn exactly as given.
     func reset() {
         visuals.removeAll()
+        slotVisuals.removeAll()
+        slotGlyphVisuals.removeAll()
+        pileBadgeVisuals.removeAll()
         lastScene = nil
         lastTime = nil
         lastHeldCenter = nil
@@ -385,7 +463,7 @@ final class CardMotionEngine {
         syncTargets(scene: scene, snapAll: first || reduce, at: time)
         dealAnimationArmed = false
         updatePointerVelocity(time: time, dt: dt)
-        integrate(dt: dt, reduce: reduce || first)
+        integrate(dt: dt, reduce: reduce || first, pendingFlightIDs: scene.pendingFlightCardIDs)
         updateCascade(scene: scene, dt: dt, reduce: reduce)
         lastScene = scene
         return compose(scene: scene)
@@ -518,17 +596,22 @@ final class CardMotionEngine {
         // Rapid consecutive retargets (e.g. holding Cmd+Z) glide directly on the spring without
         // stacking new arc bows or stagger delays.
         var flightOrder: [Int32: Int] = [:]
+        var isReflow = false
         if arcsAllowed && !dealAnimationArmed {
             var n = 0
             var identified = 0
             var shifted = 0
+            var shiftedPiles = Set<Int>()
             var rescaled = false
             for card in scene.cards {
                 let id = card.cardID
                 guard id != CardInstance.noCardID, let v = visuals[id] else { continue }
                 identified += 1
                 if abs(v.target.cardScale - card.cardScale) > 0.001 { rescaled = true }
-                if simd_distance(v.target.center, card.center) > 0.5 { shifted += 1 }
+                if simd_distance(v.target.center, card.center) > 0.5 {
+                    shifted += 1
+                    if let pile = scene.cardPiles[id] { shiftedPiles.insert(pile) }
+                }
                 let held = (card.flags & CardInstance.flagHeld) != 0
                 if held || v.held { continue }
                 if v.settling { continue }
@@ -538,9 +621,11 @@ final class CardMotionEngine {
                     n += 1
                 }
             }
-            // A window / sidebar resize or scale change moves most cards at once: that is a
-            // reflow, not a flight, so it keeps the plain spring.
-            if rescaled || (identified > 0 && shifted * 10 >= identified * 6 && shifted > 6) {
+            // A window / sidebar resize or scale change moves cards across multiple piles at once:
+            // that is a reflow, not a single-stack move, so it keeps the plain spring and glides flat.
+            let multiPileReflow = identified > 0 && shifted * 10 >= identified * 6 && shifted > 6 && (scene.cardPiles.isEmpty || shiftedPiles.count >= 3)
+            if rescaled || multiPileReflow {
+                isReflow = true
                 flightOrder.removeAll()
             } else if !flightOrder.isEmpty {
                 let rapidBurst = (time - lastRetargetTime) < 0.15
@@ -643,8 +728,13 @@ final class CardMotionEngine {
                 }
                 if held {
                     v.settling = false
+                    v.reflowing = false
                     v.arc = nil
                     v.holdPosition = nil
+                } else if isReflow && simd_distance(v.target.center, card.center) > 0.5 {
+                    v.reflowing = true
+                } else if flightOrder[id] != nil || scene.pendingFlightCardIDs.contains(id) {
+                    v.reflowing = false
                 }
                 if v.arc?.isDealFlight == true, v.dealLaunchOrder >= 0, !held {
                     // A stock-row deal card keeps its scheduled deal flight when its target
@@ -776,6 +866,70 @@ final class CardMotionEngine {
             lastHeldTime = nil
         }
         dragActive = heldNow
+        syncSlotsAndDecorators(scene: scene, snapAll: snapAll)
+    }
+
+    private func slotKey(at index: Int, in scene: MetalTableScene) -> Int {
+        if scene.slotPileIndices.indices.contains(index) {
+            return scene.slotPileIndices[index]
+        }
+        return -(index + 1)
+    }
+
+    private func decoratorKey(_ decorator: TableDecorator, fallback index: Int) -> Int {
+        decorator.pileIndex >= 0 ? decorator.pileIndex : -(index + 1)
+    }
+
+    private func syncSlotsAndDecorators(scene: MetalTableScene, snapAll: Bool) {
+        var seenSlots = Set<Int>()
+        for (index, slot) in scene.slots.enumerated() {
+            let key = slotKey(at: index, in: scene)
+            seenSlots.insert(key)
+            if var sv = slotVisuals[key] {
+                sv.target = slot
+                if snapAll { sv.snap(to: slot) }
+                slotVisuals[key] = sv
+            } else {
+                var sv = SlotVisual()
+                sv.snap(to: slot)
+                slotVisuals[key] = sv
+            }
+        }
+        for key in slotVisuals.keys where !seenSlots.contains(key) {
+            slotVisuals.removeValue(forKey: key)
+        }
+
+        var seenGlyphs = Set<Int>()
+        for (index, glyph) in scene.slotGlyphs.enumerated() {
+            let key = decoratorKey(glyph, fallback: index)
+            seenGlyphs.insert(key)
+            if var gv = slotGlyphVisuals[key] {
+                gv.target = glyph
+                if snapAll { gv.snap(to: glyph) }
+                slotGlyphVisuals[key] = gv
+            } else {
+                slotGlyphVisuals[key] = DecoratorVisual(glyph)
+            }
+        }
+        for key in slotGlyphVisuals.keys where !seenGlyphs.contains(key) {
+            slotGlyphVisuals.removeValue(forKey: key)
+        }
+
+        var seenBadges = Set<Int>()
+        for (index, badge) in scene.pileBadges.enumerated() {
+            let key = decoratorKey(badge, fallback: index)
+            seenBadges.insert(key)
+            if var bv = pileBadgeVisuals[key] {
+                bv.target = badge
+                if snapAll { bv.snap(to: badge) }
+                pileBadgeVisuals[key] = bv
+            } else {
+                pileBadgeVisuals[key] = DecoratorVisual(badge)
+            }
+        }
+        for key in pileBadgeVisuals.keys where !seenBadges.contains(key) {
+            pileBadgeVisuals.removeValue(forKey: key)
+        }
     }
 
     private func snap(_ v: inout Visual) {
@@ -794,6 +948,7 @@ final class CardMotionEngine {
         v.dealStage = 0
         v.openingDealCard = false
         v.waitsAsSpawn = false
+        v.reflowing = false
     }
 
     private func updatePointerVelocity(time: CFTimeInterval, dt: Float) {
@@ -820,19 +975,23 @@ final class CardMotionEngine {
         }
     }
 
-    private func integrate(dt: Float, reduce: Bool) {
-        var heldByIndex: [Int32: Int32] = [:]
-        for (id, v) in visuals where v.held {
-            heldByIndex[max(0, v.target.stackIndex)] = id
-        }
-
+    private func integrate(dt: Float, reduce: Bool, pendingFlightIDs: Set<Int32>) {
         let vx = max(-1, min(1, pointerVelocity.x / CardMotionTuning.tiltSpeedScale))
         let vy = max(-1, min(1, pointerVelocity.y / CardMotionTuning.tiltSpeedScale))
         let tiltTargetY = vx * CardMotionTuning.maxTilt
         let tiltTargetX = -vy * CardMotionTuning.maxTilt
         let rollTarget = vx * CardMotionTuning.maxRoll
 
-        for (id, var v) in visuals {
+        // Integrate held cards first in strict ascending stackIndex order so trailing cards
+        // always follow the leader's freshly integrated position with zero hash-order jitter.
+        let heldOrder = visuals.compactMap { (id, v) -> (Int32, Int32)? in
+            v.held ? (max(0, v.target.stackIndex), id) : nil
+        }.sorted { $0.0 < $1.0 }
+        let leaderID = heldOrder.first?.1
+        let orderedIDs = heldOrder.map(\.1) + visuals.compactMap { (id, v) in v.held ? nil : id }
+
+        for id in orderedIDs {
+            guard var v = visuals[id] else { continue }
             if reduce {
                 snap(&v)
                 visuals[id] = v
@@ -927,21 +1086,25 @@ final class CardMotionEngine {
             var damping = v.settling ? CardMotionTuning.settleDamping : CardMotionTuning.travelDamping
             if v.held {
                 let index = max(0, v.target.stackIndex)
-                response = CardMotionTuning.dragResponse + CardMotionTuning.stackLagPerCard * Float(index)
+                response = min(
+                    CardMotionTuning.dragResponse + CardMotionTuning.stackLagPerCard * Float(index),
+                    CardMotionTuning.maxStackDragResponse
+                )
                 damping = CardMotionTuning.dragDamping
-                if index > 0, let aboveID = heldByIndex[index - 1], let above = visuals[aboveID] {
-                    // Keep the stack spacing of the targets, but follow where the card above is now.
-                    tx = above.x.value + (v.target.center.x - above.target.center.x)
-                    ty = above.y.value + (v.target.center.y - above.target.center.y)
+                if index > 0, let leaderID, let leader = visuals[leaderID] {
+                    // Anchor trailing cards directly to the leader with bounded lag so tall
+                    // stacks (Russian Solitaire / Yukon) stay cohesive instead of whipping.
+                    tx = leader.x.value + (v.target.center.x - leader.target.center.x)
+                    ty = leader.y.value + (v.target.center.y - leader.target.center.y)
                 }
             }
             v.x.advance(toward: tx, dt: stepDt, response: response, dampingRatio: damping)
             v.y.advance(toward: ty, dt: stepDt, response: response, dampingRatio: damping)
 
-            // Lift: in the hand, or while travelling / flipping.
+            // Lift: in the hand, or while travelling / flipping (never during a layout reflow).
             var lift = targetElevation(v)
             let travel = hypot(v.x.value - v.target.center.x, v.y.value - v.target.center.y)
-            if !v.held && travel > 1.5 { lift = max(lift, 0.55) }
+            if !v.held && !v.reflowing && travel > 1.5 { lift = max(lift, 0.55) }
             if v.flipping {
                 let turn = abs(sin(v.flip))
                 lift = max(lift, 0.35 + 0.5 * turn)
@@ -987,7 +1150,12 @@ final class CardMotionEngine {
                 if v.x.isSettled(at: v.target.center.x, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { v.x.snap(to: v.target.center.x) }
                 if v.y.isSettled(at: v.target.center.y, positionTolerance: CardMotionTuning.positionTolerance, velocityTolerance: CardMotionTuning.velocityTolerance) { v.y.snap(to: v.target.center.y) }
                 if v.x.value == v.target.center.x && v.y.value == v.target.center.y {
-                    v.settling = false
+                    // Keep settling armed while settleOffsets holds a dropped card at its
+                    // release point so the subsequent settle does not spawn a parabolic arc.
+                    if !pendingFlightIDs.contains(id) {
+                        v.settling = false
+                    }
+                    v.reflowing = false
                     if v.arc == nil { v.dealLaunchOrder = -1 }
                     if abs(v.elevation.value - v.target.elevation) < 0.01 { v.elevation.snap(to: v.target.elevation) }
                     if abs(v.tiltX.value) < CardMotionTuning.angleTolerance { v.tiltX.snap(to: 0) }
@@ -997,6 +1165,77 @@ final class CardMotionEngine {
             }
             visuals[id] = v
         }
+        integrateSlotsAndDecorators(dt: dt, reduce: reduce)
+    }
+
+    private func integrateSlotsAndDecorators(dt: Float, reduce: Bool) {
+        let p = CardMotionTuning.positionTolerance
+        let v = CardMotionTuning.velocityTolerance
+        let r = CardMotionTuning.travelResponse
+        let d = CardMotionTuning.travelDamping
+        for (key, var sv) in slotVisuals {
+            if reduce {
+                sv.snap(to: sv.target)
+            } else if dt > 0 {
+                sv.x.advance(toward: sv.target.center.x, dt: dt, response: r, dampingRatio: d)
+                sv.y.advance(toward: sv.target.center.y, dt: dt, response: r, dampingRatio: d)
+                sv.width.advance(toward: sv.target.size.x, dt: dt, response: r, dampingRatio: d)
+                sv.height.advance(toward: sv.target.size.y, dt: dt, response: r, dampingRatio: d)
+                sv.cornerRadius.advance(toward: sv.target.cornerRadius, dt: dt, response: r, dampingRatio: d)
+                if sv.x.isSettled(at: sv.target.center.x, positionTolerance: p, velocityTolerance: v) { sv.x.snap(to: sv.target.center.x) }
+                if sv.y.isSettled(at: sv.target.center.y, positionTolerance: p, velocityTolerance: v) { sv.y.snap(to: sv.target.center.y) }
+                if sv.width.isSettled(at: sv.target.size.x, positionTolerance: p, velocityTolerance: v) { sv.width.snap(to: sv.target.size.x) }
+                if sv.height.isSettled(at: sv.target.size.y, positionTolerance: p, velocityTolerance: v) { sv.height.snap(to: sv.target.size.y) }
+                if sv.cornerRadius.isSettled(at: sv.target.cornerRadius, positionTolerance: p, velocityTolerance: v) { sv.cornerRadius.snap(to: sv.target.cornerRadius) }
+            }
+            slotVisuals[key] = sv
+        }
+        for (key, var gv) in slotGlyphVisuals {
+            if reduce {
+                gv.snap(to: gv.target)
+            } else if dt > 0 {
+                gv.x.advance(toward: gv.target.center.x, dt: dt, response: r, dampingRatio: d)
+                gv.y.advance(toward: gv.target.center.y, dt: dt, response: r, dampingRatio: d)
+                gv.scale.advance(toward: gv.target.scale, dt: dt, response: r, dampingRatio: d)
+                if gv.x.isSettled(at: gv.target.center.x, positionTolerance: p, velocityTolerance: v) { gv.x.snap(to: gv.target.center.x) }
+                if gv.y.isSettled(at: gv.target.center.y, positionTolerance: p, velocityTolerance: v) { gv.y.snap(to: gv.target.center.y) }
+                if abs(gv.scale.value - gv.target.scale) < 0.002 { gv.scale.snap(to: gv.target.scale) }
+            }
+            slotGlyphVisuals[key] = gv
+        }
+        for (key, var bv) in pileBadgeVisuals {
+            if reduce {
+                bv.snap(to: bv.target)
+            } else if dt > 0 {
+                bv.x.advance(toward: bv.target.center.x, dt: dt, response: r, dampingRatio: d)
+                bv.y.advance(toward: bv.target.center.y, dt: dt, response: r, dampingRatio: d)
+                bv.scale.advance(toward: bv.target.scale, dt: dt, response: r, dampingRatio: d)
+                if bv.x.isSettled(at: bv.target.center.x, positionTolerance: p, velocityTolerance: v) { bv.x.snap(to: bv.target.center.x) }
+                if bv.y.isSettled(at: bv.target.center.y, positionTolerance: p, velocityTolerance: v) { bv.y.snap(to: bv.target.center.y) }
+                if abs(bv.scale.value - bv.target.scale) < 0.002 { bv.scale.snap(to: bv.target.scale) }
+            }
+            pileBadgeVisuals[key] = bv
+        }
+    }
+
+    /// Empty slots (including foundations) stepped in lockstep with card reflows.
+    func activeSlots(for scene: MetalTableScene) -> [SlotInstance] {
+        scene.slots.enumerated().map { index, slot in
+            let key = slotKey(at: index, in: scene)
+            return slotVisuals[key]?.current() ?? slot
+        }
+    }
+
+    /// Empty-slot glyphs stepped in lockstep with their slots on sidebar toggle/resize.
+    func activeSlotGlyphs(for scene: MetalTableScene) -> [TableDecorator] {
+        scene.slotGlyphs.enumerated().map { index, glyph in
+            let key = decoratorKey(glyph, fallback: index)
+            guard let gv = slotGlyphVisuals[key] else { return glyph }
+            var out = glyph
+            out.center = SIMD2(gv.x.value, gv.y.value)
+            out.scale = max(0.25, gv.scale.value)
+            return out
+        }
     }
 
     /// Pile count badges adjusted for the victory cascade: counts shrink as cards launch off
@@ -1004,7 +1243,17 @@ final class CardMotionEngine {
     /// badge also counts the dealt cards that have not left the stock yet.
     func activePileBadges(for scene: MetalTableScene) -> [TableDecorator] {
         let stockAdjusted = stockDealBadges(adjusting: basePileBadges(for: scene), scene: scene)
-        return wasteDealBadges(adjusting: stockAdjusted, scene: scene)
+        let wasteAdjusted = wasteDealBadges(adjusting: stockAdjusted, scene: scene)
+        return wasteAdjusted.enumerated().map { index, badge in
+            let key = decoratorKey(badge, fallback: index)
+            guard let bv = pileBadgeVisuals[key] else { return badge }
+            let dx = bv.x.value - bv.target.center.x
+            let dy = bv.y.value - bv.target.center.y
+            var out = badge
+            out.center = SIMD2(badge.center.x + dx, badge.center.y + dy)
+            out.scale = max(0.25, bv.scale.value)
+            return out
+        }
     }
 
     /// Waste cards of the opening deal (stage 2, dealt last) that have not landed yet.
@@ -1197,7 +1446,16 @@ final class CardMotionEngine {
                 continue
             }
             guard card.cardID != CardInstance.noCardID, let v = visuals[card.cardID] else {
-                if (card.flags & CardInstance.flagMoving) != 0 { movingOther.append(card) } else { stationary.append(card) }
+                var passthrough = card
+                if (card.flags & (CardInstance.flagStackEdge | CardInstance.flagUnderStackFace)) != 0 {
+                    let pile = Int(card.stackIndex)
+                    if let sv = slotVisuals[pile] {
+                        passthrough.center += SIMD2(sv.x.value - sv.target.center.x, sv.y.value - sv.target.center.y)
+                    } else if let ref = visuals.values.first(where: { $0.reflowing && scene.cardPiles[$0.target.cardID] == pile }) {
+                        passthrough.center += SIMD2(ref.x.value - ref.target.center.x, ref.y.value - ref.target.center.y)
+                    }
+                }
+                if (passthrough.flags & CardInstance.flagMoving) != 0 { movingOther.append(passthrough) } else { stationary.append(passthrough) }
                 continue
             }
             var out = card
@@ -1250,7 +1508,10 @@ final class CardMotionEngine {
                 // (flightHold, 0.70 s), which is after the card has visually landed.
                 // Lighting must not stay in the moving state for that tail: once the card
                 // has reached its slot and is not held or flipping, it is at rest.
-                inMotion = v.held || v.flipping || travel > 0.05
+                // During a pre-flight settleOffsets hold, keep the card in the moving pass so
+                // it never flashes behind stationary piles before its spring launches.
+                let isPendingFlight = scene.pendingFlightCardIDs.contains(card.cardID)
+                inMotion = v.held || v.flipping || isPendingFlight || (!v.reflowing && travel > 0.05)
             }
             if v.flipping {
                 // Mid-flip the covered-suit overlay would show on the wrong side.
@@ -1338,13 +1599,22 @@ final class CardMotionEngine {
         // scene y grows, and a flight offset moves a whole cascade together, so order by scene y
         // and fall back to scene order for cards that share a y (stacked piles).
         func pileOrder(_ a: Int32, _ b: Int32) -> Bool {
-            let ya = sceneCenter[a]?.y ?? 0
-            let yb = sceneCenter[b]?.y ?? 0
+            if let pa = scene.cardPiles[a], let pb = scene.cardPiles[b], pa == pb,
+               let ia = scene.cardPileIndices[a], let ib = scene.cardPileIndices[b], ia != ib {
+                return ia < ib
+            }
+            let ya = scene.cardRestingY[a] ?? sceneCenter[a]?.y ?? 0
+            let yb = scene.cardRestingY[b] ?? sceneCenter[b]?.y ?? 0
             if abs(ya - yb) > 0.5 { return ya < yb }
             return (rank[a] ?? 0) < (rank[b] ?? 0)
         }
         func restsStrictlyBelow(_ candidate: Int32, _ anchor: Int32) -> Bool {
-            guard let yc = sceneCenter[candidate]?.y, let ya = sceneCenter[anchor]?.y else { return false }
+            if let pa = scene.cardPiles[candidate], let pb = scene.cardPiles[anchor], pa == pb,
+               let ic = scene.cardPileIndices[candidate], let ia = scene.cardPileIndices[anchor] {
+                guard ic > ia else { return false }
+            }
+            guard let yc = scene.cardRestingY[candidate] ?? sceneCenter[candidate]?.y,
+                  let ya = scene.cardRestingY[anchor] ?? sceneCenter[anchor]?.y else { return false }
             return yc > ya + 0.5
         }
         func inMovingPass(_ card: CardInstance) -> Bool {
