@@ -48,6 +48,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             GameWindows.removeTabCommands(from: menu)
         }
         DiagnosticsService.shared.startMonitoring()
+        Task { @MainActor in
+            await AppRuntime.model.updateChecker?.checkAutomatically()
+        }
         IntentDependencies.register(AppRuntime.model)
         let language = AppRuntime.model.catalogLanguage
         Task { await SolitaireSpotlightIndexer.indexAllGames(language: language) }
@@ -87,6 +90,10 @@ struct ContentView: View {
         GameSplitView(model: model)
             .frame(minWidth: 960, minHeight: 640)
             .background { GameWindowBridge() }
+            .overlay(alignment: .top) {
+                UpdateNoticeBanner(model: model)
+                    .animation(.snappy, value: model.updateChecker?.notice)
+            }
             .onAppear { SidebarSearchFocus.install() }
             .sheet(isPresented: $model.showStats) {
                 StatsSheet(model: model)
@@ -104,6 +111,14 @@ struct ContentView: View {
             }
             .sheet(isPresented: $model.showSolvableSearch) {
                 SolvableSearchSheet(model: model)
+            }
+            .sheet(isPresented: Binding(
+                get: { model.updateCheckResult != nil },
+                set: { if !$0 { model.updateCheckResult = nil } }
+            )) {
+                if let outcome = model.updateCheckResult {
+                    UpdateCheckResultSheet(model: model, outcome: outcome)
+                }
             }
             .confirmationDialog(
                 model.text("solver.interrupt.title"),
@@ -201,6 +216,13 @@ struct GameCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .appInfo) {
             Button(model.text("about.menu")) { model.showAbout = true }
+        }
+        CommandGroup(after: .appInfo) {
+            // Direct-download builds only. Mac App Store builds update through the App Store.
+            if model.updateChecksSupported {
+                Button(model.text("update.menu")) { model.checkForUpdatesFromMenu() }
+                    .disabled(model.updateChecker?.isChecking ?? false)
+            }
         }
         CommandGroup(replacing: .newItem) {
             Button(model.text("toolbar.newDeal")) { GameWindowActions.newDealOrShow(model: model) }

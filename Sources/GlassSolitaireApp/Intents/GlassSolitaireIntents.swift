@@ -130,7 +130,7 @@ struct NewDealIntent: AppIntent {
     }
 }
 
-/// "Paciência de bruxo": plays one move described in English or Brazilian Portuguese.
+/// Glass Solitaire voice play: plays one move described in English or Brazilian Portuguese.
 struct PlayMoveByVoiceIntent: AppIntent {
     static let title: LocalizedStringResource = "Play a Move"
     static let description = IntentDescription("Plays a move you describe, such as “seven of hearts onto eight of spades” or “sete de copas sobre o oito de espadas”.")

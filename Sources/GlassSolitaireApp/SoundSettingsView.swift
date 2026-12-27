@@ -115,6 +115,20 @@ struct GeneralSettingsTab: View {
             Section(model.text("settings.play")) {
                 HintModePicker(model: model)
             }
+            if model.updateChecksSupported {
+                Section(model.text("update.settings.section")) {
+                    Toggle(model.text("update.settings.automatic"), isOn: Binding(
+                        get: { model.profile.automaticUpdateChecksEnabled },
+                        set: { on in MainActor.assumeIsolated { model.setAutomaticUpdateChecks(on) } }
+                    ))
+                    .toggleStyle(.switch)
+                    .accessibilityIdentifier("settings.automaticUpdateChecks")
+                    Text(model.text("update.settings.help"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .formStyle(.grouped)
     }
@@ -127,6 +141,41 @@ struct DataSettingsTab: View {
 
     var body: some View {
         Form {
+            Section(model.text("settings.data.solverDeals.section")) {
+                Text(model.text("settings.data.solverDeals.caption"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                LabeledContent(model.text("settings.data.solverDeals.saved")) {
+                    Text(model.solverDealCountText())
+                        .monospacedDigit()
+                        .accessibilityIdentifier("settings.data.solverDeals.count")
+                }
+                HStack {
+                    Button(model.text("settings.data.solverDeals.export")) {
+                        model.presentSolverDealExportPanel()
+                    }
+                    .accessibilityIdentifier("settings.data.solverDeals.export")
+                    Button(model.text("settings.data.solverDeals.import")) {
+                        model.presentSolverDealImportPanel()
+                    }
+                    .accessibilityIdentifier("settings.data.solverDeals.import")
+                }
+                if let summary = model.solverDealImportSummaryText() {
+                    Text(summary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settings.data.solverDeals.lastImport")
+                }
+                if let message = model.solverDealMessage {
+                    Text(message)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("settings.data.solverDeals.message")
+                }
+            }
             Section(model.text("settings.data.section")) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(model.text("settings.eraseLocalData.caption"))
@@ -141,6 +190,7 @@ struct DataSettingsTab: View {
             }
         }
         .formStyle(.grouped)
+        .onAppear { model.refreshSolverDealSummary() }
         .alert(
             model.text("settings.eraseLocalData.title"),
             isPresented: $confirmsEraseLocalData

@@ -88,8 +88,8 @@ struct BrandAndLocalizationRegressionTests {
             #expect(table["whatsNew.shortcuts.body"]?.isEmpty == false)
             #expect(table["whatsNew.fpshud.title"]?.isEmpty == false)
             #expect(table["whatsNew.fpshud.body"]?.isEmpty == false)
-            // Since v1.1.1 the Data tab item (key whatsNew.fpshud) carries the ⌘, shortcut.
-            #expect(table["whatsNew.fpshud.body"]?.contains("⌘,") == true)
+            // Since v1.1.2 the What's New items describe the solver choice and shared solver deals.
+            #expect(table["whatsNew.storage.body"]?.contains("SQLite") == true)
             #expect(table["whatsNew.storage.body"]?.isEmpty == false)
             for key in ["whatsNew.look.body", "whatsNew.shortcuts.body", "whatsNew.fpshud.body", "whatsNew.storage.body", "whatsNew.polish.body"] {
                 let value = table[key] ?? ""

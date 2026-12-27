@@ -82,6 +82,10 @@ The winnability solver in `GlassSolitaireEngine` was written from scratch in Swi
 - Luc Longpré and Pierre McKenzie, *"The complexity of Solitaire"*, Theoretical Computer Science (2009).
 - Guided multi-phase weighted best-first & beam search inspiration from oXyFlow.Solitaire PR #250 by beoArcha (no code copied).
 
+## System Libraries
+
+- Solver-deal export and import use **SQLite**, the public-domain database library included with macOS (libsqlite3). SQLite is dedicated to the public domain by its authors: https://www.sqlite.org/copyright.html
+
 ## Apple Frameworks & Documentation
 
 Built natively with Apple Swift 6, SwiftUI, AppKit, Metal 3 (including Metal Ray Tracing), AVFoundation, and CoreGraphics, following Apple Human Interface Guidelines.

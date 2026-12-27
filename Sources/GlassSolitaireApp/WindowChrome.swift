@@ -284,6 +284,9 @@ enum GameWindowChrome {
         let center = NotificationCenter.default
         let names: [Notification.Name] = [
             NSWindow.didBecomeKeyNotification,
+            NSWindow.didResignKeyNotification,
+            NSWindow.didBecomeMainNotification,
+            NSWindow.didResignMainNotification,
             NSWindow.didResizeNotification,
             NSWindow.didEndLiveResizeNotification,
             NSWindow.willEnterFullScreenNotification,
@@ -295,6 +298,13 @@ enum GameWindowChrome {
             center.addObserver(forName: name, object: window, queue: .main) { [weak window] _ in
                 MainActor.assumeIsolated {
                     guard let window else { return }
+                    // Losing or regaining key/main makes AppKit redraw the title bar after the
+                    // notification, which can bring the translucent title-bar strip back.
+                    // Reapply now and again on later passes, so the redraw cannot leave it stuck.
+                    if focusNotifications.contains(name) {
+                        scheduleFocusReapply(to: window)
+                        return
+                    }
                     apply(to: window)
                     // Leaving fullscreen finishes its title-bar layout after this notification.
                     if name == NSWindow.didExitFullScreenNotification {
@@ -313,6 +323,48 @@ enum GameWindowChrome {
 
     static func sync(window: NSWindow) {
         apply(to: window)
+    }
+
+    /// Key and main changes, in both directions. AppKit redraws the title bar around each of them.
+    static let focusNotifications: Set<Notification.Name> = [
+        NSWindow.didBecomeKeyNotification,
+        NSWindow.didResignKeyNotification,
+        NSWindow.didBecomeMainNotification,
+        NSWindow.didResignMainNotification
+    ]
+
+    /// Delayed passes after a focus change, in seconds. The next run-loop pass is scheduled too.
+    static let focusReapplyDelays: [TimeInterval] = [0.05, 0.15, 0.35]
+
+    private static var focusScheduleKey: UInt8 = 0
+
+    /// Generation of the latest focus reapply schedule for one window. A newer focus change
+    /// bumps it, so passes left over from the previous change do nothing.
+    private final class FocusReapplySchedule {
+        var generation: UInt64 = 0
+    }
+
+    private static func scheduleFocusReapply(to window: NSWindow) {
+        let schedule: FocusReapplySchedule
+        if let existing = objc_getAssociatedObject(window, &focusScheduleKey) as? FocusReapplySchedule {
+            schedule = existing
+        } else {
+            schedule = FocusReapplySchedule()
+            objc_setAssociatedObject(window, &focusScheduleKey, schedule, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        }
+        schedule.generation &+= 1
+        let generation = schedule.generation
+        apply(to: window)
+        DispatchQueue.main.async { [weak window, weak schedule] in
+            guard let window, let schedule, schedule.generation == generation else { return }
+            apply(to: window)
+        }
+        for delay in focusReapplyDelays {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak window, weak schedule] in
+                guard let window, let schedule, schedule.generation == generation else { return }
+                apply(to: window)
+            }
+        }
     }
 
     static func apply(to window: NSWindow) {

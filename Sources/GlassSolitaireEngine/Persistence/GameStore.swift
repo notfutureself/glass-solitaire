@@ -168,7 +168,7 @@ public struct GameStore: Sendable {
             Self.profileFileName, Self.invalidProfileFileName,
             Self.sessionFileName, Self.invalidSessionFileName,
             Self.previousSessionFileName, Self.localSolvableDealsFolderName
-        ] + Self.customBackgroundFileNames
+        ] + SolverDealDatabase.sidecarNames() + Self.customBackgroundFileNames
         for name in names {
             let url = directory.appendingPathComponent(name)
             if fileManager.fileExists(atPath: url.path) {

@@ -192,8 +192,8 @@ private struct SidebarGroupHeading: View {
 }
 
 /// Sidebar buttons at the regular control size, so the text outside the buttons stays readable.
-/// Each page has at most one prominent action (Surprise Me on Games, New Deal on Actions).
-/// Every other command is a lighter bordered button that still reads as a raised control.
+/// Clickable sidebar commands use the native blue Liquid Glass prominent style, so an enabled
+/// button does not look disabled next to the blue sidebar tabs. A disabled command still dims.
 extension View {
     @ViewBuilder
     func sidebarButtonChrome(prominent: Bool) -> some View {
@@ -383,6 +383,28 @@ private struct SolverPane: View {
                     .font(.caption)
                     .foregroundStyle(Color(nsColor: .secondaryLabelColor))
                     .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(model.text("solver.strategy"))
+                        .font(.callout)
+                        .foregroundStyle(Color(nsColor: .labelColor))
+                    Picker(model.text("solver.strategy"), selection: Binding(
+                        get: { model.solverStrategy },
+                        set: { value in MainActor.assumeIsolated { model.setSolverStrategy(value) } }
+                    )) {
+                        Text(model.text("solver.strategy.automatic")).tag(SolverStrategy.automatic)
+                        Text(model.text("solver.strategy.exact")).tag(SolverStrategy.exact)
+                        Text(model.text("solver.strategy.heuristic")).tag(SolverStrategy.heuristic)
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .accessibilityIdentifier("sidebar.solver.strategy")
+                    Text(model.text(model.solverStrategyNoteKey()))
+                        .font(.caption)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("sidebar.solver.strategyNote")
+                }
+                .background(FrameMarker(name: "sidebar.solver.strategy"))
                 if model.solverRunning {
                     Text(model.solverProgressText())
                         .font(.callout.monospacedDigit())
@@ -459,11 +481,14 @@ private struct SolverPane: View {
             TextCommand(title: model.text("solvable.find"), marker: "sidebar.solvable.search") {
                 model.showSolvableSearch = true
             }
-            Text(solvableInlineStatus)
-                .font(.callout)
-                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                .fixedSize(horizontal: false, vertical: true)
-                .background(FrameMarker(name: "sidebar.solvable.status"))
+            HStack(alignment: .center, spacing: 6) {
+                SolvableSearchIndicator(model: model)
+                Text(solvableInlineStatus)
+                    .font(.callout)
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .background(FrameMarker(name: "sidebar.solvable.status"))
         }
     }
 
@@ -472,6 +497,73 @@ private struct SolverPane: View {
             return status
         }
         return StringCatalog.format("solvable.count", model.catalogLanguage, model.mergedSolvableDeals.count)
+    }
+}
+
+
+/// Compact indicator beside the solvable-deal status line.
+/// Searching shuffles three small glass blocks. A newly found deal gives a short sparkle.
+/// A finished search shows a seal when it found deals, or a quiet cloud when it found none.
+private struct SolvableSearchIndicator: View {
+    @Bindable var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulse = false
+    @State private var sparkle = false
+
+    var body: some View {
+        let state = model.solvableSearchIndicatorState
+        Group {
+            switch state {
+            case .idle, .cancelled:
+                EmptyView()
+            case .searching:
+                HStack(alignment: .center, spacing: 2) {
+                    ForEach(0..<3, id: \.self) { index in
+                        RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                            .fill(Color.accentColor.opacity(0.85))
+                            .frame(width: 4, height: 11)
+                            // Scale from the center so every pulse stays symmetric on the caption line.
+                            .scaleEffect(x: 1, y: pulse && !reduceMotion ? (index == 1 ? 1.28 : 0.72) : 1, anchor: .center)
+                            .opacity(pulse || reduceMotion ? 1 : 0.55)
+                    }
+                }
+                .frame(width: 16, height: 16, alignment: .center)
+                .overlay {
+                    if sparkle {
+                        Image(systemName: "sparkle")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(Color(red: 0.95, green: 0.78, blue: 0.28))
+                            .offset(x: 10, y: -6)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulse)
+                .animation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.45), value: sparkle)
+            case .finishedFound:
+                Image(systemName: "checkmark.seal.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(Color.green)
+                    .symbolEffect(.bounce, value: reduceMotion ? 0 : 1)
+            case .finishedEmpty:
+                Image(systemName: "cloud.drizzle")
+                    .font(.system(size: 12, weight: .regular))
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+            }
+        }
+        .frame(width: state == .idle || state == .cancelled ? 0 : 16, height: 16, alignment: .center)
+        .accessibilityHidden(true)
+        .onAppear { pulse = state == .searching }
+        .onChange(of: state) { _, newState in
+            pulse = newState == .searching
+        }
+        .onChange(of: model.solvableSearchFound) { old, new in
+            guard model.solvableSearchRunning, new > old else { return }
+            sparkle = true
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(700))
+                sparkle = false
+            }
+        }
     }
 }
 
@@ -619,7 +711,7 @@ private struct DealStepControl: NSViewRepresentable {
     }
 }
 
-/// A current-game command. Secondary by default; New Deal is the one prominent action.
+/// A current-game command. Enabled commands use the blue prominent glass style.
 /// A command that cannot be used stays on screen and draws disabled.
 private struct TextCommand: View {
     var title: String
@@ -635,7 +727,7 @@ private struct TextCommand: View {
                 .lineLimit(3)
                 .frame(maxWidth: .infinity, alignment: .center)
         }
-        .sidebarButtonChrome(prominent: prominent)
+        .sidebarButtonChrome(prominent: true)
         .disabled(!enabled)
         .help(title)
         .accessibilityLabel(title)

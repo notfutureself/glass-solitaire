@@ -14,8 +14,8 @@ import Testing
     #expect(StringCatalog.table(.ptBR)["about.sounds"]?.contains("Kenney") == true)
     #expect(StringCatalog.table(.en)["about.ai"]?.contains("Gael (Grok Bot)") == true)
     #expect(StringCatalog.table(.ptBR)["about.ai"]?.contains("Gael (Grok Bot)") == true)
-    #expect(StringCatalog.table(.en)["about.ai"]?.contains("grok-4.7") == false)
-    #expect(StringCatalog.table(.ptBR)["about.ai"]?.contains("grok-4.7") == false)
+    #expect(StringCatalog.table(.en)["about.ai"] == "This native app was built with Gael (Grok Bot). A person reviewed the work before each change was published. The code can still contain mistakes.")
+    #expect(StringCatalog.table(.ptBR)["about.ai"] == "Este aplicativo nativo foi construído com Gael (Grok Bot). Uma pessoa revisou o trabalho antes de cada mudança ser publicada. O código ainda pode conter erros.")
     #expect(GameStore.folderName == "Glass Solitaire")
 }
 

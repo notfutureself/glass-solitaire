@@ -66,8 +66,13 @@ public enum SolvableDealSearch {
 
     public typealias Prover = @Sendable (PlayableGame, SolverBudget, SolverControl) -> SolverResult
 
-    public static let solverProver: Prover = { game, budget, control in
-        WinnabilitySolver.solve(game: game, budget: budget, control: control)
+    public static let solverProver: Prover = prover(strategy: .exact)
+
+    /// A prover that uses the search the strategy resolves to for each game.
+    public static func prover(strategy: SolverStrategy) -> Prover {
+        { game, budget, control in
+            WinnabilitySolver.solve(game: game, strategy: strategy, budget: budget, control: control)
+        }
     }
 
     /// Continues from `existing.nextDeal` when that is ahead of `limits.startDeal`.

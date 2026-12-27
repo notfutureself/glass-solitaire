@@ -188,6 +188,13 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     public var automaticHints: Bool
     /// Background winnability check for games that finished inside the automatic budget.
     public var automaticSolver: Bool
+    /// Which search the solver uses. `.automatic` picks per game.
+    public var solverStrategy: SolverStrategy
+    /// Direct-download builds check GitHub Releases in the background at launch. On by default.
+    public var automaticUpdateChecksEnabled: Bool
+    /// The release version the player chose to skip with **Skip This Version**. nil when none.
+    /// Only automatic checks respect it; **Check for Updates…** still reports that version.
+    public var skippedUpdateVersion: String?
     /// Always `.overlap`. Kept so older saved profiles keep their key; a stored `"fade"` reads as overlap.
     /// Cascade fan spacing. Compact fits long Spider and Klondike columns; relaxed shows more of each card.
     public var cardSpacing: CardSpacing
@@ -241,6 +248,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         soundSettings: SoundSettings = SoundSettings(),
         automaticHints: Bool = true,
         automaticSolver: Bool = false,
+        solverStrategy: SolverStrategy = .automatic,
+        automaticUpdateChecksEnabled: Bool = true,
+        skippedUpdateVersion: String? = nil,
         cardSpacing: CardSpacing = .relaxed,
         friscoGlow: FriscoGlowColor = .fogCity,
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
@@ -267,6 +277,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         self.soundSettings = soundSettings
         self.automaticHints = automaticHints
         self.automaticSolver = automaticSolver
+        self.solverStrategy = solverStrategy
+        self.automaticUpdateChecksEnabled = automaticUpdateChecksEnabled
+        self.skippedUpdateVersion = Self.cleanVersion(skippedUpdateVersion)
         self.cardSpacing = cardSpacing
         self.friscoGlow = friscoGlow
         self.friscoCustomGlowHex = FriscoGlowColor.normalizeHex(friscoCustomGlowHex)
@@ -302,6 +315,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case soundSettings
         case automaticHints
         case automaticSolver
+        case solverStrategy
+        case automaticUpdateChecksEnabled
+        case skippedUpdateVersion
         case cardMotion
         case cardMotionStyle
         case cardSpacing
@@ -338,6 +354,11 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         soundSettings = (try? container.decodeIfPresent(SoundSettings.self, forKey: .soundSettings)) ?? SoundSettings()
         automaticHints = try container.decodeIfPresent(Bool.self, forKey: .automaticHints) ?? true
         automaticSolver = try container.decodeIfPresent(Bool.self, forKey: .automaticSolver) ?? false
+        // Missing or unknown values read as Automatic, the default.
+        solverStrategy = ((try? container.decodeIfPresent(SolverStrategy.self, forKey: .solverStrategy)) ?? nil) ?? .automatic
+        // Profiles saved before update checks existed have no keys: checks on, nothing skipped.
+        automaticUpdateChecksEnabled = ((try? container.decodeIfPresent(Bool.self, forKey: .automaticUpdateChecksEnabled)) ?? nil) ?? true
+        skippedUpdateVersion = Self.cleanVersion((try? container.decodeIfPresent(String.self, forKey: .skippedUpdateVersion)) ?? nil)
         // Missing or unknown values fall back to the default spacing, Relaxed (Amplo).
         // A profile that saved a spacing keeps that choice.
         cardSpacing = (try? container.decodeIfPresent(CardSpacing.self, forKey: .cardSpacing)) ?? .relaxed
@@ -393,6 +414,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(soundSettings, forKey: .soundSettings)
         try container.encode(automaticHints, forKey: .automaticHints)
         try container.encode(automaticSolver, forKey: .automaticSolver)
+        try container.encode(solverStrategy, forKey: .solverStrategy)
+        try container.encode(automaticUpdateChecksEnabled, forKey: .automaticUpdateChecksEnabled)
+        try container.encodeIfPresent(skippedUpdateVersion, forKey: .skippedUpdateVersion)
         try container.encode(cardSpacing, forKey: .cardSpacing)
         try container.encode(friscoGlow, forKey: .friscoGlow)
         try container.encode(friscoCustomGlowHex, forKey: .friscoCustomGlowHex)
@@ -411,6 +435,12 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             try container.encode(favoriteTombstones, forKey: .favoriteTombstones)
         }
         try container.encodeIfPresent(lastFeltID, forKey: .lastFeltID)
+    }
+
+    /// A skipped version is kept only when it parses as a release version.
+    public static func cleanVersion(_ raw: String?) -> String? {
+        guard let raw, let version = ReleaseVersion(raw) else { return nil }
+        return version.description
     }
 
     public func isFavorite(_ gameID: String) -> Bool {
@@ -455,6 +485,9 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             || soundSettings != other.soundSettings
             || automaticHints != other.automaticHints
             || automaticSolver != other.automaticSolver
+            || solverStrategy != other.solverStrategy
+            || automaticUpdateChecksEnabled != other.automaticUpdateChecksEnabled
+            || skippedUpdateVersion != other.skippedUpdateVersion
             || cardSpacing != other.cardSpacing
             || friscoGlow != other.friscoGlow
             || friscoCustomGlowHex != other.friscoCustomGlowHex

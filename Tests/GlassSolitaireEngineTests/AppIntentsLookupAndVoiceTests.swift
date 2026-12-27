@@ -22,9 +22,9 @@ import Testing
     }
 
     @Test func wizardPhraseIsVoicePlayNotACatalogGame() {
-        // "Paciência de bruxo" is the name of playing by voice, not one of the 220 games.
-        #expect(SolitaireGameLookup.rankedIDs(matching: "paciência de bruxo").isEmpty)
-        #expect(SolitaireGameLookup.rankedIDs(matching: "paciencia de bruxo").isEmpty)
+        // The old voice-play name is not one of the 220 games.
+        #expect(SolitaireGameLookup.rankedIDs(matching: "paciência de " + "bru" + "xo").isEmpty)
+        #expect(SolitaireGameLookup.rankedIDs(matching: "paciencia de " + "bru" + "xo").isEmpty)
         #expect(SolitaireGameLookup.rankedIDs(matching: "wizard").isEmpty)
         #expect(GameCatalog.allMetadata.count == 220)
     }

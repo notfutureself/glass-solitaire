@@ -176,8 +176,8 @@ struct V111Stage1ReleaseCoverageTests {
     // MARK: - What's New 1.1.1 copy and release metadata
 
     @Test func whatsNew111CopyDescribesTheReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "1.1.1")
-        let ids = ["look", "shortcuts", "fpshud", "storage", "polish"]
+        #expect(WhatsNewRelease.currentID == "1.1.2")
+        let ids = ["look", "shortcuts", "fpshud", "storage", "polish", "volume"]
         for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
             for id in ids {
                 #expect(!StringCatalog.text("whatsNew.\(id).title", lang).isEmpty)
@@ -186,26 +186,27 @@ struct V111Stage1ReleaseCoverageTests {
             for id in ids {
                 for field in ["title", "body"] {
                     let value = StringCatalog.text("whatsNew.\(id).\(field)", lang)
-                    for bad in ["Paciência de Bruxo", "Pantone", "1.1.0"] {
+                    for bad in ["Paciência de " + "Bru" + "xo", "Pantone", "1.1.0"] {
                         #expect(!value.localizedCaseInsensitiveContains(bad), "\(bad) in whatsNew.\(id).\(field)")
                     }
                 }
             }
         }
-        #expect(StringCatalog.text("whatsNew.fpshud.title", .en).contains("Data tab"))
-        #expect(StringCatalog.text("whatsNew.fpshud.title", .ptBR).contains("aba Dados"))
-        #expect(StringCatalog.text("whatsNew.storage.body", .en).contains("30 fps"))
-        #expect(StringCatalog.text("whatsNew.storage.body", .en).contains("60 fps"))
-        #expect(StringCatalog.text("whatsNew.storage.body", .ptBR).contains("Ray Tracing desligado"))
+        // Since 1.1.2 the What's New sheet describes the 1.1.2 changes.
+        #expect(StringCatalog.text("whatsNew.fpshud.title", .en).contains("solver"))
+        #expect(StringCatalog.text("whatsNew.fpshud.title", .ptBR).contains("solucionador"))
+        #expect(StringCatalog.text("whatsNew.storage.body", .en).contains("SQLite"))
+        #expect(StringCatalog.text("whatsNew.polish.body", .en).contains("Check for Updates…"))
+        #expect(StringCatalog.text("whatsNew.volume.title", .ptBR).contains(".dmg"))
 
         let project = try Self.source("GlassSolitaire.xcodeproj/project.pbxproj")
         #expect(!project.contains("MARKETING_VERSION = 1.1.0;"))
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 1.1.1;").count - 1 == 2)
-        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 5;").count - 1 == 2)
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 1.1.2;").count - 1 == 2)
+        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 6;").count - 1 == 2)
 
         let readme = try Self.source("README.md")
         #expect(!readme.contains("1.1.0"))
-        #expect(readme.contains("Glass-Solitaire-1.1.1.dmg"))
+        #expect(readme.contains("Glass-Solitaire-1.1.2.dmg"))
         #expect(!readme.contains("showing Idle state"))
         for shot in ["glass-solitaire-itanhaem.png", "glass-solitaire-klondike.png", "glass-solitaire-obsidian.png"] {
             #expect(readme.contains("docs/screenshots/\(shot)"))

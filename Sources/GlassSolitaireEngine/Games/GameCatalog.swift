@@ -82,6 +82,18 @@ public struct PlayableGame: SolitaireGame, Sendable {
         return open(game)
     }
 
+    /// Opens the concrete ruleset once, then runs the heuristic search on that value.
+    func openedHeuristicSearch(
+        budget: SolverBudget,
+        control: SolverControl,
+        progress: (@Sendable (SolverProgress) -> Void)?
+    ) -> SolverResult {
+        func open<G: SolitaireGame>(_ concrete: G) -> SolverResult {
+            HeuristicSolver.search(concrete, budget: budget, control: control, progress: progress)
+        }
+        return open(game)
+    }
+
     public mutating func autoComplete() -> [Move] {
         game.autoComplete()
     }

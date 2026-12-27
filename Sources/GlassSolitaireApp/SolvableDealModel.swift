@@ -1,3 +1,25 @@
+
+/// What the small search indicator beside the solvable-deal status line should show.
+enum SolvableSearchIndicatorState: Equatable, Sendable {
+    case idle
+    case searching
+    case finishedFound
+    case finishedEmpty
+    case cancelled
+
+    static func resolve(
+        running: Bool,
+        finished: Bool,
+        cancelled: Bool,
+        foundDuringSearch: Int
+    ) -> SolvableSearchIndicatorState {
+        if running { return .searching }
+        guard finished else { return .idle }
+        if cancelled { return .cancelled }
+        return foundDuringSearch > 0 ? .finishedFound : .finishedEmpty
+    }
+}
+
 import Foundation
 import GlassSolitaireEngine
 
@@ -75,6 +97,7 @@ extension AppModel {
         }
         bundledSolvableDeals = bundled
         localSolvableDeals = local
+        seedSolverDealDatabase()
     }
 
     func requestNewSolvableDeal() {
@@ -124,10 +147,13 @@ extension AppModel {
         solvableSearchControl = control
         solvableSearchRunning = true
         solvableSearchStopped = false
+        solvableSearchCancelled = false
         solvableSearchFound = SolvableDealList.merged([bundled, local], gameID: gameID).deals.count
+        solvableSearchBaseline = solvableSearchFound
         solvableSearchDeal = local.nextDeal
         solvableSearchGameID = gameID
         let search = local
+        let strategy = profile.solverStrategy
         solvableSearchTask = Task { [weak self] in
             let outcome = await Task.detached(priority: .utility) {
                 SolvableDealSearch.run(
@@ -137,6 +163,7 @@ extension AppModel {
                     budget: SolvableDealSearch.generationBudget,
                     control: control,
                     known: known,
+                    prover: SolvableDealSearch.prover(strategy: strategy),
                     persist: { list in
                         try? SolvableDealStore.saveLocal(list, storeDirectory: storeDirectory)
                     },
@@ -170,6 +197,12 @@ extension AppModel {
                 gameID: progress.gameID,
                 storeDirectory: store.directory
             )
+            recordSolvableDeal(
+                gameID: progress.gameID,
+                dealNumber: progress.dealNumber,
+                routeLength: nil,
+                strategy: profile.solverStrategy
+            )
         }
         solvableSearchFound = knownSolvableCount(for: progress.gameID)
     }
@@ -178,8 +211,20 @@ extension AppModel {
         localSolvableDeals[gameID] = outcome.list
         solvableSearchRunning = false
         solvableSearchStopped = true
+        solvableSearchCancelled = outcome.cancelled
         solvableSearchFound = knownSolvableCount(for: gameID)
         solvableSearchControl = nil
         solvableSearchTask = nil
+    }
+}
+
+extension AppModel {
+    var solvableSearchIndicatorState: SolvableSearchIndicatorState {
+        SolvableSearchIndicatorState.resolve(
+            running: solvableSearchRunning,
+            finished: solvableSearchStopped,
+            cancelled: solvableSearchCancelled,
+            foundDuringSearch: max(0, solvableSearchFound - solvableSearchBaseline)
+        )
     }
 }

@@ -211,9 +211,10 @@ import GlassSolitaireEngine
     let redoBox = try #require(marker("sidebar.redo", fallback: model.text("toolbar.redo"), in: controls, window: window), Comment(rawValue: report))
     let action = try #require(buttonChromeSample(prominent: true, enabled: true))
     let chooser = try #require(buttonChromeSample(prominent: false, enabled: true))
-    // HIG pass: the one prominent action per page is glassProminent (accent).
+    // Since v1.1.2 every enabled sidebar command uses the blue glassProminent style,
+    // so a clickable button no longer looks disabled next to the blue sidebar tabs.
     #expect(action.blueShare > 0.5, Comment(rawValue: "action \(action) chooser \(chooser)"))
-    // Secondary commands are plain bordered buttons without an accent fill.
+    // The helper's plain bordered branch stays available and draws without an accent fill.
     #expect(chooser.blueShare < 0.2, Comment(rawValue: "action \(action) chooser \(chooser)"))
     #expect(chooser.chroma < 0.2, Comment(rawValue: "action \(action) chooser \(chooser)"))
     #expect(hintBox.frame.height >= 22, Comment(rawValue: "hint frame \(hintBox.frame)\n\(report)"))
@@ -300,7 +301,11 @@ private func switches(in window: NSWindow) -> [NSSwitch] {
     let sound = hostPanel(SoundSettingsTab(model: model), width: 560, height: 520)
     defer { sound.contentViewController = nil; sound.close() }
     for _ in 0..<4 { await nextMainTurn() }
-    let hintsSwitch = try #require(switches(in: general).last, Comment(rawValue: describe(probeControls(in: general))))
+    // Since v1.1.2 the General tab ends with the automatic update-check switch (direct-download builds),
+    // so the automatic hints switch is the one just before it, not the last switch.
+    let generalSwitches = switches(in: general)
+    let hintsIndex = model.updateChecksSupported ? generalSwitches.count - 2 : generalSwitches.count - 1
+    let hintsSwitch = try #require(hintsIndex >= 0 && hintsIndex < generalSwitches.count ? generalSwitches[hintsIndex] : nil, Comment(rawValue: describe(probeControls(in: general))))
     let soundSwitch = try #require(switches(in: sound).first, Comment(rawValue: describe(probeControls(in: sound))))
     #expect(soundSwitch.state == .on)
     #expect(hintsSwitch.state == .on)

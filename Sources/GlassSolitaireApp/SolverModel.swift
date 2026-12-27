@@ -43,6 +43,43 @@ extension AppModel {
         StringCatalog.format("solver.running", catalogLanguage, solverNodes)
     }
 
+    /// The search the player picked. Automatic resolves per game.
+    var solverStrategy: SolverStrategy {
+        profile.solverStrategy
+    }
+
+    /// The search that runs for the current game.
+    var resolvedSolverStrategy: SolverStrategy {
+        profile.solverStrategy.resolved(for: game.metadata.id)
+    }
+
+    func solverStrategyNoteKey() -> String {
+        switch profile.solverStrategy {
+        case .automatic: "solver.strategy.note.automatic"
+        case .exact: "solver.strategy.note.exact"
+        case .heuristic: "solver.strategy.note.heuristic"
+        }
+    }
+
+    func setSolverStrategy(_ strategy: SolverStrategy) {
+        guard profile.solverStrategy != strategy else { return }
+        profile.solverStrategy = strategy
+        persist()
+        // A running search used the previous choice. Stop it, and let the automatic
+        // check start again with the new one.
+        if solverRunning {
+            let manual = solverManual
+            cancelSolverSearch()
+            if manual {
+                beginSolver(budget: AutomaticSolverPolicy.manualBudget, manual: true)
+            } else {
+                scheduleAutomaticSolver()
+            }
+        } else {
+            scheduleAutomaticSolver()
+        }
+    }
+
     func setAutomaticSolver(_ enabled: Bool) {
         guard automaticSolverAvailable else { return }
         profile.automaticSolver = enabled
@@ -173,10 +210,12 @@ extension AppModel {
         solverRoute = []
         solverNodes = 0
         let snapshot = game
+        let strategy = profile.solverStrategy
         solverTask = Task { [weak self] in
             let handle = await SolverCoordinator.shared.start(
                 game: snapshot,
                 budget: budget,
+                strategy: strategy,
                 control: control,
                 progress: { progress in
                     let nodes = progress.nodes
@@ -231,6 +270,9 @@ extension AppModel {
         }
         solverVerdict = result.verdict
         solverRoute = result.verdict == .winnable ? result.route : []
+        if result.verdict == .winnable {
+            recordSolvedDeal(routeLength: result.route.count, strategy: profile.solverStrategy)
+        }
         if result.verdict == .winnable, !result.route.isEmpty {
             hintRoute = result.route
             hintRouteIndex = 0

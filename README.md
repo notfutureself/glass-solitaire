@@ -31,7 +31,7 @@
 
 Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
 
-1. Download `Glass-Solitaire-1.1.1.dmg`.
+1. Download `Glass-Solitaire-1.1.2.dmg`.
 2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
 3. Launch **Glass Solitaire** from Applications.
 
@@ -89,12 +89,12 @@ NOTARY_PROFILE="your-keychain-profile" \
 Build a drag-to-Applications `.dmg` installer:
 
 ```bash
-./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-1.1.1.dmg"
+./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-1.1.2.dmg"
 ```
 
 ### Profile & Data
 
-**Glass Solitaire 1.1.1** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
+**Glass Solitaire 1.1.2** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
 
 ---
 

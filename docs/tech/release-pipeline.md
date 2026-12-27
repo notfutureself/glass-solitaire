@@ -1,0 +1,53 @@
+# Release pipeline
+
+## App build
+
+`scripts/build-app.sh` builds the Release app with `xcodebuild`, scheme `GlassSolitaire`, arm64, signing disabled during the compile. It then signs explicitly.
+
+- If `CODESIGN_IDENTITY` is unset or `-`, the app is signed ad hoc.
+- If `CODESIGN_IDENTITY` is a Developer ID Application identity, the app and nested code are signed with the Hardened Runtime (`--options runtime`) and a secure timestamp.
+- Sandbox entitlements come from `Resources/GlassSolitaire.entitlements`.
+- If `NOTARY_KEYCHAIN_PROFILE` is also set, the script submits with `notarytool`, waits, and staples the ticket. The profile name is an environment value, never stored in the repo.
+
+## DMG
+
+`scripts/build-dmg.sh` builds the disk image with the app beside an Applications shortcut. It can sign the image with `CODESIGN_IDENTITY` and notarize it with `NOTARY_PROFILE` or `NOTARY_KEYCHAIN_PROFILE`.
+
+### Volume icon
+
+Since v1.1.2 the mounted volume uses a custom icon: the app icon on a light disk-image shape with a green `.dmg` badge at the bottom.
+
+- `scripts/make-dmg-volume-icon.swift` draws the 1024 px master with Core Graphics and Core Text from the app icon PNG, scales it to 16, 32, 64, 128, 256, 512, and 1024 px, and packs `.icns` with `iconutil`. Usage: `make-dmg-volume-icon <app-icon.png> <output.icns> [preview-directory]`.
+- `scripts/build-dmg.sh` sets `DEVELOPER_DIR` to `/Applications/Xcode.app/Contents/Developer` when it is unset. After the Finder layout (Finder deletes `.VolumeIcon.icns` if it is written earlier), it extracts the largest PNG from the bundled `AppIcon.icns` with `iconutil`, compiles and runs the generator, and writes `/Volumes/<volume>/.VolumeIcon.icns`.
+- It sets the custom-icon bit with `xcrun SetFile -a C` on the mounted volume root, and marks the icon file invisible with `SetFile -a V`. Without `SetFile`, `NSWorkspace.setIcon` is the fallback.
+- It then reads `com.apple.FinderInfo` with `xattr -px` and checks `kHasCustomIcon` (`0x0400`) in the Finder flags. If the bit is missing, the build fails.
+- The image is detached and converted to compressed UDZO.
+
+To check a finished `.dmg`, attach it read-only with `-nobrowse -mountpoint <dir>`, confirm `<dir>/.VolumeIcon.icns` exists, read `xattr -px com.apple.FinderInfo <dir>`, then detach.
+
+## Update check (DMG only)
+
+`Sources/GlassSolitaireEngine/Persistence/ReleaseUpdate.swift` holds the pure rules: `ReleaseVersion` (parses `v1.2.3` or `1.2.3`), `ReleaseUpdatePolicy.evaluate`, and `AppDistribution`. `Sources/GlassSolitaireApp/ReleaseUpdateChecker.swift` does the request and the UI.
+
+- On launch, `applicationDidFinishLaunching` starts a background `GET` to `https://api.github.com/repos/notfutureself/glass-solitaire/releases/latest` with `Accept: application/vnd.github+json` and `User-Agent: GlassSolitaire/<version>`. Automatic failures are silent. The check is skipped inside the test host unless a test injects a fetcher.
+- Drafts, pre-releases, and tags with a pre-release suffix are ignored. A notice appears only when the remote version is newer than `CFBundleShortVersionString`, automatic checks are on, and the version is not `skippedUpdateVersion`.
+- The notice is a non-modal banner at the top of the game window with **Download** / **Baixar** (opens the release page, only if it is an `https://github.com/notfutureself/glass-solitaire/` URL), **Skip This Version** / **Ignorar esta versão**, and **Later** / **Depois**.
+- **Check for Updates…** / **Verificar atualizações…** is in the Glass Solitaire application menu (`CommandGroup(after: .appInfo)`). It ignores the automatic toggle and the skipped version, and reports an available update, up to date, or could not reach GitHub. The result is a compact centered sheet (app icon, title, message, and Done, or Download and Later), not a left-aligned alert.
+- Settings > Appearance has an **Updates** section with **Check for updates automatically**, on by default.
+- DMG-only guard: `AppDistribution.detect` returns `.macAppStore` when the app is compiled with `APP_STORE`, when Info.plist has `GlassSolitaireDistribution` = `mac-app-store`, or when `Contents/_MASReceipt/receipt` exists. Store builds skip every check and omit the menu item and the Settings section. Current builds are direct-download `.dmg` builds and match none of these.
+- The sandbox allows outgoing connections through `com.apple.security.network.client` in `Resources/GlassSolitaire.entitlements`, used only by this check.
+
+## Pre-release audits
+
+After development, and before signing the release that goes out, run the full regression suite and four focused audits, one after another:
+
+1. Regression Test Coverage & Staleness Audit: compare current features, including on-screen rendering, with the regression tests.
+2. Licensing & Credits: third-party licenses, assets, and attribution.
+3. Textual & Terminology Consistency: names across the app, Help, and strings, including the full menu bar.
+4. UI / HIG review of windows, sidebars, Settings, Help, and the full menu bar.
+
+Give a Release build for a visual check before the full regression suite. Automated tests stay headless or offscreen unless a check needs the real screen.
+
+## Git
+
+Release branches are local until a push is approved. Existing tags are not moved. Commits use the repository noreply author and the co-author trailer for Gael (Grok Bot).

@@ -49,6 +49,7 @@ public actor SolverCoordinator {
     public func start(
         game: PlayableGame,
         budget: SolverBudget,
+        strategy: SolverStrategy = .exact,
         control: SolverControl,
         progress: @escaping @Sendable (SolverProgress) -> Void
     ) -> SolverHandle {
@@ -64,7 +65,7 @@ public actor SolverCoordinator {
             if control.isCancelled || Task.isCancelled {
                 return SolverResult.make(verdict: .undetermined, stop: .cancelled, route: [], nodes: 0, seconds: 0)
             }
-            return WinnabilitySolver.solve(game: game, budget: budget, control: control, progress: progress)
+            return WinnabilitySolver.solve(game: game, strategy: strategy, budget: budget, control: control, progress: progress)
         }
         tail = Task {
             _ = await task.value

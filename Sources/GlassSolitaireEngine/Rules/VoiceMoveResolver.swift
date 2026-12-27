@@ -62,7 +62,7 @@ public enum VoiceMoveResolution: Equatable, Sendable {
     case notUnderstood
 }
 
-/// "Paciência de bruxo": turns an English or Brazilian Portuguese command into one legal move.
+/// Glass Solitaire voice play: turns an English or Brazilian Portuguese command into one legal move.
 ///
 /// The resolver never invents a move. It reads the cards and piles named in the command, then keeps
 /// only the moves the engine already lists as legal for the current position.

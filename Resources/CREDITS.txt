@@ -160,6 +160,13 @@ Its design was informed by published solitaire solver research:
   https://github.com/beoArcha/oXyFlow.Solitaire/pull/250
 
 
+System libraries
+----------------
+Solver-deal export and import use SQLite, the public-domain database library
+included with macOS (libsqlite3). SQLite is dedicated to the public domain by
+its authors: https://www.sqlite.org/copyright.html
+
+
 Apple frameworks and documentation
 ----------------------------------
 Built natively with Apple Swift 6, SwiftUI, AppKit, Metal 3 (including Metal

@@ -1,0 +1,72 @@
+# Engine and solvers
+
+## Catalog
+
+`GameCatalog.allMetadata` is the union of `TableauVariant.allCases` and `GameCatalog.specialtyMetadata`.
+
+The catalog has 220 games: 173 tableau variants and 47 specialty games. `CatalogRegressionTests` checks that count and that every id is unique.
+
+`GameCatalog.make(id:dealNumber:)` builds a `PlayableGame` for one numbered deal.
+
+## Moves
+
+`MoveAction` covers transfers, stock deal or recycle, pair removal, single-card removal, and Accordion moves. A committed `Move` stores checkpoints before and after, so undo restores the position instead of replaying the action.
+
+Hints come from `HintEngine`. Autocomplete is on the game protocol and `PlayableGame`.
+
+## Numbered deals
+
+`SeededRNG` is xorshift64*. The deal number is the seed, so deal N is the same sequence on every machine and launch. This numbering is Glass Solitaire's own.
+
+`DealNumberLimits` accepts deal numbers from 0 through 999,999,999.
+
+## Winnability solver
+
+`WinnabilitySolver.solve(game:budget:control:progress:)` searches for a winning route.
+
+- It is a depth-first search with an explicit stack.
+- `SolverPosition.key(of:)` identifies a position. Move count, score, deal number, and undo history are left out.
+- Visited positions are not searched again.
+- `SolverVerdict`: `winnable`, `unwinnable`, `undetermined`.
+- `SolverStop`: `solved`, `exhausted`, `nodeBudget`, `timeBudget`, `memoryBudget`, `cancelled`.
+- `SolverControl.cancel()` stops a running search.
+
+A search that hits a budget returns `undetermined` rather than a guess.
+
+`AutomaticSolverPolicy` sets the budgets:
+
+| Use | Nodes | Seconds | Table entries |
+| --- | --- | --- | --- |
+| Automatic, between moves | 40,000 | 0.35 | 40,000 |
+| Manual sidebar check | 2,000,000 | 40 | 500,000 |
+
+Automatic mode is available for the favorite ids listed in `AutomaticSolverPolicy.measuredGameIDs`, and stays off until the player turns it on.
+
+## Solvable deals
+
+`SolvableDealSearch` walks numbered deals and keeps only those `WinnabilitySolver` proves winnable, with `generationBudget` of 400,000 nodes, 2.5 seconds, and 250,000 table entries. A deal the solver cannot prove is skipped.
+
+`SolvableDealGames.ids` lists the favorites that offer known-solvable deals: klondike, freecell, spider-1, spider-2, spider-4, yukon, russian-solitaire, tripeaks, pyramid, golf.
+
+`SolvableDealStore` reads bundled lists under `Resources/SolvableDeals` and lists grown on this Mac. `SolvableDealTool` is the command-line generator.
+
+Beside the solvable-deal status line in the Solver sidebar, `SolvableSearchIndicator` (`BrowserView.swift`) follows `SolvableSearchIndicatorState`: three small blocks pulse while a search runs, a gold sparkle flashes when the found count rises, a green `checkmark.seal.fill` marks a finished search that found deals, and a muted `cloud.drizzle` marks a finished search that found none. Idle and cancelled searches show nothing. The pulse stops when the search ends, and Reduce Motion keeps the icons still. The indicator sits in a fixed box centered on the status line (`HStack` alignment `.center`), and the three blocks scale vertically from their own center, so the pulse stays centered on the caption at every phase.
+
+## Solver strategy
+
+`SolverStrategy` in `Rules/SolverStrategy.swift` has three cases, stored in `profile.json` as `solverStrategy`:
+
+| Choice | Search that runs |
+| --- | --- |
+| `automatic` (default, and the value for a profile without the key or with an unknown value) | `heuristic` for `spider-4` (`SolverStrategy.wideGameIDs`), `exact` for every other game. |
+| `exact` | The depth-first `WinnabilitySolver` above. |
+| `heuristic` | `HeuristicSolver`, for any game. |
+
+`SolverStrategy.resolved(for:)` turns a choice into `exact` or `heuristic`. `WinnabilitySolver.solve(game:strategy:budget:control:progress:)` dispatches on it. `SolverCoordinator.start` and `SolvableDealSearch.prover(strategy:)` take the strategy, and the app passes `profile.solverStrategy` from `SolverModel.swift` and `SolvableDealModel.swift`. The existing `solve(game:budget:...)` stays the exact search.
+
+`HeuristicSolver` is a best-first search. Each open position gets a score: cards on foundations, cards still to clear (tableau, special piles, reserves, free cells), face-down cards, face-up cards in tableau, face-up cards buried above a face-down card, same-suit descending runs, breaks between face-up neighbors, empty columns, and stock size. The best score leaves first, and equal scores prefer the shallower position. At most 4,000 open positions are kept (`beamWidth`); the worst are dropped. Only open positions keep a game copy; parent links rebuild the route. Every win is replayed from the start with `apply` before it is reported.
+
+The heuristic search never returns `unwinnable`. When it finds no win, the verdict is `undetermined`, with the stop reason (`exhausted` when the open list runs dry).
+
+The sidebar Solver tab shows a menu `Picker` for the choice on every game, with a note under it for the selected choice (`solver.strategy.note.*`). Changing the choice while a search runs stops that search and starts it again with the new choice. About > Algorithms describes both searches and keeps the credit to the oXyFlow.Solitaire Spider solver.
+

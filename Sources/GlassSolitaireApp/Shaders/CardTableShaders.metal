@@ -1050,7 +1050,10 @@ static float rtVisibility(instance_acceleration_structure scene,
     const int kAORays = 2;
     for (int i = 0; i < kAORays; i++) {
         float ang = 2.0 + float(i) * 3.1415926;
-        float3 dir = normalize(float3(cos(ang) * 0.75, sin(ang) * 0.75, 0.66));
+        // Keep ambient-occlusion rays mostly vertical. The older sideways cone (0.75, 0.66)
+        // skimmed the sides of thick resting stacks and drew a dark hairline on the felt
+        // just outside the left edge, and along the top-left edge, only while ray tracing.
+        float3 dir = normalize(float3(cos(ang) * 0.35, sin(ang) * 0.35, 0.94));
         bool table = false;
         RTHit h = rtTrace(scene, infos, P + float3(0.0, 0.0, 0.15 * scale), dir, 0.05, 26.0 * scale, skip, table, instanceMask);
         if (h.hit && !table) {
@@ -1557,6 +1560,19 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 body += emissiveBloom * (1.0 - body * 0.58);
 
                 if (ink > 0.002) {
+                    // v1.1.2: the v1.1.1 ramp still hardened partial coverage on thin court linework
+                    // (the K, the inner frame, the sword, hair and beard), leaving a stair-stepped
+                    // bright fringe. Widen the ramp with the screen-space footprint of the ink so a
+                    // magnified stroke keeps its partial coverage instead of snapping to on or off.
+                    float inkFootprint = fwidth(ink);
+                    float inkAA = clamp(inkFootprint * 1.6, 0.12, 0.34);
+                    float gemMask = smoothstep(max(0.005, 0.10 - inkAA), min(0.88, 0.62 + inkAA), ink);
+                    // Thin strokes are almost all edge, so their alpha gradient flips from pixel to
+                    // pixel and the gem rim and specular sparkle along them. Calm both as the ink
+                    // footprint grows; broad filled areas keep the full Liquid Glass rim.
+                    float thinInk = smoothstep(0.05, 0.28, inkFootprint);
+                    float rimCalm = mix(1.0, 0.22, thinInk);
+                    float specCalm = mix(1.0, 0.30, thinInk);
                     // Domed 3D Liquid Glass normal from 4-tap alpha gradient.
                     float2 gStep = float2(0.0042, 0.0030);
                     float aR = cardTextures.sample(cardSampler, clamp(fgUV + float2( gStep.x, 0.0), 0.0, 1.0), slice).a;
@@ -1579,8 +1595,8 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     float3 obsidianTransmitted = refractedSlab * float3(0.042, 0.052, 0.078);
                     float3 onyxGlass = mix(obsidianCore, obsidianTransmitted, 0.50);
                     float3 onyxLit = onyxGlass
-                        + mix(float3(1.0), mixPrism, 0.28) * (gemSpec * 1.40)
-                        + mix(pearlGlow, mixPrism, 0.36) * (tightRim * smoothstep(0.20, 0.65, ink) * 1.05 * amount * stackEnergy);
+                        + mix(float3(1.0), mixPrism, 0.28) * (gemSpec * 1.40 * specCalm)
+                        + mix(pearlGlow, mixPrism, 0.36) * (tightRim * smoothstep(0.20, 0.65, ink) * 1.05 * amount * stackEnergy * rimCalm);
 
                     // 2) 50% Translucent Luminous Ruby Liquid Glass (Hearts / Diamonds / Red Numbers):
                     //    True Beer-Lambert ruby glass: transmits 50% glowing red light, filters out G/B (zero pink!).
@@ -1589,8 +1605,8 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     float3 rubyGlass = mix(rubyCore, rubyTransmitted, 0.50);
                     float3 rubyLit = rubyGlass
                         + redGlow * (0.28 * amount * stackEnergy)
-                        + mix(float3(1.0), mixPrism, 0.20) * (gemSpec * 1.15)
-                        + mix(redGlow, mixPrism, 0.28) * (tightRim * 0.85 * amount);
+                        + mix(float3(1.0), mixPrism, 0.20) * (gemSpec * 1.15 * specCalm)
+                        + mix(redGlow, mixPrism, 0.28) * (tightRim * 0.85 * amount * rimCalm);
 
                     // 3) 50% Translucent Colored Liquid Glass for Court Artwork:
                     //    Rich jewel-toned translucent glass preserving deep ink contrast + luminous colored glow!
@@ -1599,8 +1615,8 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     float3 artGlass = mix(inkRGB * 0.78, artTransmitted, 0.50);
                     float3 artLit = artGlass
                         + artGlow * (0.16 * amount * stackEnergy)
-                        + mix(float3(1.0), mixPrism, 0.25) * (gemSpec * 1.05)
-                        + mix(artGlow, mixPrism, 0.30) * (tightRim * 0.68 * amount);
+                        + mix(float3(1.0), mixPrism, 0.25) * (gemSpec * 1.05 * specCalm)
+                        + mix(artGlow, mixPrism, 0.30) * (tightRim * 0.68 * amount * rimCalm);
 
                     float3 finalGem = mix(mix(artLit, onyxLit, darkInk), rubyLit, redInk);
                     // SF deck pips have built-in partial alpha (~0.55-0.75); normalize coverage with
@@ -1608,8 +1624,6 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     // filtered transmission instead of unfiltered bright card yellow washing out the hue!
                     // Preserve texture subpixel anti-aliasing with screen-space derivative width
                     // while keeping SF deck pips (~0.55-0.75 alpha) richly saturated.
-                    float inkAA = max(fwidth(ink) * 0.75, 0.06);
-                    float gemMask = smoothstep(max(0.01, 0.16 - inkAA), min(0.72, 0.56 + inkAA), ink);
                     if (renderOnTop) {
                         // Subtle smooth bevel contact line without harsh stepped fringing on thin strokes.
                         float raiseEdge = clamp(gemMask * (1.0 - gemMask) * 2.8, 0.0, 1.0) * smoothstep(0.08, 0.38, ink);
@@ -1792,7 +1806,11 @@ fragment float4 glassTableRayTraceFragment(FullscreenVaryings in [[stage_in]],
             strength = mix(0.0, 0.150, liftT) * (movingOnly ? (1.0 - coveredBelow) : mix(1.0, 0.45, coveredBelow));
         } else {
             // Resting glass: a faint rim hugging the card outline on the felt.
-            profile = (sd < 0.0) ? 0.0 : exp(-outside / 4.5);
+            // The felt ray tracing is stored at half resolution. A zero inside the card,
+            // blended with the rim just outside it, used to pull the felt pixel beside a
+            // thick stack down into a dark hairline once the cards were large (Full Screen).
+            // Carry the rim peak under the card instead; the card itself covers that area.
+            profile = (sd < 0.0) ? 1.0 : exp(-outside / 4.5);
             strength = 0.050;
         }
         float contrib = profile * strength * window * info.emitterWeight * lightMod;

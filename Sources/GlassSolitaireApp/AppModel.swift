@@ -169,6 +169,16 @@ enum CardMotionBoard {
 @Observable
 final class AppModel {
     let store: GameStore
+    /// Deals a solver proved winnable, in the local SQLite database.
+    @ObservationIgnored let solverDealDatabase: SolverDealDatabase
+    /// Saved solvable deals in the SQLite database, shown in Settings > Data.
+    var solverDealCount = 0
+    /// Result of the latest import, this session or the one stored in the database.
+    var lastSolverDealImport: ReconciliationSummary?
+    /// Last export or import error, shown in Settings > Data. nil when the last action worked.
+    var solverDealMessage: String?
+    /// GitHub Releases update check for direct-download builds. Created after the profile loads.
+    var updateChecker: ReleaseUpdateChecker?
     /// Preferences domain holding older builds' theme keys and other local app settings.
     @ObservationIgnored private let defaults: UserDefaults
     /// Older builds kept the felt in UserDefaults. Read once from the real app folder, or from
@@ -222,6 +232,8 @@ final class AppModel {
     var showWhatsNew = false
     /// The Find Solvable Deals sheet.
     var showSolvableSearch = false
+    /// Result of the manual Check for Updates… sheet. nil hides the sheet.
+    var updateCheckResult: UpdateCheckOutcome?
     var aboutTab: AboutTab = .credits
     var showRules = false
     var rulesTarget = "klondike"
@@ -308,6 +320,8 @@ final class AppModel {
     var solvableSearchMinutes = 5
     var solvableSearchRunning = false
     var solvableSearchStopped = false
+    var solvableSearchCancelled = false
+    var solvableSearchBaseline = 0
     var solvableSearchDeal = 1
     var solvableSearchFound = 0
     var solvableSearchGameID = ""
@@ -401,7 +415,9 @@ final class AppModel {
     init(
         storeDirectory: URL = GameStore.applicationSupportDirectory(),
         legacyStoreDirectories: [URL]? = nil,
-        defaults: UserDefaults? = nil
+        defaults: UserDefaults? = nil,
+        updateDistribution: AppDistribution? = nil,
+        updateFetch: UpdateFetcher? = nil
     ) {
         let usesAppFolder = storeDirectory.standardizedFileURL == GameStore.applicationSupportDirectory().standardizedFileURL
         self.defaults = defaults ?? .standard
@@ -414,6 +430,7 @@ final class AppModel {
         }
         let store = GameStore(directory: storeDirectory)
         self.store = store
+        self.solverDealDatabase = SolverDealDatabase(directory: storeDirectory)
         let library = AssetLibrary.discoverInstalled()
         self.library = library
         let classicDeckURL = ClassicDeck.locate()
@@ -544,6 +561,46 @@ final class AppModel {
         loadSolvableDeals()
         startClock()
         scheduleAutomaticSolver()
+        if let updateFetch {
+            let checker = ReleaseUpdateChecker(
+                model: self,
+                distribution: updateDistribution ?? AppDistribution.detect(),
+                fetch: updateFetch
+            )
+            checker.fetchIsInjectedForTests = true
+            updateChecker = checker
+        } else {
+            updateChecker = ReleaseUpdateChecker(
+                model: self,
+                distribution: updateDistribution ?? AppDistribution.detect()
+            )
+        }
+    }
+
+    // MARK: - Update checks (direct-download builds)
+
+    var updateChecksSupported: Bool { updateChecker?.isSupported ?? false }
+
+    func setAutomaticUpdateChecks(_ enabled: Bool) {
+        guard profile.automaticUpdateChecksEnabled != enabled else { return }
+        profile.automaticUpdateChecksEnabled = enabled
+        if !enabled { updateChecker?.dismissNotice() }
+        persist()
+    }
+
+    func setSkippedUpdateVersion(_ version: String?) {
+        profile.skippedUpdateVersion = PlayerProfile.cleanVersion(version)
+        persist()
+    }
+
+    /// Check for Updates in the Glass Solitaire menu.
+    func checkForUpdatesFromMenu() {
+        guard let updateChecker, updateChecker.isSupported, !updateChecker.isChecking else { return }
+        Task { @MainActor in
+            let outcome = await updateChecker.checkManually()
+            guard !WhatsNewRelease.isRunningTests else { return }
+            updateCheckResult = outcome
+        }
     }
 
     func noteGameWindow(_ window: NSWindow?) {
@@ -3478,7 +3535,11 @@ final class AppModel {
         clickTask?.cancel()
         clickTask = nil
 
+        solverDealDatabase.close()
         try? store.eraseAllLocalData(fileManager: .default)
+        solverDealCount = 0
+        lastSolverDealImport = nil
+        solverDealMessage = nil
         LegacyThemeDefaults.removeStoredTheme(from: defaults)
         defaults.removeObject(forKey: DiagnosticsService.enabledDefaultsKey)
         defaults.removeObject(forKey: WhatsNewRelease.defaultsKey)
