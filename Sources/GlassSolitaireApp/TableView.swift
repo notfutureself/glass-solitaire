@@ -779,6 +779,11 @@ struct TableCanvas: View {
         slots.reserveCapacity(geometry.slots.count)
         slotPileIndices.reserveCapacity(geometry.slots.count)
         let showAllSlotsForCascade = model.victoryCelebrationVisible
+        let isCathedrale = AppearanceID.isCathedraleCardset(model.profile.cardsetID)
+        // Cathédrale uses a crisp square stained-glass panel silhouette (1.5 pt base radius for
+        // silky AA & bevel normals); all other decks retain standard rounded card corners.
+        let deckCornerRadius: Float = isCathedrale ? Float(max(1.5, 1.5 * metrics.scale)) : Float(metrics.corner)
+
         for slot in geometry.slots {
             guard slot.rect.width > 0, slot.rect.height > 0,
                   piles.indices.contains(slot.pile),
@@ -790,7 +795,7 @@ struct TableCanvas: View {
             slots.append(SlotInstance(
                 center: SIMD2(Float(slot.rect.midX), Float(slot.rect.minY + metrics.height / 2)),
                 size: SIMD2(Float(slot.rect.width), Float(height)),
-                cornerRadius: Float(metrics.corner),
+                cornerRadius: deckCornerRadius,
                 lineWidth: Float((ring == nil ? 1.2 : 2.5) * metrics.scale),
                 fillAlpha: 0.16,
                 strokeAlpha: 0.38,
@@ -862,7 +867,7 @@ struct TableCanvas: View {
         let borderAlpha: Float = usesPaperBorder ? 0.28 : 0
         let cardScale = Float(metrics.scale)
         let cardSize = SIMD2<Float>(Float(metrics.width), Float(metrics.height))
-        let cornerRadius = Float(metrics.corner)
+        let cornerRadius = deckCornerRadius
         let ringWidthBase = Float(max(2, 3 * metrics.scale))
 
         var entries: [(z: Double, order: Int, instance: CardInstance)] = []

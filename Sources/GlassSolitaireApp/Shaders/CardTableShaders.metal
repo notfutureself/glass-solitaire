@@ -1625,11 +1625,11 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // refracted backdrop (stars, nebula, felt, and cards beneath) rather than painting over it.
                 float3 lightTint = mix(goldCore, goldWarm, 0.42);
                 float3 glassFilter = clamp(lgSaturateLinear(paneRGB, 1.28) * 1.48 + float3(0.05), 0.0, 1.0);
-                float3 filteredBackdrop = transmitted * glassFilter * 1.28;
-                float3 clearThrough = transmitted * 0.30;
+                float3 filteredBackdrop = transmitted * glassFilter * 1.48;
+                float3 clearThrough = transmitted * 0.35;
 
                 // Intrinsic jewel-toned glass body (semi-transparent) + Beer-Lambert filtered backdrop + clear frosted bleed.
-                float3 translucentPane = paneRGB * 0.56 + filteredBackdrop + clearThrough;
+                float3 translucentPane = paneRGB * 0.48 + filteredBackdrop + clearThrough;
                 // Keep corner index medallions crisp & high-contrast (light 16% frosted glass feel).
                 float3 crispMedallion = mix(paneRGB, paneRGB * 0.84 + transmitted * 0.20, 0.82);
                 // Blend by glassMask (lead stays 100% opaque) and medMask.
@@ -1643,9 +1643,9 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 // Luminous translucent outer stained-glass border reacting to Internal Light (front + back).
                 if (borderGlass > 0.001) {
                     float3 borderFilter = clamp(lightTint * 1.35 + float3(0.10), 0.0, 1.0);
-                    float3 borderLit = paneRGB * (0.24 + 0.92 * lightTint)
-                        + transmitted * borderFilter * 0.68
-                        + transmitted * 0.22
+                    float3 borderLit = paneRGB * (0.20 + 0.78 * lightTint)
+                        + transmitted * borderFilter * 0.78
+                        + transmitted * 0.26
                         + goldCore * (0.16 * emitStrength)
                         + goldWarm * (0.10 * specRim);
                     stained = mix(stained, borderLit, borderGlass * 0.92);
