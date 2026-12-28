@@ -13,7 +13,16 @@ Source: `Sources/GlassSolitaireEngine/Persistence/`.
 | `current-game.json` | The deal in progress. |
 | `current-game.invalid.json` | An unreadable current deal. |
 | `previous-game.json` | The deal left behind, so the player can return to it. |
+| `game-sessions.json` | In-progress deals kept per game id (`GameSessionsArchive`, version 1), so returning to a game resumes it even after other games were opened. Won boards are never stored. |
 | `solver-deals.sqlite` | Deals a solver proved winnable. SQLite may add `-wal` and `-shm` beside it. |
+
+## Per-game saved deals and won deals
+
+- `game-sessions.json` holds one `SavedSession` per game id. Every autosave writes the deal on the table under its game id, or removes that game when its deal is won. Switching to another game saves the current deal and restores the target game's saved deal when one exists; otherwise it deals a fresh deal.
+- Migration: when `game-sessions.json` does not exist yet, the archive is seeded from `current-game.json` and `previous-game.json` (won boards left out). `current-game.json` stays the deal shown at launch, so a won board still reopens on relaunch until the player leaves it.
+- A won deal parked for **Back** is not resumed: returning to it starts a fresh deal of that game.
+- `profile.json` gains `wonDealsByGameID`, a map from game id to the deal numbers already won in that game (missing in older profiles, decoded as empty). Wins, including auto-complete, record the deal number.
+- **New Deal** moves to the next deal number and skips numbers already won in that game (bounded scan of 512 candidates, then keeps the plain next number). **New Solvable Deal** walks the known solvable deals forward, wrapping once, and skips won ones; when every known solvable deal was won it falls back to the plain next solvable deal. Typing a deal number, the previous/next deal buttons, and **Restart Deal** still allow replaying a won deal.
 
 ## schemaVersion
 
@@ -25,7 +34,7 @@ Source: `Sources/GlassSolitaireEngine/Persistence/`.
 
 ## Erase Local Data
 
-`GameStore.eraseAllLocalData()` removes the profile, quarantined copies, current and previous deals, the custom table background, locally found solvable deals, and `solver-deals.sqlite` with its `-wal`, `-shm`, and `-journal` files. The app closes the SQLite connection first. Bundled resources are not touched.
+`GameStore.eraseAllLocalData()` removes the profile, quarantined copies, current and previous deals, the per-game saved deals, the custom table background, locally found solvable deals, and `solver-deals.sqlite` with its `-wal`, `-shm`, and `-journal` files. The app closes the SQLite connection first. Bundled resources are not touched.
 
 The command is **Erase Local Data…** on the **Data** tab of Settings (`DataSettingsTab` in `SoundSettingsView.swift`). Settings tabs are Appearance, Sound, Data, and Diagnostics.
 

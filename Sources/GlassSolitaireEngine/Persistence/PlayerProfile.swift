@@ -196,6 +196,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     public var stats: [String: GameStats]
     public var favorites: [String]
     public var dealNumbers: [String: Int]
+    /// Deal numbers already won in each game. New Deal and New Solvable Deal skip them.
+    public var wonDealsByGameID: [String: Set<Int>]
     public var language: AppLanguage
     /// `builtin` keeps the canvas cards. `classic` selects the bundled Classic deck.
     /// Any other value is a discovered cardset directory name.
@@ -267,6 +269,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         stats: [String: GameStats] = [:],
         favorites: [String] = [],
         dealNumbers: [String: Int] = [:],
+        wonDealsByGameID: [String: Set<Int>] = [:],
         language: AppLanguage = .system,
         cardsetID: String = AppearanceID.defaultCardset,
         tableID: String = AppearanceID.defaultTable,
@@ -298,6 +301,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         self.stats = stats
         self.favorites = favorites
         self.dealNumbers = dealNumbers
+        self.wonDealsByGameID = wonDealsByGameID
         self.language = language
         self.cardsetID = cardsetID
         self.tableID = tableID
@@ -338,6 +342,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case stats
         case favorites
         case dealNumbers
+        case wonDealsByGameID
         case language
         case cardsetID
         case tableID
@@ -377,6 +382,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         stats = try container.decodeIfPresent([String: GameStats].self, forKey: .stats) ?? [:]
         favorites = try container.decodeIfPresent([String].self, forKey: .favorites) ?? []
         dealNumbers = try container.decodeIfPresent([String: Int].self, forKey: .dealNumbers) ?? [:]
+        wonDealsByGameID = (try? container.decodeIfPresent([String: Set<Int>].self, forKey: .wonDealsByGameID)) ?? [:]
         language = try container.decodeIfPresent(AppLanguage.self, forKey: .language) ?? .system
         let rawCardset = try container.decodeIfPresent(String.self, forKey: .cardsetID) ?? AppearanceID.defaultCardset
         cardsetID = AppearanceID.migrateLegacyCardsetID(rawCardset)
@@ -441,6 +447,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(stats, forKey: .stats)
         try container.encode(favorites, forKey: .favorites)
         try container.encode(dealNumbers, forKey: .dealNumbers)
+        try container.encode(wonDealsByGameID, forKey: .wonDealsByGameID)
         try container.encode(language, forKey: .language)
         try container.encode(cardsetID, forKey: .cardsetID)
         try container.encode(tableID, forKey: .tableID)
@@ -534,6 +541,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             || automaticAutoComplete != other.automaticAutoComplete
             || customTableBackground != other.customTableBackground
             || dealNumbers != other.dealNumbers
+            || wonDealsByGameID != other.wonDealsByGameID
             || lastFeltID != other.lastFeltID
     }
 
@@ -594,6 +602,17 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
 
     public func dealNumber(for gameID: String) -> Int {
         DealNumberLimits.clamp(dealNumbers[gameID] ?? 1)
+    }
+
+    /// Deal numbers already won in this game.
+    public func wonDeals(for gameID: String) -> Set<Int> {
+        wonDealsByGameID[gameID] ?? []
+    }
+
+    /// Remembers that this deal was won, so New Deal and New Solvable Deal skip it later.
+    public mutating func noteWonDeal(_ number: Int, for gameID: String) {
+        guard DealNumberLimits.contains(number) else { return }
+        wonDealsByGameID[gameID, default: []].insert(number)
     }
 
     public mutating func noteDeal(_ number: Int, for gameID: String) {

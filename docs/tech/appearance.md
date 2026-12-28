@@ -26,6 +26,8 @@ Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSp
 
 `FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls while a Frisco or Cathédrale deck is selected (`AppearanceID.isLiquidGlassCardset(_:)`). Switching into Cathédrale sets Internal Light to Fog City and the table to Universe by default (keeping both freely changeable) and gives its cards and empty slots a crisp square stained-glass silhouette.
 
+The Cathédrale Rose Window card back uses a midnight indigo-slate field (`backFieldMidnight`) and deeper dusk border panes (`backBorderGlass`, `backBorderCorner`), so face-down cards are clearly darker than face-up cards. In `CardTableShaders.metal`, the outer stained-glass border of the side currently shown as the back (texture slice 52, including mid-flip) is drawn at `kCathedraleFaceDownBorderGlow` = 0.50 of the face-up border, in both the Classic and Ray Tracing paths.
+
 ## Tables
 
 `FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, Itanhaém, and Universe (deep black starry cosmos with subtle indigo-violet nebula depth, `patternKind == 7` in `CardTableShaders.metal`, working in both Classic and Ray Tracing modes). `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.

@@ -734,6 +734,13 @@ public enum CathedraleDeck {
 
     // MARK: - Stained-glass borders (front luminous border + back multi-color bordure)
 
+    /// Midnight indigo-slate glass behind the Rose Window on the card back, clearly darker than
+    /// the cobalt field so face-down cards recede behind the face-up cards stacked on them.
+    static let backFieldMidnight = RGB(0x070F2C)
+    /// Deepened outer border panes of the card back (still light enough to stay translucent glass).
+    static let backBorderGlass = RGB(0x6E6A86)
+    static let backBorderCorner = RGB(0x7C7690)
+
     /// Refined translucent stained-glass outer border around every front face.
     /// Painted in luminous pale cathedral glass so the Metal shader tints & glows it with the active Internal Light.
     static func addFrontStainedGlassBorder(_ art: inout CardArtwork) {
@@ -761,6 +768,20 @@ public enum CathedraleDeck {
             let tint = (k % 2 == 0) ? CathedralePalette.borderCorner : CathedralePalette.borderGlass
             art.panes.append(Pane(path: rect(o, i0 + CGFloat(k) * sh, t, sh), color: tint, kind: .pale, softEdge: true, seedSalt: UInt64(60 + k)))
             art.panes.append(Pane(path: rect(designWidth - o - t, i0 + CGFloat(k) * sh, t, sh), color: tint, kind: .pale, softEdge: true, seedSalt: UInt64(80 + k)))
+        }
+    }
+
+    /// Outer stained-glass border of the Rose Window card back: same geometry and lead cames as
+    /// the front border, painted in deeper dusk glass so face-down cards sit back visually.
+    static func addBackStainedGlassBorder(_ art: inout CardArtwork) {
+        var back = CardArtwork(isBack: true)
+        addFrontStainedGlassBorder(&back)
+        for var pane in back.panes {
+            let isCornerTint = abs(pane.color.r - CathedralePalette.borderCorner.r) < 0.001
+                && abs(pane.color.g - CathedralePalette.borderCorner.g) < 0.001
+                && abs(pane.color.b - CathedralePalette.borderCorner.b) < 0.001
+            pane.color = isCornerTint ? backBorderCorner : backBorderGlass
+            art.panes.append(pane)
         }
     }
 
@@ -1011,10 +1032,10 @@ public enum CathedraleDeck {
     static func buildRoseWindowBack() -> CardArtwork {
         var art = CardArtwork(isBack: true)
         let inner = outerLeadOffset + frontBorderThickness
-        art.panes.append(Pane(path: rect(inner, inner, designWidth - 2 * inner, designHeight - 2 * inner), color: CathedralePalette.cobaltNight))
+        art.panes.append(Pane(path: rect(inner, inner, designWidth - 2 * inner, designHeight - 2 * inner), color: backFieldMidnight))
         // Symmetric stained-glass outer border matching all front faces (same width, lead cames,
         // and Internal Light response so front & back read as one cohesive stained-glass slab).
-        addFrontStainedGlassBorder(&art)
+        addBackStainedGlassBorder(&art)
 
         let cx = designWidth / 2
         let cy = designHeight / 2

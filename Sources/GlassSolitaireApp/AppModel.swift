@@ -394,6 +394,8 @@ final class AppModel {
     private var lingerTask: Task<Void, Never>?
     /// The deal that was playing before the last game switch. Nil when there is nothing to return to.
     private(set) var parkedSession: SavedSession?
+    /// In-progress deals kept per game id, so returning to a game later resumes it.
+    @ObservationIgnored private(set) var savedSessionsByGameID: [String: SavedSession] = [:]
     /// The window that hosts the table. The clock pauses while this window is not key.
     @ObservationIgnored
     private weak var gameWindow: NSWindow?
@@ -560,6 +562,7 @@ final class AppModel {
         }
         dealField = String(restored.state.dealNumber)
         rulesTarget = restored.metadata.id
+        loadGameSessions(current: loadedSession, currentWon: restored.state.won)
         if let previous = try? store.loadPreviousSession(),
            previous.gameID != restored.metadata.id,
            GameCatalog.metadata(id: previous.gameID) != nil {
@@ -1595,7 +1598,8 @@ final class AppModel {
     func performNewDeal() {
         closeDeal()
         // At the top of the allowed range the same number is dealt again instead of overflowing.
-        let number = DealNumberLimits.adding(game.state.dealNumber, 1) ?? DealNumberLimits.clamp(game.state.dealNumber)
+        let candidate = DealNumberLimits.adding(game.state.dealNumber, 1) ?? DealNumberLimits.clamp(game.state.dealNumber)
+        let number = unwonDealNumber(startingAt: candidate, for: game.metadata.id)
         clearMotion()
         var next = game
         next.newDeal(number: number)
@@ -1710,13 +1714,20 @@ final class AppModel {
     }
 
     func performSelectGame(_ id: String) {
-        if parkedSession?.gameID == id {
+        if parkedSession?.gameID == id, parkedSession?.state.won != true {
             // Same path as Back, so an in-progress current deal is asked about first.
             returnToPreviousGame()
             return
         }
         parkCurrentDeal()
-        let number = profile.dealNumber(for: id)
+        rememberCurrentGameSession()
+        if let saved = savedSessionsByGameID[id], !saved.state.won,
+           var restored = GameCatalog.make(id: id, dealNumber: saved.state.dealNumber),
+           saved.apply(to: &restored), !restored.state.won {
+            restore(saved)
+            return
+        }
+        let number = unwonDealNumber(startingAt: profile.dealNumber(for: id), for: id)
         let next = Self.make(id: id, dealNumber: number)
         // The basis has to belong to the incoming game before `game` changes, otherwise the
         // first layout pass fits the new board with the previous game's height.
@@ -1746,8 +1757,23 @@ final class AppModel {
     func performReturnToPreviousGame() {
         guard canReturnToPreviousGame, let parked = parkedSession else { return }
         closeDeal()
+        rememberCurrentGameSession()
         parkedSession = nil
         try? store.clearPreviousSession()
+        if parked.state.won {
+            // A finished deal is not resumed: start a fresh, not-yet-won deal of that game.
+            let number = unwonDealNumber(startingAt: profile.dealNumber(for: parked.gameID), for: parked.gameID)
+            let next = Self.make(id: parked.gameID, dealNumber: number)
+            noteLayoutAnchor(for: next)
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                game = next
+            }
+            profile.noteDeal(number, for: parked.gameID)
+            beginFreshDeal()
+            return
+        }
         restore(parked)
     }
 
@@ -2572,6 +2598,10 @@ final class AppModel {
     private func recordLeftBehind(_ session: SavedSession) {
         var session = session
         SessionBookkeeping.recordIfNeeded(profile: &profile, session: &session, won: session.state.won)
+        if session.state.won {
+            profile.noteWonDeal(session.state.dealNumber, for: session.gameID)
+            savedSessionsByGameID.removeValue(forKey: session.gameID)
+        }
     }
 
     private func abandonIfNeeded() {
@@ -2595,6 +2625,8 @@ final class AppModel {
         var session = currentSession()
         SessionBookkeeping.recordIfNeeded(profile: &profile, session: &session, won: true)
         resultRecorded = session.resultRecorded
+        profile.noteWonDeal(game.state.dealNumber, for: game.metadata.id)
+        savedSessionsByGameID.removeValue(forKey: game.metadata.id)
         return !alreadyRecorded && resultRecorded
     }
 
@@ -3709,6 +3741,49 @@ final class AppModel {
         }
     }
 
+    /// Loads the per-game archive, migrating the single current and parked deals of earlier builds.
+    /// The deal on the table is the newest copy of its own game, so it wins over the archive.
+    private func loadGameSessions(current: SavedSession?, currentWon: Bool) {
+        if let loaded = try? store.loadGameSessions() {
+            savedSessionsByGameID = loaded
+        } else {
+            savedSessionsByGameID = store.migratedGameSessions()
+        }
+        let id = game.metadata.id
+        if currentWon {
+            savedSessionsByGameID.removeValue(forKey: id)
+        } else if let current, current.gameID == id, !current.state.won {
+            savedSessionsByGameID[id] = current
+        }
+        try? store.saveGameSessions(savedSessionsByGameID)
+    }
+
+    /// Stores the current deal under its game id, unless it is already won.
+    private func rememberCurrentGameSession() {
+        let id = game.metadata.id
+        if game.state.won {
+            savedSessionsByGameID.removeValue(forKey: id)
+        } else {
+            var session = currentSession()
+            session.resultRecorded = resultRecorded
+            savedSessionsByGameID[id] = session
+        }
+    }
+
+    /// First deal number at or after start that has not been won in this game.
+    /// Bounded: when every candidate checked was already won, the original number is kept.
+    func unwonDealNumber(startingAt start: Int, for gameID: String) -> Int {
+        let won = profile.wonDeals(for: gameID)
+        guard !won.isEmpty else { return start }
+        var candidate = start
+        for _ in 0..<512 {
+            if !won.contains(candidate) { return candidate }
+            guard let next = DealNumberLimits.adding(candidate, 1) else { break }
+            candidate = next
+        }
+        return start
+    }
+
     private func currentSession() -> SavedSession {
         SavedSession(game: game, elapsedSeconds: elapsed, resultRecorded: resultRecorded, undoCount: undoCount)
     }
@@ -3770,6 +3845,7 @@ final class AppModel {
         sounds.stopPlayback()
 
         parkedSession = nil
+        savedSessionsByGameID = [:]
         searchText = ""
         favoritesOnly = false
         selection = nil
@@ -3830,12 +3906,15 @@ final class AppModel {
         var session = currentSession()
         session.resultRecorded = resultRecorded
         let sessionSnapshot = session
+        rememberCurrentGameSession()
+        let sessionsSnapshot = savedSessionsByGameID
         let profileSnapshot = profile
         let store = store
         let gate = persistenceGate
         persistenceQueue.sync {
             guard gate.isCurrent(generation) else { return }
             try? store.saveSession(sessionSnapshot)
+            try? store.saveGameSessions(sessionsSnapshot)
             _ = try? store.saveProfile(profileSnapshot)
         }
     }
@@ -3854,12 +3933,15 @@ final class AppModel {
             var session = self.currentSession()
             session.resultRecorded = self.resultRecorded
             let sessionSnapshot = session
+            self.rememberCurrentGameSession()
+            let sessionsSnapshot = self.savedSessionsByGameID
             let profileSnapshot = self.profile
             let store = self.store
             let gate = self.persistenceGate
             self.persistenceQueue.async {
                 guard gate.isCurrent(generation) else { return }
                 try? store.saveSession(sessionSnapshot)
+                try? store.saveGameSessions(sessionsSnapshot)
                 _ = try? store.saveProfile(profileSnapshot)
             }
         }

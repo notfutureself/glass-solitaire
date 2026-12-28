@@ -118,9 +118,25 @@ extension AppModel {
 
     func performNewSolvableDeal() {
         guard solvableDealsAvailable else { return }
-        guard let number = SolvableDealStore.nextDeal(after: game.state.dealNumber, in: mergedSolvableDeals) else { return }
+        guard let number = nextUnwonSolvableDeal(after: game.state.dealNumber, for: game.metadata.id) else { return }
         dealField = String(number)
         performCommitDealField(number)
+    }
+
+    /// Next known solvable deal after current, skipping deals already won in this game.
+    /// When every known solvable deal was already won, falls back to the plain next solvable deal.
+    func nextUnwonSolvableDeal(after current: Int, for gameID: String) -> Int? {
+        let deals = knownSolvableDeals(for: gameID)
+        guard let first = SolvableDealStore.nextDeal(after: current, in: deals) else { return nil }
+        let won = profile.wonDeals(for: gameID)
+        guard !won.isEmpty else { return first }
+        let ordered = deals.sorted()
+        let startIndex = ordered.firstIndex(of: first) ?? 0
+        for offset in 0..<ordered.count {
+            let candidate = ordered[(startIndex + offset) % ordered.count]
+            if !won.contains(candidate) { return candidate }
+        }
+        return first
     }
 
     /// Opens the Find Solvable Deals sheet, bringing the game window back first if it was closed.

@@ -167,7 +167,7 @@ public struct GameStore: Sendable {
         let names = [
             Self.profileFileName, Self.invalidProfileFileName,
             Self.sessionFileName, Self.invalidSessionFileName,
-            Self.previousSessionFileName, Self.localSolvableDealsFolderName
+            Self.previousSessionFileName, Self.gameSessionsFileName, Self.localSolvableDealsFolderName
         ] + SolverDealDatabase.sidecarNames() + Self.customBackgroundFileNames
         for name in names {
             let url = directory.appendingPathComponent(name)
@@ -177,26 +177,26 @@ public struct GameStore: Sendable {
         }
     }
 
-    private func remove(_ fileName: String) throws {
+    func remove(_ fileName: String) throws {
         let url = directory.appendingPathComponent(fileName)
         if FileManager.default.fileExists(atPath: url.path) {
             try FileManager.default.removeItem(at: url)
         }
     }
 
-    private func write<T: Encodable>(_ value: T, to url: URL) throws {
+    func write<T: Encodable>(_ value: T, to url: URL) throws {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let data = try Self.encoder.encode(value)
         try data.write(to: url, options: .atomic)
     }
 
-    private static var encoder: JSONEncoder {
+    static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return encoder
     }
 
-    private static var decoder: JSONDecoder {
+    static var decoder: JSONDecoder {
         JSONDecoder()
     }
 }

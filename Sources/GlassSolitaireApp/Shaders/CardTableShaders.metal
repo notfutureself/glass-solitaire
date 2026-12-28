@@ -999,6 +999,9 @@ fragment float4 decoratorFragment(DecoratorVaryings in [[stage_in]],
 
 // MARK: Frisco Liquid Glass look + Metal ray tracing
 
+// Cathédrale: outer stained-glass border glow on face-down cards relative to face-up cards.
+constant float kCathedraleFaceDownBorderGlow = 0.50;
+
 struct GlassUniforms {
     float3 glowCore;        // linear RGB
     float rayTracing;       // 1 when the TLAS is bound and tracing is enabled
@@ -1641,13 +1644,18 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                     + lightTint * (0.068 * coreGlow + 0.036 * spreadGlow) * glassMask * (1.0 - medMask * 0.65) * emitStrength;
 
                 // Luminous translucent outer stained-glass border reacting to Internal Light (front + back).
+                // Face-down Rose Window backs keep the same border but glow at about half intensity,
+                // so face-down cards recede and face-up cards on top read as the foreground plane.
+                // slice is the side currently shown, so a 3D flip switches exactly when the side does.
                 if (borderGlass > 0.001) {
+                    float faceDownBorder = (slice == 52u) ? kCathedraleFaceDownBorderGlow : 1.0;
                     float3 borderFilter = clamp(lightTint * 1.35 + float3(0.10), 0.0, 1.0);
                     float3 borderLit = paneRGB * (0.20 + 0.78 * lightTint)
                         + transmitted * borderFilter * 0.78
                         + transmitted * 0.26
                         + goldCore * (0.16 * emitStrength)
                         + goldWarm * (0.10 * specRim);
+                    borderLit *= faceDownBorder;
                     stained = mix(stained, borderLit, borderGlass * 0.92);
                 }
 
