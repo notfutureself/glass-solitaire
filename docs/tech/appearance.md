@@ -24,7 +24,7 @@ Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSp
 
 `friscoRayTracing` turns Metal Ray Tracing on for Frisco decks when the GPU supports it (`supportsMetalRayTracing`). It is off by default.
 
-`FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls while a Frisco or Cathédrale deck is selected (`AppearanceID.isLiquidGlassCardset(_:)`). Switching into Cathédrale sets Internal Light to Golden Gate by default while keeping all other lights selectable.
+`FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls while a Frisco or Cathédrale deck is selected (`AppearanceID.isLiquidGlassCardset(_:)`). Switching into Cathédrale sets Internal Light to Golden Gate and the table to Universe by default while keeping both freely changeable afterward.
 
 ## Tables
 

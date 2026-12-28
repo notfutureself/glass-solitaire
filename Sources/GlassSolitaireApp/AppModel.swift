@@ -1189,10 +1189,13 @@ final class AppModel {
         }
         profile.cardsetID = id
         if switchingIntoCathedrale {
-            // Signature Internal Light for Cathédrale; user remains free to switch lights afterward.
+            // Signature pairing for Cathédrale: Golden Gate Internal Light + Universe table.
+            // Both remain freely changeable by the user afterward.
             profile.friscoGlow = .goldenGate
+            selectFelt(.universe)
+        } else {
+            persist()
         }
-        persist()
     }
 
     func setSoundEnabled(_ enabled: Bool) {

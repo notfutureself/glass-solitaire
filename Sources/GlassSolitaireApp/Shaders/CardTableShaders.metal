@@ -1600,45 +1600,55 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             bool fgOnTop = glass.foregroundOnTop > 0.5;
 
             if (isStainedGlass) {
-                // Cathédrale Gothic stained glass: full-bleed leaded colored glass panes with
-                // subtle Beer-Lambert backdrop transmission, balanced Internal Light backlighting
-                // (preserving deep ruby and Chartres cobalt saturation), and a luminous front
-                // outer stained-glass border reacting directly to the active Internal Light.
+                // Cathédrale Gothic stained glass: genuine translucent leaded stained glass.
+                // Dark lead cames stay 100% opaque metal; front corner medallions stay crisp high-contrast
+                // frosted ivory; colored stained-glass panes & outer border transmit and Beer-Lambert-filter
+                // the real-time refracted backdrop (stars, felt, and underlying cards in cascades).
                 float3 paneRGB = fg.rgb;
                 float paneLum = dot(paneRGB, float3(0.2126, 0.7152, 0.0722));
                 // 0 on opaque dark lead cames, 1 on translucent stained-glass panes.
-                float glassMask = smoothstep(0.012, 0.055, paneLum);
+                float glassMask = smoothstep(0.012, 0.052, paneLum);
 
-                // Subtle real-time refracted backdrop transmission through glass panes only.
-                float3 stained = paneRGB * (0.94 + 0.14 * transmitted * glassMask);
+                // Border and front-medallion masks (symmetric outer border on both front & Rose Window back).
+                float inBorderX = max(1.0 - smoothstep(0.068, 0.074, fgUV.x), smoothstep(0.926, 0.932, fgUV.x));
+                float inBorderY = max(1.0 - smoothstep(0.049, 0.054, fgUV.y), smoothstep(0.946, 0.951, fgUV.y));
+                float borderBand = max(inBorderX, inBorderY);
+                float medMask = 0.0;
+                if (slice != 52u) {
+                    float topLeftMed = (1.0 - smoothstep(0.210, 0.222, fgUV.x)) * (1.0 - smoothstep(0.252, 0.264, fgUV.y));
+                    float botRightMed = smoothstep(0.778, 0.790, fgUV.x) * smoothstep(0.736, 0.748, fgUV.y);
+                    medMask = max(topLeftMed, botRightMed);
+                }
+                float borderGlass = borderBand * glassMask * (1.0 - medMask);
 
-                // Gentle Internal Light backlight on inner panes (never washes out ruby/cobalt).
+                // Beer-Lambert stained-glass transmission: colored panes filter and transmit the
+                // refracted backdrop (stars, nebula, felt, and cards beneath) rather than painting over it.
                 float3 lightTint = mix(goldCore, goldWarm, 0.42);
-                float3 warmFactor = mix(float3(1.0), float3(0.86) + lightTint * 0.42, 0.34 * glassMask);
+                float3 glassFilter = clamp(lgSaturateLinear(paneRGB, 1.28) * 1.48 + float3(0.05), 0.0, 1.0);
+                float3 filteredBackdrop = transmitted * glassFilter * 1.28;
+                float3 clearThrough = transmitted * 0.30;
+
+                // Intrinsic jewel-toned glass body (semi-transparent) + Beer-Lambert filtered backdrop + clear frosted bleed.
+                float3 translucentPane = paneRGB * 0.56 + filteredBackdrop + clearThrough;
+                // Keep corner index medallions crisp & high-contrast (light 16% frosted glass feel).
+                float3 crispMedallion = mix(paneRGB, paneRGB * 0.84 + transmitted * 0.20, 0.82);
+                // Blend by glassMask (lead stays 100% opaque) and medMask.
+                float3 stained = mix(paneRGB, mix(translucentPane, crispMedallion, medMask), glassMask);
+
+                // Balanced Internal Light backlighting through the translucent panes (keeps ruby/cobalt vivid).
+                float3 warmFactor = mix(float3(1.0), float3(0.84) + lightTint * 0.46, 0.36 * glassMask * (1.0 - medMask * 0.75));
                 stained = stained * warmFactor
-                    + lightTint * (0.042 * coreGlow + 0.022 * spreadGlow) * glassMask * emitStrength;
+                    + lightTint * (0.068 * coreGlow + 0.036 * spreadGlow) * glassMask * (1.0 - medMask * 0.65) * emitStrength;
 
-                // Symmetric outer stained-glass border (o=18..72 on 1000x1395) glowing with Internal Light
-                // on BOTH front faces and the Rose Window back so flips & RT read as one cohesive glass slab.
-                {
-                    float inBorderX = max(1.0 - smoothstep(0.068, 0.074, fgUV.x), smoothstep(0.926, 0.932, fgUV.x));
-                    float inBorderY = max(1.0 - smoothstep(0.049, 0.054, fgUV.y), smoothstep(0.946, 0.951, fgUV.y));
-                    float borderBand = max(inBorderX, inBorderY);
-                    float medMask = 0.0;
-                    if (slice != 52u) {
-                        // Exclude top-left and bottom-right corner medallions on front faces so indices stay crisp ivory.
-                        float topLeftMed = (1.0 - smoothstep(0.210, 0.222, fgUV.x)) * (1.0 - smoothstep(0.252, 0.264, fgUV.y));
-                        float botRightMed = smoothstep(0.778, 0.790, fgUV.x) * smoothstep(0.736, 0.748, fgUV.y);
-                        medMask = max(topLeftMed, botRightMed);
-                    }
-                    float borderGlass = borderBand * glassMask * (1.0 - medMask);
-
-                    if (borderGlass > 0.001) {
-                        float3 borderLit = paneRGB * (0.36 + 1.38 * lightTint)
-                            + goldCore * (0.14 * emitStrength)
-                            + goldWarm * (0.08 * specRim);
-                        stained = mix(stained, borderLit, borderGlass * 0.88);
-                    }
+                // Luminous translucent outer stained-glass border reacting to Internal Light (front + back).
+                if (borderGlass > 0.001) {
+                    float3 borderFilter = clamp(lightTint * 1.35 + float3(0.10), 0.0, 1.0);
+                    float3 borderLit = paneRGB * (0.24 + 0.92 * lightTint)
+                        + transmitted * borderFilter * 0.68
+                        + transmitted * 0.22
+                        + goldCore * (0.16 * emitStrength)
+                        + goldWarm * (0.10 * specRim);
+                    stained = mix(stained, borderLit, borderGlass * 0.92);
                 }
 
                 // Crystal glass bevel specular + ray-traced shadows, reflections, and caustics.

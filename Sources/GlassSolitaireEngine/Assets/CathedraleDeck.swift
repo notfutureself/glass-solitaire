@@ -480,13 +480,11 @@ public enum CathedraleDeck {
     }
 
     static func placeUnit(_ unit: CGPath, cx: CGFloat, cy: CGFloat, w: CGFloat, h: CGFloat, flip: Bool = false) -> CGPath {
-        var t = CGAffineTransform(translationX: cx - w / 2, y: cy - h / 2).scaledBy(x: w, y: h)
+        var t = CGAffineTransform(translationX: cx, y: cy)
         if flip {
-            t = CGAffineTransform(translationX: cx, y: cy)
-                .rotated(by: .pi)
-                .translatedBy(x: -cx, y: -cy)
-                .concatenating(t)
+            t = t.rotated(by: .pi)
         }
+        t = t.scaledBy(x: w, y: h).translatedBy(x: -0.5, y: -0.5)
         return transformPath(unit, t)
     }
 

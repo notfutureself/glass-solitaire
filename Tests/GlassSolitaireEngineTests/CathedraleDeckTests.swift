@@ -62,3 +62,45 @@ import Testing
     #expect(clubsFour != nil)
 }
 
+@Test func cathedraleNumberCardsRenderPipsInBothUpperAndLowerHalves() {
+    let numberRanks: [Rank] = [.two, .three, .four, .five, .six, .seven, .eight, .nine, .ten]
+    let w = 172
+    let h = 240
+    for suit in Suit.allCases {
+        for rank in numberRanks {
+            let img = CathedraleDeck.makeFaceImage(suit: suit, rank: rank, width: w, height: h)
+            #expect(img != nil)
+            guard let img, let data = img.dataProvider?.data else { continue }
+            let bytes = CFDataGetBytePtr(data)!
+            let bpr = img.bytesPerRow
+            // Scan central pip field (x: 26%..74% of width, clear of medallions and border)
+            // in upper half (y: 20%..46%) and lower half (y: 54%..80%) for luminous gold pip pixels.
+            var upperGold = 0
+            var lowerGold = 0
+            let xMin = Int(Double(w) * 0.26)
+            let xMax = Int(Double(w) * 0.74)
+            for y in Int(Double(h) * 0.20)..<Int(Double(h) * 0.46) {
+                for x in xMin..<xMax {
+                    let off = y * bpr + x * 4
+                    // BGRA8 premultiplied
+                    let b = Int(bytes[off])
+                    let g = Int(bytes[off + 1])
+                    let r = Int(bytes[off + 2])
+                    if r > 180 && g > 130 && r - b > 60 { upperGold += 1 }
+                }
+            }
+            for y in Int(Double(h) * 0.54)..<Int(Double(h) * 0.80) {
+                for x in xMin..<xMax {
+                    let off = y * bpr + x * 4
+                    let b = Int(bytes[off])
+                    let g = Int(bytes[off + 1])
+                    let r = Int(bytes[off + 2])
+                    if r > 180 && g > 130 && r - b > 60 { lowerGold += 1 }
+                }
+            }
+            #expect(upperGold > 40, "Missing upper-half pips on \(rank) of \(suit) (count=\(upperGold))")
+            #expect(lowerGold > 40, "Missing lower-half pips on \(rank) of \(suit) (count=\(lowerGold))")
+        }
+    }
+}
+
