@@ -883,9 +883,10 @@ public enum CathedraleDeck {
         art.panes.append(Pane(path: bottomTrefoil, color: colors.fieldMid, layer: 1))
         art.panes.append(Pane(path: circle(cx, designHeight - 170, 14), color: colors.pipGold, kind: .goldGlass, layer: 1))
 
-        // Crisp readable pip layout for ranks 2..10, guaranteed clear of top-left and bottom-right medallions.
+        // Geometrically balanced pip layout for ranks 2..10 inside the Gothic lancet window
+        // (y = 325..1075, optical center 700), clear of corner medallions and trefoil finials.
         let layout = pipLayout(for: rank)
-        let pipSize: CGFloat = rank.rawValue >= 9 ? 148 : (rank.rawValue >= 7 ? 158 : 172)
+        let pipSize: CGFloat = rank.rawValue >= 9 ? 146 : (rank.rawValue >= 7 ? 156 : 168)
         for pip in layout {
             let path = suitPath(suit: suit, cx: pip.x, cy: pip.y, size: pipSize, flip: pip.flip)
             art.panes.append(Pane(path: path, color: colors.pipGold, kind: .goldGlass, layer: 1))
@@ -901,74 +902,76 @@ public enum CathedraleDeck {
 
     private static func pipLayout(for rank: Rank) -> [PipPlacement] {
         let cx: CGFloat = 500
-        let xl: CGFloat = 336
-        let xr: CGFloat = 664
-        let yTop: CGFloat = 332
-        let yBot: CGFloat = 1063
-        let yMid: CGFloat = 697.5
+        let xl: CGFloat = 342
+        let xr: CGFloat = 658
+        let yMid: CGFloat = 700
 
         switch rank {
         case .two:
             return [
-                PipPlacement(x: cx, y: 365, flip: false),
-                PipPlacement(x: cx, y: 1030, flip: true)
+                PipPlacement(x: cx, y: 380, flip: false),
+                PipPlacement(x: cx, y: 1020, flip: true)
             ]
         case .three:
             return [
-                PipPlacement(x: cx, y: 340, flip: false),
+                PipPlacement(x: cx, y: 350, flip: false),
                 PipPlacement(x: cx, y: yMid, flip: false),
-                PipPlacement(x: cx, y: 1055, flip: true)
+                PipPlacement(x: cx, y: 1050, flip: true)
             ]
         case .four:
             return [
-                PipPlacement(x: xl, y: yTop, flip: false),
-                PipPlacement(x: xr, y: yTop, flip: false),
-                PipPlacement(x: xl, y: yBot, flip: true),
-                PipPlacement(x: xr, y: yBot, flip: true)
+                PipPlacement(x: xl, y: 370, flip: false),
+                PipPlacement(x: xr, y: 370, flip: false),
+                PipPlacement(x: xl, y: 1030, flip: true),
+                PipPlacement(x: xr, y: 1030, flip: true)
             ]
         case .five:
             return [
-                PipPlacement(x: xl, y: yTop, flip: false),
-                PipPlacement(x: xr, y: yTop, flip: false),
+                PipPlacement(x: xl, y: 360, flip: false),
+                PipPlacement(x: xr, y: 360, flip: false),
                 PipPlacement(x: cx, y: yMid, flip: false),
-                PipPlacement(x: xl, y: yBot, flip: true),
-                PipPlacement(x: xr, y: yBot, flip: true)
+                PipPlacement(x: xl, y: 1040, flip: true),
+                PipPlacement(x: xr, y: 1040, flip: true)
             ]
         case .six:
             return [
-                PipPlacement(x: xl, y: yTop, flip: false),
-                PipPlacement(x: xr, y: yTop, flip: false),
+                PipPlacement(x: xl, y: 350, flip: false),
+                PipPlacement(x: xr, y: 350, flip: false),
                 PipPlacement(x: xl, y: yMid, flip: false),
                 PipPlacement(x: xr, y: yMid, flip: false),
-                PipPlacement(x: xl, y: yBot, flip: true),
-                PipPlacement(x: xr, y: yBot, flip: true)
+                PipPlacement(x: xl, y: 1050, flip: true),
+                PipPlacement(x: xr, y: 1050, flip: true)
             ]
         case .seven:
+            // Optically balanced 7-pip layout (center of mass = 698.6, eliminating the lower-half void):
+            // Row 1 (350) -> Row 2 center (560) -> Row 3 (775) -> Row 4 (1040).
             return [
-                PipPlacement(x: xl, y: yTop, flip: false),
-                PipPlacement(x: xr, y: yTop, flip: false),
-                PipPlacement(x: cx, y: 515, flip: false),
-                PipPlacement(x: xl, y: yMid, flip: false),
-                PipPlacement(x: xr, y: yMid, flip: false),
-                PipPlacement(x: xl, y: yBot, flip: true),
-                PipPlacement(x: xr, y: yBot, flip: true)
+                PipPlacement(x: xl, y: 350, flip: false),
+                PipPlacement(x: xr, y: 350, flip: false),
+                PipPlacement(x: cx, y: 560, flip: false),
+                PipPlacement(x: xl, y: 775, flip: false),
+                PipPlacement(x: xr, y: 775, flip: false),
+                PipPlacement(x: xl, y: 1040, flip: true),
+                PipPlacement(x: xr, y: 1040, flip: true)
             ]
         case .eight:
+            // Exact symmetric 180-unit vertical rhythm around y = 700.
             return [
-                PipPlacement(x: xl, y: yTop, flip: false),
-                PipPlacement(x: xr, y: yTop, flip: false),
-                PipPlacement(x: cx, y: 515, flip: false),
+                PipPlacement(x: xl, y: 340, flip: false),
+                PipPlacement(x: xr, y: 340, flip: false),
+                PipPlacement(x: cx, y: 520, flip: false),
                 PipPlacement(x: xl, y: yMid, flip: false),
                 PipPlacement(x: xr, y: yMid, flip: false),
                 PipPlacement(x: cx, y: 880, flip: true),
-                PipPlacement(x: xl, y: yBot, flip: true),
-                PipPlacement(x: xr, y: yBot, flip: true)
+                PipPlacement(x: xl, y: 1060, flip: true),
+                PipPlacement(x: xr, y: 1060, flip: true)
             ]
         case .nine:
-            let y1: CGFloat = 310
-            let y2: CGFloat = 568
-            let y3: CGFloat = 827
-            let y4: CGFloat = 1085
+            // Four evenly spaced side rows (step 250) + dead-center pip at y = 700.
+            let y1: CGFloat = 325
+            let y2: CGFloat = 575
+            let y3: CGFloat = 825
+            let y4: CGFloat = 1075
             return [
                 PipPlacement(x: xl, y: y1, flip: false),
                 PipPlacement(x: xr, y: y1, flip: false),
@@ -981,19 +984,20 @@ public enum CathedraleDeck {
                 PipPlacement(x: xr, y: y4, flip: true)
             ]
         case .ten:
-            let y1: CGFloat = 306
-            let y2: CGFloat = 564
-            let y3: CGFloat = 831
-            let y4: CGFloat = 1089
+            // Four evenly spaced side rows (step 250) + symmetric upper/lower center pips (450, 950).
+            let y1: CGFloat = 325
+            let y2: CGFloat = 575
+            let y3: CGFloat = 825
+            let y4: CGFloat = 1075
             return [
                 PipPlacement(x: xl, y: y1, flip: false),
                 PipPlacement(x: xr, y: y1, flip: false),
-                PipPlacement(x: cx, y: 435, flip: false),
+                PipPlacement(x: cx, y: 450, flip: false),
                 PipPlacement(x: xl, y: y2, flip: false),
                 PipPlacement(x: xr, y: y2, flip: false),
                 PipPlacement(x: xl, y: y3, flip: true),
                 PipPlacement(x: xr, y: y3, flip: true),
-                PipPlacement(x: cx, y: 960, flip: true),
+                PipPlacement(x: cx, y: 950, flip: true),
                 PipPlacement(x: xl, y: y4, flip: true),
                 PipPlacement(x: xr, y: y4, flip: true)
             ]

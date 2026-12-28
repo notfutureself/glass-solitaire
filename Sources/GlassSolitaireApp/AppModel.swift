@@ -1189,9 +1189,9 @@ final class AppModel {
         }
         profile.cardsetID = id
         if switchingIntoCathedrale {
-            // Signature pairing for Cathédrale: Golden Gate Internal Light + Universe table.
+            // Signature pairing for Cathédrale: Fog City Internal Light + Universe table.
             // Both remain freely changeable by the user afterward.
-            profile.friscoGlow = .goldenGate
+            profile.friscoGlow = .fogCity
             selectFelt(.universe)
         } else {
             persist()
