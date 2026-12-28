@@ -11,11 +11,11 @@ import GlassSolitaireEngine
 @MainActor
 @Suite struct MetallicBackgroundTests {
 
-    @Test func allSixMetallicCollectionsHaveDistinctPatternsAndValidSpecs() throws {
+    @Test func allSevenTableCollectionsHaveDistinctPatternsAndValidSpecs() throws {
         let themes = FeltTheme.allCases
-        #expect(themes.count == 6)
+        #expect(themes.count == 7)
         let patterns = Set(themes.map { $0.spec.pattern })
-        #expect(patterns.count == 6)
+        #expect(patterns.count == 7)
         for theme in themes {
             let s = theme.spec
             #expect(s.brushStrength > 0 && s.brushStrength <= 1)
@@ -96,6 +96,8 @@ import GlassSolitaireEngine
         #expect(obs.0 < 85 && obs.1 < 85 && obs.2 < 85, "Obsidian should stay dark titanium/graphite: (obs)")
         let ita = try #require(meanColors[.itanhaem])
         #expect(ita.0 > 45 && ita.2 > 60, "Itanhaem should blend warm coastal sunset & deep ocean blue: (ita)")
+        let uni = try #require(meanColors[.universe])
+        #expect(uni.0 < 35 && uni.1 < 35 && uni.2 < 48, "Universe should stay deep obsidian space-black: \(uni)")
     }
 
     @Test func sourcesContainNoColorTrademarkStrings() throws {

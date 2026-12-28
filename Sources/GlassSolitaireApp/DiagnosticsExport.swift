@@ -45,18 +45,19 @@ extension AppModel {
     /// transparently before opening the save panel.
     func exportDiagnostics(service: DiagnosticsService = .shared) {
         if !service.isEnabled && !service.hasLogFiles {
-            let alert = NSAlert()
-            alert.alertStyle = .informational
-            alert.messageText = text("diagnostics.offAlert.title")
-            alert.informativeText = text("diagnostics.offAlert.message")
-            alert.addButton(withTitle: text("diagnostics.offAlert.exportSnapshot"))
-            alert.addButton(withTitle: text("diagnostics.offAlert.openSettings"))
-            alert.addButton(withTitle: text("diagnostics.offAlert.cancel"))
-            let response = alert.runModal()
-            switch response {
-            case .alertFirstButtonReturn:
+            let choice = CenteredAlert.run(
+                title: text("diagnostics.offAlert.title"),
+                message: text("diagnostics.offAlert.message"),
+                buttons: [
+                    CenteredAlertButton(title: text("diagnostics.offAlert.exportSnapshot"), kind: .default),
+                    CenteredAlertButton(title: text("diagnostics.offAlert.openSettings")),
+                    CenteredAlertButton(title: text("diagnostics.offAlert.cancel"), kind: .cancel),
+                ]
+            )
+            switch choice {
+            case 0:
                 presentDiagnosticsSavePanel(service: service)
-            case .alertSecondButtonReturn:
+            case 1:
                 SettingsWindowOpener.open()
             default:
                 return
@@ -76,10 +77,10 @@ extension AppModel {
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
             if !self.writeDiagnosticsReport(to: url, service: service) {
-                let alert = NSAlert()
-                alert.alertStyle = .warning
-                alert.messageText = self.text("diagnostics.export.failed")
-                alert.runModal()
+                CenteredAlert.run(
+                    title: self.text("diagnostics.export.failed"),
+                    buttons: [CenteredAlertButton(title: self.text("alert.ok"), kind: .default)]
+                )
             }
         }
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {

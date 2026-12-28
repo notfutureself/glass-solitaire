@@ -29,6 +29,29 @@ public enum CardMotionStyle: String, Codable, Equatable, Sendable, CaseIterable 
     case overlap
 }
 
+/// How double-clicking a card on the table behaves.
+public enum DoubleClickAssistMode: String, Codable, Equatable, Sendable, CaseIterable {
+    /// Move the card to a foundation or its next valid pile (default).
+    case anyValidMove
+    /// Move the card only to a valid foundation pile.
+    case foundationsOnly
+    /// Double-clicking a card does not move it.
+    case off
+
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = DoubleClickAssistMode(rawValue: raw) ?? .anyValidMove
+    }
+
+    public var localizationKey: String {
+        switch self {
+        case .anyValidMove: "settings.doubleClick.anyValidMove"
+        case .foundationsOnly: "settings.doubleClick.foundationsOnly"
+        case .off: "settings.doubleClick.off"
+        }
+    }
+}
+
 /// How far apart cascade cards fan down a column. Normal is the original layout.
 public enum CardSpacing: String, Codable, Equatable, Sendable, CaseIterable {
     case compact
@@ -211,6 +234,10 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     /// Pro FPS HUD: a small Liquid Glass pill with the real presented frame rate and GPU time.
     /// Off by default, on a fresh install and after Erase Local Data.
     public var showFPSHUD: Bool
+    /// How double-clicking a card behaves (any valid move, foundations only, or off).
+    public var doubleClickAssist: DoubleClickAssistMode
+    /// When enabled, safe foundation moves advance automatically after each player move.
+    public var automaticAutoComplete: Bool
     /// File name (inside the app's Application Support folder) of the player's own table
     /// background image, a HEIC or JPEG copied there by "Choose Image from Mac…". nil uses the felt.
     public var customTableBackground: String?
@@ -256,6 +283,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
         friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
         showFPSHUD: Bool = false,
+        doubleClickAssist: DoubleClickAssistMode = .anyValidMove,
+        automaticAutoComplete: Bool = false,
         customTableBackground: String? = nil,
         cardMotion: CardMotionStyle = .overlap,
         schemaVersion: Int = PlayerProfile.currentSchemaVersion,
@@ -286,6 +315,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             ?? FriscoGlowColor.defaultCustomHex
         self.friscoRayTracing = friscoRayTracing
         self.showFPSHUD = showFPSHUD
+        self.doubleClickAssist = doubleClickAssist
+        self.automaticAutoComplete = automaticAutoComplete
         self.customTableBackground = customTableBackground
         self.schemaVersion = schemaVersion
         self.installId = installId
@@ -325,6 +356,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case friscoCustomGlowHex
         case friscoRayTracing
         case showFPSHUD
+        case doubleClickAssist
+        case automaticAutoComplete
         case customTableBackground
         case schemaVersion
         case installId
@@ -375,6 +408,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         friscoRayTracing = decodedRT ?? PlayerProfile.defaultRayTracingEnabled
         // Profiles saved before the FPS HUD existed have no key and keep it off.
         showFPSHUD = ((try? container.decodeIfPresent(Bool.self, forKey: .showFPSHUD)) ?? nil) ?? false
+        doubleClickAssist = ((try? container.decodeIfPresent(DoubleClickAssistMode.self, forKey: .doubleClickAssist)) ?? nil) ?? .anyValidMove
+        automaticAutoComplete = ((try? container.decodeIfPresent(Bool.self, forKey: .automaticAutoComplete)) ?? nil) ?? false
         let customBackground = (try? container.decodeIfPresent(String.self, forKey: .customTableBackground)) ?? nil
         customTableBackground = customBackground.flatMap { name in
             // Only a plain file name inside the app folder is accepted.
@@ -422,6 +457,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(friscoCustomGlowHex, forKey: .friscoCustomGlowHex)
         try container.encode(friscoRayTracing, forKey: .friscoRayTracing)
         try container.encode(showFPSHUD, forKey: .showFPSHUD)
+        try container.encode(doubleClickAssist, forKey: .doubleClickAssist)
+        try container.encode(automaticAutoComplete, forKey: .automaticAutoComplete)
         try container.encodeIfPresent(customTableBackground, forKey: .customTableBackground)
         try container.encode(CardMotionStyle.overlap, forKey: .cardMotion)
         try container.encode(schemaVersion, forKey: .schemaVersion)
@@ -493,6 +530,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             || friscoCustomGlowHex != other.friscoCustomGlowHex
             || friscoRayTracing != other.friscoRayTracing
             || showFPSHUD != other.showFPSHUD
+            || doubleClickAssist != other.doubleClickAssist
+            || automaticAutoComplete != other.automaticAutoComplete
             || customTableBackground != other.customTableBackground
             || dealNumbers != other.dealNumbers
             || lastFeltID != other.lastFeltID

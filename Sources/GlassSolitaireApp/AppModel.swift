@@ -199,6 +199,10 @@ final class AppModel {
     @ObservationIgnored private var pointerDragged = false
     @ObservationIgnored private var suppressPointerUp = false
     @ObservationIgnored private var pendingDoubleClick: TableHit?
+    @ObservationIgnored private var autoCompleteScheduleTask: Task<Void, Never>?
+    /// Set after Undo/Redo so automatic auto-complete does not immediately re-send an undone card.
+    /// Cleared on the player's next forward move or fresh deal.
+    @ObservationIgnored var suppressAutomaticAutoComplete = false
 
     /// Debounce before the background solver restarts after Cmd+Z / Cmd+Shift+Z.
     /// Every consecutive undo/redo resets this countdown so rapid bursts never wake the solver.
@@ -292,6 +296,10 @@ final class AppModel {
         case newSolvableDeal
         case restartDeal
         case randomGame
+        /// The deal number field, or Previous / Next Deal.
+        case dealNumber(Int)
+        /// Back to the parked game, which ends the current deal.
+        case returnToPrevious
     }
 
     /// The sheet that asks before a new game or deal cancels a running solver.
@@ -1069,17 +1077,13 @@ final class AppModel {
         persist()
     }
 
-    /// Presents a localized native alert when a chosen background image is invalid or too large.
+    /// Presents a localized centered alert when a chosen background image is invalid or too large.
     private func presentCustomTableBackgroundError() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = text("settings.customTableImageErrorTitle")
-        alert.informativeText = text("settings.customTableImageErrorMessage")
-        if let window = gameWindow ?? NSApp.keyWindow {
-            alert.beginSheetModal(for: window)
-        } else {
-            alert.runModal()
-        }
+        CenteredAlert.run(
+            title: text("settings.customTableImageErrorTitle"),
+            message: text("settings.customTableImageErrorMessage"),
+            buttons: [CenteredAlertButton(title: text("alert.ok"), kind: .default)]
+        )
     }
 
     /// Shows the native open panel limited to HEIC and JPEG, decoding the chosen image off the main thread.
@@ -1311,6 +1315,25 @@ final class AppModel {
         persist()
     }
 
+    func setDoubleClickAssist(_ mode: DoubleClickAssistMode) {
+        guard profile.doubleClickAssist != mode else { return }
+        profile.doubleClickAssist = mode
+        persist()
+    }
+
+    func doubleClickAssistTitle(_ mode: DoubleClickAssistMode) -> String {
+        text(mode.localizationKey)
+    }
+
+    func setAutomaticAutoComplete(_ enabled: Bool) {
+        guard profile.automaticAutoComplete != enabled else { return }
+        profile.automaticAutoComplete = enabled
+        if !enabled {
+            cancelAutomaticAutoComplete()
+        }
+        persist()
+    }
+
     /// Cards kept fully drawn under the card that is covering them.
     func lingeringFrames(at now: Date = Date()) -> [CardFrame] {
         lingeringCards.filter { $0.until > now }.map(\.frame)
@@ -1466,6 +1489,12 @@ final class AppModel {
             return text("deal.confirm.restartDeal.title")
         case .randomGame:
             return text("deal.confirm.randomGame.title")
+        case .dealNumber(let number):
+            return StringCatalog.format("deal.confirm.dealNumber.title", catalogLanguage, String(number))
+        case .returnToPrevious:
+            guard let parked = parkedSession else { return text("deal.confirm.returnToPrevious.confirm") }
+            let name = StringCatalog.text("game.\(parked.gameID).name", catalogLanguage)
+            return StringCatalog.format("deal.confirm.returnToPrevious.title", catalogLanguage, name)
         }
     }
 
@@ -1479,11 +1508,30 @@ final class AppModel {
             return text("deal.confirm.restartDeal.confirm")
         case .randomGame:
             return text("deal.confirm.randomGame.confirm")
+        case .dealNumber:
+            return text("deal.confirm.dealNumber.confirm")
+        case .returnToPrevious:
+            return text("deal.confirm.returnToPrevious.confirm")
         }
     }
 
+    /// Each pending action explains what it does to the game in progress. Only New Deal mentions
+    /// a shortcut, because only New Deal Immediately (⌃⌘N) skips this confirmation.
     var dealConfirmationMessage: String {
-        text("deal.confirm.message")
+        switch pendingDealConfirmation {
+        case .newDeal, .none:
+            return text("deal.confirm.newDeal.message")
+        case .newSolvableDeal:
+            return text("deal.confirm.newSolvableDeal.message")
+        case .restartDeal:
+            return text("deal.confirm.restartDeal.message")
+        case .randomGame:
+            return text("deal.confirm.randomGame.message")
+        case .dealNumber:
+            return text("deal.confirm.dealNumber.message")
+        case .returnToPrevious:
+            return text("deal.confirm.returnToPrevious.message")
+        }
     }
 
     func confirmPendingDealAction() {
@@ -1499,12 +1547,20 @@ final class AppModel {
             restartDeal()
         case .randomGame:
             surpriseMe()
+        case .dealNumber(let number):
+            dealField = String(number)
+            guard solverAllows(.commitField(number)) else { return }
+            performCommitDealField(number)
+        case .returnToPrevious:
+            guard solverAllows(.returnToPrevious) else { return }
+            performReturnToPreviousGame()
         }
     }
 
     func cancelPendingDealAction() {
         pendingDealConfirmation = nil
         confirmDealAction = false
+        dealField = String(game.state.dealNumber)
     }
 
     func requestNewDeal() {
@@ -1594,6 +1650,11 @@ final class AppModel {
             dealField = String(game.state.dealNumber)
             return
         }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .dealNumber(number)
+            confirmDealAction = true
+            return
+        }
         guard solverAllows(.commitField(number)) else { return }
         performCommitDealField(number)
     }
@@ -1637,7 +1698,8 @@ final class AppModel {
 
     func performSelectGame(_ id: String) {
         if parkedSession?.gameID == id {
-            performReturnToPreviousGame()
+            // Same path as Back, so an in-progress current deal is asked about first.
+            returnToPreviousGame()
             return
         }
         parkCurrentDeal()
@@ -1659,6 +1721,11 @@ final class AppModel {
     /// Restores the deal that was playing before the last switch, including its cards, undo stack, and time.
     func returnToPreviousGame() {
         guard canReturnToPreviousGame else { return }
+        if shouldConfirmDealReplacement {
+            pendingDealConfirmation = .returnToPrevious
+            confirmDealAction = true
+            return
+        }
         guard solverAllows(.returnToPrevious) else { return }
         performReturnToPreviousGame()
     }
@@ -1684,6 +1751,8 @@ final class AppModel {
     func undo() {
         guard canUndo else { return }
         undoCount = DealNumberLimits.incremented(undoCount)
+        suppressAutomaticAutoComplete = true
+        cancelAutomaticAutoComplete()
         if isReplaying { cancelReplay() }
         let now = CACurrentMediaTime()
         let isRapidBurst = (now - lastUndoTime) < 0.16
@@ -1726,6 +1795,8 @@ final class AppModel {
 
     func redo() {
         guard canRedo else { return }
+        suppressAutomaticAutoComplete = true
+        cancelAutomaticAutoComplete()
         if isReplaying { cancelReplay() }
         let now = CACurrentMediaTime()
         let isRapidBurst = (now - lastRedoTime) < 0.16
@@ -1894,6 +1965,7 @@ final class AppModel {
 
     func autoComplete() {
         guard !isReplaying, !game.state.won else { return }
+        cancelAutomaticAutoComplete()
         cancelReplay()
         holdAutomatic = true
         cancelSolverSearch()
@@ -2311,6 +2383,8 @@ final class AppModel {
     }
 
     private func beginFreshDeal() {
+        cancelAutomaticAutoComplete()
+        suppressAutomaticAutoComplete = false
         dealSerial += 1
         moveSoundClips = [:]
         specialVictoryForCurrentDeal = false
@@ -2746,6 +2820,7 @@ final class AppModel {
         selection = nil
         clearHint()
         if !isReplaying {
+            suppressAutomaticAutoComplete = false
             reloadMoves()
             noteSolverPositionChanged(played: move.action)
         }
@@ -2755,7 +2830,74 @@ final class AppModel {
         finishIfWon(flightDuration: flightDuration)
         if !isReplaying {
             schedulePersist()
+            if profile.automaticAutoComplete, !game.state.won {
+                scheduleAutomaticAutoComplete(after: max(flightDuration, TableMotion.replayStep))
+            }
         }
+    }
+
+    private func cancelAutomaticAutoComplete() {
+        autoCompleteScheduleTask?.cancel()
+        autoCompleteScheduleTask = nil
+    }
+
+    /// Schedules automatic safe foundation moves after a player's forward move settles.
+    private func scheduleAutomaticAutoComplete(after delay: TimeInterval) {
+        cancelAutomaticAutoComplete()
+        autoCompleteScheduleTask = Task { @MainActor [weak self] in
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.autoCompleteScheduleTask = nil
+            _ = self.startAutomaticAutoCompleteIfReady()
+        }
+    }
+
+    /// Starts stepping through safe foundation moves when automatic auto-complete is enabled
+    /// and no undo suppression, replay, drag, or solver run is active. Returns true if started.
+    @discardableResult
+    func startAutomaticAutoCompleteIfReady() -> Bool {
+        guard profile.automaticAutoComplete,
+              !suppressAutomaticAutoComplete,
+              !isReplaying,
+              !game.state.won,
+              drag == nil,
+              !solverRunning else {
+            return false
+        }
+        var probe = game
+        let moves = probe.autoComplete()
+        guard !moves.isEmpty else { return false }
+
+        holdAutomatic = true
+        cancelSolverSearch()
+        isReplaying = true
+        isAutoCompleting = true
+        clearHint()
+        replayTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            for move in moves {
+                guard !Task.isCancelled,
+                      self.profile.automaticAutoComplete,
+                      !self.suppressAutomaticAutoComplete,
+                      !self.game.state.won else {
+                    break
+                }
+                guard self.game.isLegal(move) else { break }
+                _ = self.accessibilityApply(move)
+                try? await Task.sleep(for: .seconds(TableMotion.replayStep))
+            }
+            guard !Task.isCancelled else { return }
+            self.replayTask = nil
+            self.isReplaying = false
+            self.isAutoCompleting = false
+            self.holdAutomatic = false
+            self.reloadMoves()
+            self.schedulePersist(delay: .milliseconds(100))
+            self.scheduleAutomaticSolver()
+        }
+        return true
     }
 
     private func lifts(_ frame: CardFrame, _ drag: DragSession) -> Bool {
@@ -3396,9 +3538,12 @@ final class AppModel {
     }
 
     func accessibilityPreferredDoubleClick(_ hit: TableHit) -> Move? {
+        let mode = profile.doubleClickAssist
+        guard mode != .off else { return nil }
         guard pilesContain(hit.pile) else { return nil }
         let pile = game.state.piles[hit.pile]
         if pile.kind == .talon {
+            if mode == .foundationsOnly { return nil }
             if case .card(let frame) = hit {
                 let candidate = CardSelection(pile: frame.pile, index: frame.index, count: frame.count)
                 let moves = matchingMoves(candidate)
@@ -3416,6 +3561,13 @@ final class AppModel {
         }
         let candidate = CardSelection(pile: frame.pile, index: frame.index, count: frame.count)
         let moves = matchingMoves(candidate)
+        if mode == .foundationsOnly {
+            let foundations = moves.filter { move in
+                guard case .transfer(_, let to, _) = move.action else { return false }
+                return game.layout.foundations.contains(to)
+            }
+            return foundations.max { $0.hintScore < $1.hintScore }
+        }
         if let remove = moves.first(where: isSingleRemove) {
             return remove
         }
@@ -3533,6 +3685,7 @@ final class AppModel {
     }
 
     fileprivate func cancelReplay() {
+        cancelAutomaticAutoComplete()
         let wasReplaying = isReplaying
         replayTask?.cancel()
         replayTask = nil
@@ -3558,6 +3711,8 @@ final class AppModel {
         persistGeneration &+= 1
         persistenceGate.advance(to: persistGeneration)
         persistenceQueue.sync {}
+        cancelAutomaticAutoComplete()
+        suppressAutomaticAutoComplete = false
         cancelReplay()
         cancelSolverSearch()
         stopSolvableSearch()

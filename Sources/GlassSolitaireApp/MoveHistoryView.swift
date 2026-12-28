@@ -88,9 +88,10 @@ extension AppModel {
         let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             guard let self, response == .OK, let url = panel.url else { return }
             if !self.writeMoveHistory(format, to: url) {
-                let alert = NSAlert()
-                alert.messageText = self.text("history.exportFailed")
-                alert.runModal()
+                CenteredAlert.run(
+                    title: self.text("history.exportFailed"),
+                    buttons: [CenteredAlertButton(title: self.text("alert.ok"), kind: .default)]
+                )
             }
         }
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {

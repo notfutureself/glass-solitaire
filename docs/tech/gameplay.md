@@ -13,14 +13,14 @@ The rules themselves are in [game-catalog.md](game-catalog.md). Saving is in [pe
 | New Deal (`⌘N`) | `requestNewDeal()` | Asks first when `shouldConfirmDealReplacement` is true (moves played and not won), then `newDeal()` deals the next number. At the top of the range the same number is dealt again. |
 | New Deal Immediately (`⌃⌘N`) | `newDeal()` | Skips the confirmation. |
 | Restart Deal (`⌘R`) | `requestRestartDeal()` | Same confirmation, then `restartDeal()` deals the same number again. |
-| Deal number field, Previous / Next (`⌥⌘[`, `⌥⌘]`) | `commitDealField()`, `stepDeal(by:)` | Loads a typed number between `minimumDealNumber` and `maximumDealNumber`. Invalid text restores the current number. |
+| Deal number field, Previous / Next (`⌥⌘[`, `⌥⌘]`) | `commitDealField()`, `stepDeal(by:)` | Asks first when `shouldConfirmDealReplacement` is true (`dealNumber(number)`), then loads a typed number between `minimumDealNumber` and `maximumDealNumber`. Invalid text restores the current number, and Cancel puts the current number back in the field. |
 | Surprise Me (`⇧⌘N`) | `requestSurpriseMe()` | Same confirmation, then `surpriseMe()` opens another catalog game. |
 | New Solvable Deal (`⌥⌘N`) | `requestNewSolvableDeal()` | Same confirmation. See [engine-and-solvers.md](engine-and-solvers.md). |
 | Won card's New Deal | `newDealFromWinCard()` | Starts the next deal without prompting. |
 
-The confirmation alert lives in `ContentView` (`GlassSolitaireApp.swift`). `pendingDealConfirmation` records which action waits, and `confirmPendingDealAction()` or `cancelPendingDealAction()` finishes it.
+The confirmation alert lives in `ContentView` (`GlassSolitaireApp.swift`). `pendingDealConfirmation` records which action waits, and `confirmPendingDealAction()` or `cancelPendingDealAction()` finishes it. Each `PendingDealConfirmation` case has its own message: `deal.confirm.newDeal.message` (the only one that mentions `⌃⌘N`, because only New Deal Immediately skips the confirmation), `deal.confirm.restartDeal.message`, `deal.confirm.newSolvableDeal.message`, `deal.confirm.randomGame.message`, `deal.confirm.dealNumber.message`, and `deal.confirm.returnToPrevious.message`.
 
-Switching games: `selectGame(_:)` parks the current deal with `parkCurrentDeal()` and opens the chosen game at its remembered deal number. If the chosen game is the parked one, it returns to that parked deal instead. `returnToPreviousGame()` (`⌘[`) restores the parked deal with its cards, undo stack, and time. A ruleset change swaps `game` inside a transaction with animations disabled, because the old slot views would otherwise index the new, shorter pile array.
+Switching games: `selectGame(_:)` parks the current deal with `parkCurrentDeal()` and opens the chosen game at its remembered deal number. If the chosen game is the parked one, it returns to that parked deal instead. `returnToPreviousGame()` (`⌘[`), and selecting the parked game in the list, restores the parked deal with its cards, undo stack, and time; when the current deal is in progress, both ask first (`returnToPrevious`), because going back ends the current deal. Switching to any other game does not ask, because it parks the current deal. A ruleset change swaps `game` inside a transaction with animations disabled, because the old slot views would otherwise index the new, shorter pile array.
 
 `beginFreshDeal()` resets the per-deal state (timer, selection, hints, motion, recorded sounds), increments `dealSerial`, saves, plays the deal sound sized to `estimatedDealAnimationDuration()`, and shows the Current Game sidebar page.
 
@@ -35,7 +35,7 @@ Switching games: `selectGame(_:)` parks the current deal with `parkCurrentDeal()
 - `pointerUp(at:)` ends a drag with `endDrag(at:area:)`, or passes a tap to `receiveTap(_:)`.
 - Stock and talon deals run on the first click (`dealsImmediately(_:)`). Other taps wait for the system double-click interval (`scheduleClick(_:)`), so a second tap can auto-move.
 - `handleClick(_:)` deals from the stock, drops the current selection when the clicked pile accepts it, plays a single-card removal on click, otherwise selects or deselects, and clears the selection on empty space.
-- `doubleClick(_:)` plays `accessibilityPreferredDoubleClick(_:)` when it is legal: a foundation move for a top card, a removal, a waste move, an Accordion join, or the only legal move. A card the rules will not let the player lift never plays on a double click.
+- `doubleClick(_:)` plays `accessibilityPreferredDoubleClick(_:)` when it is legal, governed by `profile.doubleClickAssist` (`DoubleClickAssistMode`, Settings > Play and Game menu): `anyValidMove` (default — foundation move for a top card, removal, waste move, Accordion join, or the only legal move), `foundationsOnly` (only moves targeting a foundation pile), or `off` (double-click does not move cards). A card the rules will not let the player lift never plays on a double click.
 - `endDrag(at:area:)` looks for a legal drop under the release point with a small slop. `commitDrag(_:visuals:)` keeps the release position for one frame and eases the cards into the slot. Otherwise `returnHome(ids:selection:)` sends them back.
 
 Every committed move goes through `accessibilityApply(_:)`, which probes the move on a copy, plays it with `game.apply(_:)`, and starts the matching animation. VoiceOver, App Intents, and auto-complete use the same path, so legality is decided in one place.
@@ -44,7 +44,8 @@ Every committed move goes through `accessibilityApply(_:)`, which probes the mov
 
 - `undo()` (`⌘Z`) and `redo()` (`⇧⌘Z`) restore checkpoints and animate the cards that changed with `playOverlapFlightReturningLayout`. A rapid burst (under 0.16 s between presses) is detected so repeated presses stay smooth. Undo and redo play sounds; see [audio.md](audio.md).
 - `showHint()` (`H`) cycles through the distinct ranked hints, one per press, and shows `hintCycleIndicator` ("1/3") when there is more than one. With no hint it suggests dealing from the stock when that is possible. When Solver as Hint is on, it follows the stored solver route instead (`solverHintMove()`).
-- `autoComplete()` computes the safe finishing moves on a copy, undoes them there, then replays them one by one every `TableMotion.replayStep` (0.38 s) while `isReplaying` is true. With nothing to finish it shows a status message.
+- `autoComplete()` (`⇧⌘A`) computes the safe finishing moves on a copy, undoes them there, then replays them one by one every `TableMotion.replayStep` (0.38 s) while `isReplaying` is true. With nothing to finish it shows a status message.
+- When `profile.automaticAutoComplete` is enabled (default off, Settings > Play and Game menu), `recordApplied(_:flightDuration:placedByDrag:)` schedules `startAutomaticAutoCompleteIfReady()` after a player's forward move settles, advancing any safe foundation moves automatically. `undo()` and `redo()` set `suppressAutomaticAutoComplete = true` and cancel pending auto-complete so an undone card is never immediately sent back to a foundation; the next player forward move clears the suppression.
 - `dealStock()` (Space) plays the stock deal move.
 
 Status messages (`showStatus(_:)`) stay for `standardStatusLifetime` (6 s).
@@ -75,4 +76,4 @@ The renderer that draws these frames is in [metal-rendering.md](metal-rendering.
 
 ## Tests
 
-`Tests/GlassSolitaireAppTests/`: `DragAndReturnTests`, `KlondikeMotionTests`, `MotionProbeTests`, `WindowAndMotionTests`, `WasteFanTests`, `WasteDealTableauLiftTests`, `StockDealCountdownTests`, `Draw3WasteCounterTests`, `SpiderGatherTests`, `HintCycleAndSpacingTests`, `DealConfirmationTests`, `MoveHistoryExportTests`, `OpeningDealSoundAndReserveTests`, `MultiCardZOrderTests`, `CascadeZOrderRegressionTests`.
+`Tests/GlassSolitaireAppTests/`: `DragAndReturnTests`, `KlondikeMotionTests`, `MotionProbeTests`, `WindowAndMotionTests`, `WasteFanTests`, `WasteDealTableauLiftTests`, `StockDealCountdownTests`, `Draw3WasteCounterTests`, `SpiderGatherTests`, `HintCycleAndSpacingTests`, `DealConfirmationTests`, `PlayAssistAndUniverseTests`, `MoveHistoryExportTests`, `OpeningDealSoundAndReserveTests`, `MultiCardZOrderTests`, `CascadeZOrderRegressionTests`.

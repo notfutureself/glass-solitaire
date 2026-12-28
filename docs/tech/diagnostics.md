@@ -20,6 +20,8 @@ Diagnostics stay on this Mac. Nothing is sent automatically.
 
 Help > Export Diagnostics… and Settings > Diagnostics call `AppModel.exportDiagnostics()`. `buildExportReport(snapshot:includeOSLog:now:)` writes a plain-text report with a technical snapshot (app version and build, system details) and recent log lines. `redactPaths(in:)` replaces the home directory and any `/Users/<name>` prefix with `~`. The report states that it holds no personal information or game content.
 
+When continuous logging is off and no log files exist yet, `exportDiagnostics()` first asks with the centered alert `CenteredAlert` (`CenteredAlert.swift`): **Export Snapshot Only**, **Open Settings…**, or **Cancel**. If writing the report fails, a centered alert shows `diagnostics.export.failed`. Both appear as native sheets on the window the export started from, with the same slide-in and slide-out animation as About.
+
 Settings > Diagnostics (`DiagnosticsSettingsTab`) also shows the logs folder, reveals it in Finder (`revealLogsFolder(for:)`), and clears the logs (`clearLogs()`).
 
 ## FPS HUD

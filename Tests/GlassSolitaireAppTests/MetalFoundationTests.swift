@@ -88,7 +88,11 @@ import Testing
             let corner = pixel(bytes, width: w, x: 2, y: 2)
             let centerLuma = center.0 + center.1 + center.2
             let cornerLuma = corner.0 + corner.1 + corner.2
-            #expect(centerLuma > cornerLuma, "\(theme) studio light dome should illuminate center (\(center)) brighter than corner (\(corner))")
+            if theme == .universe {
+                #expect(centerLuma < 120 && cornerLuma < 120, "universe should stay deep space dark: center=\(center), corner=\(corner)")
+            } else {
+                #expect(centerLuma > cornerLuma, "\(theme) studio light dome should illuminate center (\(center)) brighter than corner (\(corner))")
+            }
         }
     }
 

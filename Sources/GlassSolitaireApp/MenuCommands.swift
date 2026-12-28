@@ -96,7 +96,10 @@ enum MenuCatalog {
             return MenuShortcut(key: "z", modifiers: [.command, .shift])
         case .hint:
             return MenuShortcut(key: "h", modifiers: [])
-        case .autoComplete, .statistics, .dealNumber, .favorites, .toggleFavorite:
+        case .autoComplete:
+            // Shift-Command-A is free: Command-A is Select All in text fields.
+            return MenuShortcut(key: "a", modifiers: [.command, .shift])
+        case .statistics, .dealNumber, .favorites, .toggleFavorite:
             return nil
         case .dealStock:
             return MenuShortcut(key: .space, modifiers: [])

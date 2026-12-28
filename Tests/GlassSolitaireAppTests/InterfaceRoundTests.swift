@@ -301,10 +301,11 @@ private func switches(in window: NSWindow) -> [NSSwitch] {
     let sound = hostPanel(SoundSettingsTab(model: model), width: 560, height: 520)
     defer { sound.contentViewController = nil; sound.close() }
     for _ in 0..<4 { await nextMainTurn() }
-    // Since v1.1.2 the General tab ends with the automatic update-check switch (direct-download builds),
-    // so the automatic hints switch is the one just before it, not the last switch.
+    // The Play section ends with the automatic auto-complete switch, and direct-download builds
+    // also end with the automatic update-check switch, so the automatic hints switch sits before both.
     let generalSwitches = switches(in: general)
-    let hintsIndex = model.updateChecksSupported ? generalSwitches.count - 2 : generalSwitches.count - 1
+    let trailingSwitches = 1 + (model.updateChecksSupported ? 1 : 0)
+    let hintsIndex = generalSwitches.count - 1 - trailingSwitches
     let hintsSwitch = try #require(hintsIndex >= 0 && hintsIndex < generalSwitches.count ? generalSwitches[hintsIndex] : nil, Comment(rawValue: describe(probeControls(in: general))))
     let soundSwitch = try #require(switches(in: sound).first, Comment(rawValue: describe(probeControls(in: sound))))
     #expect(soundSwitch.state == .on)

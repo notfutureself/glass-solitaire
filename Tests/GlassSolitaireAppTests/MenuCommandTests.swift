@@ -18,6 +18,7 @@ import GlassSolitaireEngine
         .undo: "cmd-z",
         .redo: "shift-cmd-z",
         .hint: "h",
+        .autoComplete: "shift-cmd-a",
         .dealStock: "space",
         .rules: "opt-cmd-r",
         .find: "cmd-f",
@@ -29,7 +30,7 @@ import GlassSolitaireEngine
         .stopSolver: "cmd-.",
         .toggleFPSHUD: "opt-cmd-f",
     ]
-    let bare: [MenuAction] = [.autoComplete, .statistics, .dealNumber, .favorites, .toggleFavorite]
+    let bare: [MenuAction] = [.statistics, .dealNumber, .favorites, .toggleFavorite]
     for action in MenuAction.allCases {
         let signature = MenuCatalog.shortcut(for: action)?.signature
         if bare.contains(action) {

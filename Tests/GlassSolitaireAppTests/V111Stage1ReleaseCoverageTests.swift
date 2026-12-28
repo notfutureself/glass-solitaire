@@ -202,7 +202,7 @@ struct V111Stage1ReleaseCoverageTests {
         let project = try Self.source("GlassSolitaire.xcodeproj/project.pbxproj")
         #expect(!project.contains("MARKETING_VERSION = 1.1.0;"))
         #expect(project.components(separatedBy: "MARKETING_VERSION = 2.0.0;").count - 1 == 3)
-        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 7;").count - 1 == 3)
+        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 8;").count - 1 == 3)
 
         let readme = try Self.source("README.md")
         #expect(!readme.contains("1.1.0"))

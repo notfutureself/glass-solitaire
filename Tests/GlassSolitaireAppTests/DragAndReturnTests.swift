@@ -228,6 +228,11 @@ import GlassSolitaireEngine
     model.dealStock()
     #expect(model.game.state.moveCount > 0)
     model.returnToPreviousGame()
+    // Golf is mid-deal, so going back asks before ending it.
+    #expect(model.confirmDealAction)
+    #expect(model.pendingDealConfirmation == .returnToPrevious)
+    #expect(model.game.metadata.id == "golf")
+    model.confirmPendingDealAction()
     #expect(model.game.metadata.id == "klondike")
     #expect(model.elapsed == 42)
     #expect(model.game.state.piles == played)

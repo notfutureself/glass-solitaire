@@ -41,7 +41,7 @@ extension HelpContent {
         HelpLine(key: "help.keys.solver.title", en: "Solver", ptBR: "Solucionador"),
         HelpLine(key: "help.keys.view.title", en: "Sidebar and windows", ptBR: "Barra lateral e janelas"),
         HelpLine(key: "help.keys.toggleSidebar", en: "Show or Hide Sidebar", ptBR: "Mostrar ou ocultar a barra lateral"),
-        HelpLine(key: "help.keys.noShortcut", en: "Auto-Complete, Statistics, Deal Number, and Favorites are in the menus and have no keyboard shortcut.", ptBR: "Conclusão automática, Estatísticas, Número da distribuição e Favoritos ficam nos menus e não têm atalho de teclado."),
+        HelpLine(key: "help.keys.noShortcut", en: "Statistics, Deal Number, and Favorites are in the menus and have no keyboard shortcut.", ptBR: "Estatísticas, Número da distribuição e Favoritos ficam nos menus e não têm atalho de teclado."),
 
         HelpLine(key: "help.hint.cycle.title", en: "Cycling hints", ptBR: "Dicas em ciclo"),
         HelpLine(key: "help.hint.cycle.p1", en: "Press H, or choose Hint, to outline a suggested move. Each new press of H shows the next distinct move, ranked best first, and goes back to the first after the last one.", ptBR: "Pressione H, ou escolha Dica, para marcar uma jogada sugerida. Cada novo H mostra a próxima jogada distinta, da melhor para a pior, e volta à primeira depois da última."),

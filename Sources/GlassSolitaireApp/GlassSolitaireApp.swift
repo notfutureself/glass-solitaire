@@ -123,19 +123,19 @@ struct ContentView: View {
                     UpdateCheckResultSheet(model: model, outcome: outcome)
                 }
             }
-            .confirmationDialog(
-                model.text("solver.interrupt.title"),
-                isPresented: $model.confirmSolverCancel,
-                titleVisibility: .visible
-            ) {
-                Button(model.text("solver.interrupt.confirm")) {
-                    model.interruptChoice = .proceed
+            .sheet(isPresented: $model.confirmSolverCancel) {
+                CenteredAlertView(
+                    title: model.text("solver.interrupt.title"),
+                    message: model.text("solver.interrupt.message"),
+                    buttons: [
+                        CenteredAlertButton(title: model.text("solver.interrupt.confirm"), kind: .default),
+                        CenteredAlertButton(title: model.text("solver.interrupt.cancel"), kind: .cancel),
+                    ]
+                ) { choice in
+                    model.interruptChoice = choice == 0 ? .proceed : .cancel
+                    model.confirmSolverCancel = false
                 }
-                Button(model.text("solver.interrupt.cancel"), role: .cancel) {
-                    model.interruptChoice = .cancel
-                }
-            } message: {
-                Text(model.text("solver.interrupt.message"))
+                .interactiveDismissDisabled()
             }
             .onChange(of: model.confirmSolverCancel) { _, shown in
                 // The button sets the choice in the same turn. Resolve on the next
@@ -145,19 +145,22 @@ struct ContentView: View {
                     model.solverDialogDismissed()
                 }
             }
-            .alert(
-                model.dealConfirmationTitle,
-                isPresented: $model.confirmDealAction
-            ) {
-                Button(model.dealConfirmationConfirmLabel) {
-                    model.confirmPendingDealAction()
+            .sheet(isPresented: $model.confirmDealAction) {
+                CenteredAlertView(
+                    title: model.dealConfirmationTitle,
+                    message: model.dealConfirmationMessage,
+                    buttons: [
+                        CenteredAlertButton(title: model.dealConfirmationConfirmLabel, kind: .default),
+                        CenteredAlertButton(title: model.text("deal.confirm.cancel"), kind: .cancel),
+                    ]
+                ) { choice in
+                    if choice == 0 {
+                        model.confirmPendingDealAction()
+                    } else {
+                        model.cancelPendingDealAction()
+                    }
                 }
-                .keyboardShortcut(.defaultAction)
-                Button(model.text("deal.confirm.cancel"), role: .cancel) {
-                    model.cancelPendingDealAction()
-                }
-            } message: {
-                Text(model.dealConfirmationMessage)
+                .interactiveDismissDisabled()
             }
     }
 }
@@ -381,6 +384,8 @@ struct GameCommands: Commands {
             SoundSetPicker(model: model)
             Divider()
             HintModePicker(model: model)
+            DoubleClickAssistPicker(model: model)
+            AutomaticAutoCompletePicker(model: model)
         }
         CommandGroup(after: .windowArrangement) {
             Button(model.text("menu.showGame")) { GameWindows.reopen() }

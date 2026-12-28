@@ -1753,6 +1753,59 @@ struct HintModePicker: View {
     }
 }
 
+struct DoubleClickAssistPicker: View {
+    @Bindable var model: AppModel
+    var inSidebar: Bool = false
+
+    private var selection: Binding<DoubleClickAssistMode> {
+        Binding(
+            get: { model.profile.doubleClickAssist },
+            set: { value in
+                MainActor.assumeIsolated {
+                    model.setDoubleClickAssist(value)
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        Picker(model.text("settings.doubleClick"), selection: selection) {
+            ForEach(DoubleClickAssistMode.allCases, id: \.self) { mode in
+                Text(model.doubleClickAssistTitle(mode)).tag(mode)
+            }
+        }
+        .modifier(SidebarMenuChrome(inSidebar: inSidebar, marker: "sidebar.doubleClick"))
+    }
+}
+
+struct AutomaticAutoCompletePicker: View {
+    @Bindable var model: AppModel
+    var inSidebar: Bool = false
+
+    var body: some View {
+        if inSidebar {
+            SettingsSwitchRow(
+                title: model.text("settings.automaticAutoComplete"),
+                help: model.text("settings.automaticAutoCompleteHelp"),
+                isOn: model.profile.automaticAutoComplete,
+                marker: "sidebar.automaticAutoComplete"
+            ) { model.setAutomaticAutoComplete($0) }
+        } else {
+            Toggle(
+                model.text("settings.automaticAutoComplete"),
+                isOn: Binding(
+                    get: { model.profile.automaticAutoComplete },
+                    set: { value in
+                        MainActor.assumeIsolated {
+                            model.setAutomaticAutoComplete(value)
+                        }
+                    }
+                )
+            )
+        }
+    }
+}
+
 /// The name of a setting on the left, and the system I/O switch on the right.
 struct SettingsSwitchRow: View {
     var title: String

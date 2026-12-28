@@ -114,6 +114,16 @@ struct GeneralSettingsTab: View {
             }
             Section(model.text("settings.play")) {
                 HintModePicker(model: model)
+                DoubleClickAssistPicker(model: model)
+                Text(model.text("settings.doubleClickHelp"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                AutomaticAutoCompletePicker(model: model)
+                Text(model.text("settings.automaticAutoCompleteHelp"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if model.updateChecksSupported {
                 Section(model.text("update.settings.section")) {
@@ -191,16 +201,21 @@ struct DataSettingsTab: View {
         }
         .formStyle(.grouped)
         .onAppear { model.refreshSolverDealSummary() }
-        .alert(
-            model.text("settings.eraseLocalData.title"),
-            isPresented: $confirmsEraseLocalData
-        ) {
-            Button(model.text("settings.eraseLocalData.confirm"), role: .destructive) {
-                model.eraseLocalData()
+        .sheet(isPresented: $confirmsEraseLocalData) {
+            CenteredAlertView(
+                title: model.text("settings.eraseLocalData.title"),
+                message: model.text("settings.eraseLocalData.message"),
+                buttons: [
+                    CenteredAlertButton(title: model.text("settings.eraseLocalData.confirm"), kind: .destructive),
+                    CenteredAlertButton(title: model.text("settings.eraseLocalData.cancel"), kind: .cancel),
+                ]
+            ) { choice in
+                confirmsEraseLocalData = false
+                if choice == 0 {
+                    model.eraseLocalData()
+                }
             }
-            Button(model.text("settings.eraseLocalData.cancel"), role: .cancel) {}
-        } message: {
-            Text(model.text("settings.eraseLocalData.message"))
+            .interactiveDismissDisabled()
         }
     }
 }

@@ -36,7 +36,7 @@ struct FeltUniforms {
     float gradientStart;
     float gradientEnd;
     uint tileMode;         // 0 none, 1 repeat, 2 stretch, 3 aspect-fill (cover)
-    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian, 6 itanhaem
+    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian, 6 itanhaem, 7 universe
     float grainStrength;
     float vignetteStrength;
     float pixelsPerPoint;
@@ -256,10 +256,17 @@ static float2 rotate2D(float2 p, float angle) {
 static float metallicPatternField(float2 p, uint kind) {
     if (kind == 1u) {
         // Resonance: standing-wave / Chladni-inspired harmonic interference rings & contours.
-        float r = length(p);
-        float theta = atan2(p.y, p.x);
-        float ring1 = cos(r * 13.5 - 0.55 * cos(theta * 2.0));
-        float mode = cos(3.0 * theta + 0.4) * cos(r * 7.2);
+        // Rings stay radial, but the angular harmonics use smooth Cartesian forms damped to 0
+        // at the center (cos 2t = (x^2 - y^2) / r^2, cos 3t = (x^3 - 3xy^2) / r^3), so the
+        // center has no pinch. Away from the center they match the original harmonics.
+        float r2 = dot(p, p);
+        float r = sqrt(r2);
+        float cos2 = (p.x * p.x - p.y * p.y) / (r2 + 0.05);
+        float r3 = pow(r2 + 0.05, 1.5);
+        float cos3 = (p.x * p.x * p.x - 3.0 * p.x * p.y * p.y) / r3;
+        float sin3 = (3.0 * p.x * p.x * p.y - p.y * p.y * p.y) / r3;
+        float ring1 = cos(r * 13.5 - 0.55 * cos2);
+        float mode = (cos3 * cos(0.4) - sin3 * sin(0.4)) * cos(r * 7.2);
         float nodal = sin(p.x * 5.0) * sin(p.y * 5.0);
         float envelope = exp(-r * 0.55);
         float raw = 0.50 * ring1 * (0.45 + 0.55 * envelope)
@@ -285,12 +292,15 @@ static float metallicPatternField(float2 p, uint kind) {
         return clamp(0.5 + 0.42 * (contour * 0.65 + drift) + weave, 0.0, 1.0);
     } else if (kind == 4u) {
         // Forbidden Fruit: deep satin metallic silk swirls & subtle botanical curves.
+        // Satin silk: smooth diagonal flows only. No atan2 / polar angle, so the middle of
+        // the table has no radial pinch where streaks would converge into one point.
         float2 q = p - float2(-0.08, 0.05);
-        float r = length(q);
-        float ang = atan2(q.y, q.x);
-        float swirl = sin(ang * 2.0 + r * 5.2 + 0.45 * sin(q.x * 3.2 - q.y * 2.6));
+        float r2 = dot(q, q);
+        float flow = q.x * 0.80 + q.y * 0.60;
+        float crossFlow = -q.x * 0.60 + q.y * 0.80;
+        float swirl = sin(flow * 4.4 + 1.05 * sin(crossFlow * 2.6) + 0.45 * sin(q.x * 3.2 - q.y * 2.6));
         float ribbon = cos(q.x * 3.6 + 1.1 * sin(q.y * 2.8 + 0.5 * q.x));
-        float petal = sin(r * 8.5 - ang * 1.0) * exp(-r * 0.65) * 0.35;
+        float petal = sin((q.x * 0.62 - q.y * 0.78) * 7.4 + 0.7 * sin(q.x * 2.2 + q.y * 1.6)) * exp(-r2 * 0.65) * 0.35;
         return clamp(0.5 + 0.40 * (swirl * 0.48 + ribbon * 0.38 + petal), 0.0, 1.0);
     } else if (kind == 5u) {
         // Obsidian: dark brushed titanium with a refined geometric eclipse specular arc.
@@ -392,6 +402,120 @@ static float3 renderMetallicBackground(float2 point, float2 pixel, float2 center
     return linearToSrgb3(clamp(lit, 0.0, 1.0));
 }
 
+
+// Smooth 4-octave fractal value noise for deep-space nebula depth (Cartesian only, no atan2).
+static float universeFbm(float2 p) {
+    float value = 0.0;
+    float amp = 0.5;
+    for (int i = 0; i < 4; i++) {
+        value += amp * metalValueNoise(p);
+        p = rotate2D(p * 2.03 + float2(7.31, -4.17), 0.61);
+        amp *= 0.5;
+    }
+    return value;
+}
+
+// One jittered procedural star layer. Returns linear RGB starlight contribution.
+// Rotated per layer to prevent any visible grid alignment.
+static float3 universeStarLayer(float2 p, float scale, float angle, float densityThreshold, float coreSharpness, float haloStrength, float brightness) {
+    float2 q = rotate2D(p, angle) * scale;
+    float2 cell = floor(q);
+    float2 f = fract(q);
+
+    float3 light = float3(0.0);
+    // Check 3x3 neighborhood so stars near cell borders never clip cleanly at edges.
+    for (int dy = -1; dy <= 1; dy++) {
+        for (int dx = -1; dx <= 1; dx++) {
+            float2 c = cell + float2(float(dx), float(dy));
+            float h0 = hash21(c * 1.13 + float2(13.7, 29.3));
+            if (h0 < densityThreshold) continue;
+
+            float h1 = hash21(c * 2.37 + float2(41.1, 7.9));
+            float h2 = hash21(c * 3.19 + float2(5.3, 67.1));
+            float h3 = hash21(c * 4.71 + float2(83.2, 19.4));
+
+            // Jitter star center inside [0.15, 0.85] of its cell.
+            float2 starPos = float2(dx, dy) + mix(float2(0.15), float2(0.85), float2(h1, h2));
+            float2 d = f - starPos;
+            float dist2 = dot(d, d);
+
+            // Magnitude distribution: mostly subtle stars, fewer bright ones.
+            float mag = (h0 - densityThreshold) / max(1.0 - densityThreshold, 1e-4);
+            mag = pow(mag, 1.85);
+
+            float core = exp(-dist2 * coreSharpness);
+            float halo = haloStrength * exp(-dist2 * (coreSharpness * 0.18));
+
+            // Starlight palette: majority soft crisp off-white (#F0F0EE) with subtle punctual gold (#F0E541).
+            float3 starWhite = srgbToLinear3(float3(240.0 / 255.0, 240.0 / 255.0, 238.0 / 255.0));
+            float3 starGold  = srgbToLinear3(float3(240.0 / 255.0, 229.0 / 255.0,  65.0 / 255.0));
+            float3 tint;
+            if (h3 < 0.82) {
+                tint = starWhite;
+            } else {
+                // Keep the pinpoint core bright and luminous while carrying the warm gold hue.
+                tint = mix(starGold, starWhite, core * 0.38);
+            }
+
+            light += tint * (core + halo) * (0.28 + 0.72 * mag) * brightness;
+        }
+    }
+    return light;
+}
+
+// Deep dark starry cosmos built from charcoal graphite (#313131), deep indigo-slate (#2B2A32),
+// blackened teal-blue (#222C2F), and subtle grape-plum (#312B2E) nebula depth.
+static float3 renderUniverseBackground(float2 point, float2 pixel, float2 center, constant FeltUniforms &u) {
+    float minDim = max(min(u.viewportSize.x, u.viewportSize.y), 1.0);
+    float2 p = (point - center) / minDim;
+
+    // Dark cosmic palette in linear space (scaled deep so Liquid Glass cards stay luminous).
+    float3 charcoalGraphite = srgbToLinear3(float3(49.0 / 255.0, 49.0 / 255.0, 49.0 / 255.0)); // #313131
+    float3 indigoSlate      = srgbToLinear3(u.base.rgb);                                       // #2B2A32
+    float3 blackenedTeal    = srgbToLinear3(u.midColor.rgb);                                   // #222C2F
+    float3 grapePlum        = srgbToLinear3(float3(49.0 / 255.0, 43.0 / 255.0, 46.0 / 255.0)); // #312B2E
+
+    // Deep void anchor derived from charcoal graphite + indigo-slate.
+    float3 deepSpace = mix(charcoalGraphite, indigoSlate, 0.65) * 0.10;
+
+    // Domain-warped subtle galactic band (Cartesian only, no atan2 pinch).
+    float2 warp = float2(
+        universeFbm(p * 1.9 + float2(3.1, -1.7)),
+        universeFbm(p * 1.9 + float2(-2.4, 4.3))
+    );
+    float n1 = universeFbm(p * 2.2 + (warp - 0.5) * 0.95);
+    float n2 = universeFbm(rotate2D(p, 0.48) * 3.4 - (warp - 0.5) * 0.65);
+    float n3 = universeFbm(rotate2D(p, -0.35) * 2.7 + (warp - 0.5) * 0.55);
+
+    // Gentle diagonal nebula corridor across the table.
+    float bandAxis = p.y * 0.78 - p.x * 0.42 + (warp.x - 0.5) * 0.34;
+    float galacticBand = exp(-bandAxis * bandAxis * 3.0);
+
+    float indigoWisp = smoothstep(0.32, 0.84, n1) * (0.35 + 0.65 * galacticBand);
+    float tealWisp   = smoothstep(0.38, 0.86, n2) * (0.25 + 0.75 * galacticBand);
+    float plumWisp   = smoothstep(0.44, 0.88, n3) * galacticBand;
+
+    float3 linearColor = deepSpace;
+    linearColor += indigoSlate * (indigoWisp * 0.34);
+    linearColor += blackenedTeal * (tealWisp * 0.32);
+    linearColor += grapePlum * (plumWisp * 0.28);
+
+    // Subtle dark dust lane carving depth through the nebula band.
+    float dust = smoothstep(0.44, 0.76, universeFbm(p * 4.1 + float2(11.2, -6.8))) * galacticBand;
+    linearColor *= (1.0 - dust * 0.38);
+
+    // Three crisp pinpoint starfield layers (#F0F0EE majority + punctual #F0E541 gold).
+    float3 stars = float3(0.0);
+    stars += universeStarLayer(p, 56.0, 0.37, 0.72, 1100.0, 0.00, 0.44);
+    stars += universeStarLayer(p, 30.0, 1.19, 0.84,  820.0, 0.03, 0.80);
+    stars += universeStarLayer(p, 15.0, 2.08, 0.93,  680.0, 0.09, 1.12);
+
+    // Slightly enrich star density along the faint galactic band.
+    stars *= (0.85 + 0.30 * galacticBand);
+
+    linearColor += stars;
+    return linearToSrgb3(clamp(linearColor, 0.0, 1.0));
+}
 
 // Soft satin reflection of the cards on an anodized / brushed metallic table.
 // Each card leaves a faint satin sheen that follows its own rounded-rectangle glass
@@ -496,7 +620,9 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     float2 center = u.viewportSize * 0.5;
 
     float3 color;
-    if (u.patternKind != 0u) {
+    if (u.patternKind == 7u) {
+        color = renderUniverseBackground(point, pixel, center, u);
+    } else if (u.patternKind != 0u) {
         color = renderMetallicBackground(point, pixel, center, u);
     } else {
         // Legacy radial gradient fallback when patternKind == 0.

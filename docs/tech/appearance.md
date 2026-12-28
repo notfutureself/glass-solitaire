@@ -27,7 +27,7 @@ Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSp
 
 ## Tables
 
-`FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, and Itanhaém. `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.
+`FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, Itanhaém, and Universe (deep black starry cosmos with subtle indigo-violet nebula depth, `patternKind == 7` in `CardTableShaders.metal`, working in both Classic and Ray Tracing modes). `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.
 
 A custom table background can be a HEIC or JPEG photo (`chooseCustomTableBackground()`). It is copied into the app's Application Support folder as `custom-table-background.heic`, `.jpg`, or `.jpeg` (`GameStore.customBackgroundFileNames`). Erase Local Data removes it.
 
@@ -41,4 +41,4 @@ Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that
 
 ## Tests
 
-`Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift` (engine).
+`Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `PlayAssistAndUniverseTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift` (engine).
