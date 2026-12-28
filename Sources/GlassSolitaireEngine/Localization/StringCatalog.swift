@@ -252,6 +252,8 @@ enum InterfaceCopy {
         LocalizedLine(key: "whatsNew.title", en: "What's New in Glass Solitaire", ptBR: "Novidades do Glass Solitaire"),
         LocalizedLine(key: "whatsNew.tab.features", en: "Features", ptBR: "Novidades"),
         LocalizedLine(key: "whatsNew.tab.fixes", en: "Fixes", ptBR: "Correções"),
+        LocalizedLine(key: "whatsNew.cathedrale.title", en: "Cathédrale stained-glass deck", ptBR: "Baralho Cathédrale em vitral"),
+        LocalizedLine(key: "whatsNew.cathedrale.body", en: "A new procedural Gothic stained-glass deck with a 12-petal Rose Window back, square stained-glass silhouette, and a translucent border reacting to Internal Light in Classic and Ray Tracing modes.", ptBR: "Um novo baralho gótico em vitral 100% procedural, com verso em Rosácea de 12 pétalas, cantos quadrados e borda translúcida que reage à Luz interna nos modos Clássico e Ray Tracing."),
         LocalizedLine(key: "whatsNew.glass.title", en: "Frisco Liquid Glass cards", ptBR: "Cartas Frisco em Liquid Glass"),
         LocalizedLine(key: "whatsNew.glass.body", en: "Translucent Frisco cards with real-time lighting, and optional Metal Ray Tracing for richer shadows on the table.", ptBR: "Cartas Frisco translúcidas com iluminação em tempo real e Metal Ray Tracing opcional para sombras mais ricas na mesa."),
         LocalizedLine(key: "whatsNew.games.title", en: "220 solitaire games and a built-in solver", ptBR: "220 jogos de paciência e um solucionador integrado"),
