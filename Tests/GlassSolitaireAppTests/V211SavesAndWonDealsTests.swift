@@ -1,3 +1,4 @@
+import simd
 import Foundation
 import Testing
 import GlassSolitaireEngine
@@ -157,5 +158,70 @@ private func v211Directory() -> URL {
         for n in known { model.profile.noteWonDeal(n, for: "klondike") }
         let fallback = try #require(model.nextUnwonSolvableDeal(after: 4, for: "klondike"))
         #expect(fallback == next)
+    }
+
+    @Test func restoringASavedGameSkipsTheDealAnimationWhileAFreshDealPlaysIt() throws {
+        let directory = v211Directory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let model = makeV211Model(directory)
+        let area = CGSize(width: 960, height: 640)
+        model.updateTableArea(area)
+        let engine = CardMotionEngine()
+        engine.setReduceMotionForTesting(false)
+        var t: CFTimeInterval = 0
+
+        func dealtInCards() -> Int {
+            engine.visuals.values.filter { $0.openingDealCard || $0.dealLaunchOrder >= 0 }.count
+        }
+        func cardsAwayFromTargets(_ scene: MetalTableScene) -> Int {
+            scene.cards.filter { card in
+                guard card.cardID != CardInstance.noCardID,
+                      (card.flags & CardInstance.flagStackEdge) == 0,
+                      let v = engine.visuals[card.cardID] else { return false }
+                return simd_distance(SIMD2(v.x.value, v.y.value), card.center) > 1
+            }.count
+        }
+
+        // The table is on screen with the opening Klondike deal.
+        engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
+        model.dealStock()
+        #expect(model.game.state.moveCount > 0)
+
+        // First time in FreeCell: no saved game, so the fresh deal is dealt in.
+        model.selectGame("freecell")
+        #expect(model.dealAnimationEnabled)
+        let fresh = TableCanvas.buildMetalScene(model: model, area: area)
+        #expect(fresh.dealAnimationEnabled)
+        t += 1.0 / 60.0
+        engine.step(scene: fresh, at: t)
+        #expect(dealtInCards() > 0)
+        #expect(cardsAwayFromTargets(fresh) > 0)
+        model.dealStock()
+
+        // Back to the saved Klondike game: the table appears already laid out.
+        model.selectGame("klondike")
+        #expect(model.game.metadata.id == "klondike")
+        #expect(!model.dealAnimationEnabled)
+        let restored = TableCanvas.buildMetalScene(model: model, area: area)
+        #expect(!restored.dealAnimationEnabled)
+        #expect(restored.dealSerial == fresh.dealSerial + 1)
+        t += 1.0 / 60.0
+        engine.step(scene: restored, at: t)
+        #expect(dealtInCards() == 0)
+        #expect(cardsAwayFromTargets(restored) == 0)
+
+        // A genuine new deal of the restored game is dealt in again.
+        model.newDeal()
+        if model.confirmDealAction { model.confirmPendingDealAction() }
+        #expect(model.dealAnimationEnabled)
+        let newDeal = TableCanvas.buildMetalScene(model: model, area: area)
+        t += 1.0 / 60.0
+        engine.step(scene: newDeal, at: t)
+        #expect(dealtInCards() > 0)
+
+        // Restart Deal is dealt in as well.
+        model.restartDeal()
+        if model.confirmDealAction { model.confirmPendingDealAction() }
+        #expect(model.dealAnimationEnabled)
     }
 }

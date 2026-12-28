@@ -384,6 +384,9 @@ struct MetalTableScene: Equatable, Sendable {
     var won: Bool = false
     /// Changes whenever a new deal, replay, or game starts, so motion resets cleanly.
     var dealSerial: Int = 0
+    /// False when a change of dealSerial shows a restored saved game, which is drawn
+    /// already laid out instead of being dealt in from the stock.
+    var dealAnimationEnabled: Bool = true
     /// Canvas size in points (cascade floor and walls).
     var canvasSize: SIMD2<Float> = .zero
     /// Foundation cards that launch the victory cascade (face slices and positions), in launch order.

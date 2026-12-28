@@ -40,7 +40,7 @@ import Testing
         for stale in ["externaldrive\", tint", "speedometer", "magnifyingglass", "opticaldisc", "bag", "heart"] {
             #expect(!view.contains("symbol: \"\(stale)"), "stale What's New symbol \(stale)")
         }
-        #expect(WhatsNewRelease.currentID == "2.0.0")
+        #expect(WhatsNewRelease.currentID == "2.1.1")
     }
 
     @Test func menuShortcutCatalogHasNoConflictsWithSystemShortcuts() {

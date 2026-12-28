@@ -453,7 +453,8 @@ final class CardMotionEngine {
             lastTime = time
             // The new deal starts on this frame: no card has flown yet.
             dt = 0
-            freshDeal = hadScene
+            // A restored saved game resets motion too, but its cards appear already laid out.
+            freshDeal = hadScene && scene.dealAnimationEnabled
         }
         dealSerial = scene.dealSerial
 

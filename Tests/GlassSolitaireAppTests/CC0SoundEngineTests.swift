@@ -335,6 +335,9 @@ private func samples(_ data: Data) -> [Int16] {
             .appendingPathComponent("GlassSolitaire-drag-sound-\(UUID().uuidString)", isDirectory: true)
         let model = AppModel(storeDirectory: directory)
         model.performSelectGame("klondike")
+        // Selecting Klondike while it is already on the table restores its saved deal, which
+        // is silent since v2.1.1; New Deal plays the deal sound.
+        if model.lastStartedSoundClip == nil { model.newDeal() }
         return (model, directory)
     }
 

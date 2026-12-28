@@ -226,6 +226,10 @@ final class AppModel {
     let metalBridge = MetalTableBridge()
     /// Bumped on every new deal, replay, or game switch so the Metal motion engine resets.
     private(set) var dealSerial = 0
+    /// Whether the layout shown for the current dealSerial is dealt in with the opening
+    /// deal animation. False when the current table came from a saved in-progress game,
+    /// which appears already laid out.
+    private(set) var dealAnimationEnabled = true
     private let sounds = SoundBoard()
     let classicDeckURL: URL?
     let friscoDeckURL: URL?
@@ -2425,6 +2429,7 @@ final class AppModel {
         cancelAutomaticAutoComplete()
         suppressAutomaticAutoComplete = false
         dealSerial += 1
+        dealAnimationEnabled = true
         moveSoundClips = [:]
         specialVictoryForCurrentDeal = false
         elapsed = 0
@@ -2568,6 +2573,8 @@ final class AppModel {
         var transaction = Transaction()
         transaction.disablesAnimations = true
         dealSerial += 1
+        // A saved in-progress game is shown already laid out, without replaying the deal.
+        dealAnimationEnabled = false
         withTransaction(transaction) {
             game = restored
         }
@@ -2587,11 +2594,7 @@ final class AppModel {
         reloadMoves()
         noteSolverPositionChanged()
         persist()
-        // Returning to the parked game replays its opening deal animation (dealSerial changed),
-        // so it gets the same deal sound as a new deal, synced to that animation.
-        if !game.state.won {
-            sounds.playDeal(duration: estimatedDealAnimationDuration())
-        }
+        // The restored table appears already laid out, so no deal sound plays.
         showCurrentGamePage()
     }
 
@@ -2953,6 +2956,7 @@ final class AppModel {
         noteLayoutAnchor(for: game)
         self.game = game
         dealSerial += 1
+        dealAnimationEnabled = true
         clearMotion()
         if game.state.won {
             victoryCelebrationVisible = true
@@ -3480,6 +3484,7 @@ final class AppModel {
 
     /// The clip the last sound request started. Tests read it.
     var lastStartedSoundClip: PlayedClip? { sounds.lastStartedClip }
+    func clearLastStartedSoundClipForTesting() { sounds.clearLastStartedClipForTesting() }
     /// The exact duration of the last deal audio clip scheduled. Tests read it.
     var lastDealAudioDuration: TimeInterval? { sounds.lastDealAudioDuration }
 
@@ -3856,6 +3861,7 @@ final class AppModel {
         confirmDealAction = false
         pendingDealConfirmation = nil
         dealSerial += 1
+        dealAnimationEnabled = true
         moveSoundClips = [:]
         specialVictoryForCurrentDeal = false
         victoryCelebrationVisible = false

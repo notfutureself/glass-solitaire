@@ -31,20 +31,26 @@ import CoreGraphics
             #expect(model.game.metadata.id == other)
             model.selectGame(id)
             #expect(model.game.metadata.id == id)
+            // A game visited earlier in this loop comes back from its saved deal, laid out
+            // and silent (v2.1.1); Restart Deal opens it fresh with the deal sound.
+            if !model.dealAnimationEnabled { model.restartDeal() }
+            #expect(model.dealAnimationEnabled)
             let scene = TableCanvas.buildMetalScene(model: model, area: area)
             #expect(!scene.dealPlan.isEmpty, "\(id) has no opening deal plan")
             #expect(model.lastStartedSoundClip?.event == "deal01", "\(id) opening deal is silent")
             let audio = try #require(model.lastDealAudioDuration, "\(id) opening deal has no deal audio")
             #expect(audio > 0.05, "\(id) deal audio too short")
 
-            // Switch away and come back with "Voltar": the opening deal animation replays,
-            // so the deal sound must play again too.
+            // Switch away and come back with "Voltar": the saved game appears already laid
+            // out (v2.1.1), so no deal animation replays and no deal sound plays.
             let away = ids.first { $0 != id && $0 != other }!
             model.selectGame(away)
             #expect(model.canReturnToPreviousGame)
+            model.clearLastStartedSoundClipForTesting()
             model.returnToPreviousGame()
             #expect(model.game.metadata.id == id)
-            #expect(model.lastStartedSoundClip?.event == "deal01", "\(id) is silent when returned to")
+            #expect(!model.dealAnimationEnabled, "\(id) replays the deal animation when returned to")
+            #expect(model.lastStartedSoundClip?.event != "deal01", "\(id) plays the deal sound when returned to")
             checked += 1
         }
         #expect(checked == 220)
@@ -102,6 +108,9 @@ import CoreGraphics
             _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
             model.returnToPreviousGame()
             #expect(model.game.metadata.id == meta.id)
+            // Returning shows the saved game laid out (v2.1.1); Restart Deal plays the opening deal.
+            model.restartDeal()
+            #expect(model.dealAnimationEnabled)
             let dealScene = TableCanvas.buildMetalScene(model: model, area: area)
             var sawEmptyStart = true
             var grew = false

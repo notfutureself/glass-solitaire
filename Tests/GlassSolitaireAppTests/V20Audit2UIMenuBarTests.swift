@@ -178,11 +178,11 @@ import SwiftUI
         #if APP_STORE
         #expect(features == ["glass", "games", "tables", "private", "native"])
         #else
-        #expect(features == ["privacytab", "sidebar", "motion"])
+        #expect(features == ["cathedrale", "privacytab", "sidebar", "motion"])
         #endif
         #expect(WhatsNewSheet.fixItems.map(\.id) == ["draw3", "reflow", "drag", "layering", "voiceover"])
         #expect(Set(features).isDisjoint(with: WhatsNewSheet.fixItems.map(\.id)), "bug fixes belong on the Fixes tab only")
-        #expect(WhatsNewRelease.currentID == "2.0.0")
+        #expect(WhatsNewRelease.currentID == "2.1.1")
         for item in WhatsNewSheet.releaseItems {
             #expect(NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil) != nil, "\(item.symbol) is not an SF Symbol")
         }

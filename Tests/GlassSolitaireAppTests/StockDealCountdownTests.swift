@@ -66,6 +66,10 @@ import CoreGraphics
             _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
             model.selectGame(id)
             #expect(model.game.metadata.id == id)
+            // A game with a saved deal comes back already laid out (v2.1.1); Restart Deal
+            // then plays the opening deal whose stock countdown this test follows.
+            if !model.dealAnimationEnabled { model.restartDeal() }
+            #expect(model.dealAnimationEnabled)
             let scene = TableCanvas.buildMetalScene(model: model, area: area)
             #expect(scene.stockPileIndex >= 0, "\(id) has no stock pile in the scene")
             let final = stockCount(model)
@@ -95,14 +99,17 @@ import CoreGraphics
         scene = TableCanvas.buildMetalScene(model: model, area: area)
         checkCountdown(recordDeal(engine, scene: scene, time: &t), final: stockCount(model), dealt: scene.dealPlan.count, label: "carpet restartDeal")
 
-        // Returning to a parked game replays its opening deal, so the stock counts down again.
+        // Returning to a parked game shows it already laid out (v2.1.1), so the stock badge
+        // shows the final count at once, without a countdown.
         model.selectGame("spider-1")
         _ = recordDeal(engine, scene: TableCanvas.buildMetalScene(model: model, area: area), time: &t)
         #expect(model.canReturnToPreviousGame)
         model.returnToPreviousGame()
         #expect(model.game.metadata.id == "carpet")
+        #expect(!model.dealAnimationEnabled)
         scene = TableCanvas.buildMetalScene(model: model, area: area)
-        checkCountdown(recordDeal(engine, scene: scene, time: &t), final: stockCount(model), dealt: scene.dealPlan.count, label: "carpet return")
+        let returned = recordDeal(engine, scene: scene, time: &t)
+        #expect(returned.allSatisfy { $0 == stockCount(model) }, "carpet return counted the stock down: \(Set(returned))")
     }
 
     @Test func openingTheAppOnASavedGameShowsTheFinalStockCountWithoutCountdown() async throws {
@@ -141,6 +148,8 @@ import CoreGraphics
             _ = engine.step(scene: TableCanvas.buildMetalScene(model: model, area: area), at: t)
             model.selectGame(id)
             guard model.game.metadata.id == id else { continue }
+            if !model.dealAnimationEnabled { model.restartDeal() }
+            #expect(model.dealAnimationEnabled)
             let scene = TableCanvas.buildMetalScene(model: model, area: area)
             if !model.game.presentsStock {
                 #expect(scene.stockPileIndex == -1, "\(id) shows no stock but tracks one")

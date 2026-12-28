@@ -145,7 +145,7 @@ import SwiftUI
     }
 
     @Test func whatsNewDescribesThe200ReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "2.0.0")
+        #expect(WhatsNewRelease.currentID == "2.1.1")
         #expect(StringCatalog.text("whatsNew.tab.features", .en) == "Features")
         #expect(StringCatalog.text("whatsNew.tab.features", .ptBR) == "Novidades")
         #expect(StringCatalog.text("whatsNew.tab.fixes", .en) == "Fixes")
@@ -166,7 +166,7 @@ import SwiftUI
             }
         }
         #else
-        features = ["privacytab", "sidebar", "motion"]
+        features = ["cathedrale", "privacytab", "sidebar", "motion"]
         #expect(StringCatalog.text("whatsNew.privacytab.title", .en).contains("Privacy"))
         #expect(StringCatalog.text("whatsNew.privacytab.title", .ptBR).contains("Privacidade"))
         #endif

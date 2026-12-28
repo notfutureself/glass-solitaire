@@ -111,6 +111,11 @@ final class SoundBoard {
 
     /// What the most recent `play` call actually started, if anything.
     private(set) var lastStartedClip: PlayedClip?
+
+    /// Forgets the last started clip so a test can tell whether the next action starts a sound.
+    func clearLastStartedClipForTesting() {
+        lastStartedClip = nil
+    }
     /// Exact duration of the most recently scheduled deal clip (natural or duration-synced).
     private(set) var lastDealAudioDuration: TimeInterval?
     /// How many deal clips have successfully started playing (monotonic counter for tests).

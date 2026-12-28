@@ -1154,6 +1154,7 @@ struct TableCanvas: View {
         scene.spawnTransitions = model.spawnTransitions
         scene.stockRowDeal = model.stockRowDeal
         scene.dealSerial = model.dealSerial
+        scene.dealAnimationEnabled = model.dealAnimationEnabled
         scene.dealOrigin = dealOrigin(geometry: geometry)
         scene.dealStackedPiles = stackedReserveCards
         if model.game.presentsStock, let talon = model.game.layout.talon.first,
