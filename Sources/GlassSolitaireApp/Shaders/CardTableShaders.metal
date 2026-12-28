@@ -1008,7 +1008,7 @@ struct GlassUniforms {
     float2 viewportPoints;
     float time;             // seconds, drives the card-back shimmer
     float instanceCount;
-    float foregroundOnTop;  // 1 for Frisco Classic & Monochrome (onyx/colored glass on top), 0 for Frisco Etched (center art inside glass)
+    float foregroundOnTop;  // 0 = Frisco Etched, 1 = Frisco Classic/Monochrome, 2 = Cathédrale stained glass
     float maxCardZ;         // highest card plane in the TLAS (points); nothing can occlude a point at/above it
     float2 movingInfoRange;
     float4 rtShadowBounds;  // canvas points: minX, minY, maxX, maxY where a card can cast shadow/AO
@@ -1451,6 +1451,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
             float stackEnergy = rtOn ? 1.0 : rtStackEnergy(in.cardFlagsRaw);
             float3 rtSurfaceAdd = float3(0.0);
             float underBleed = 0.0;
+            float rtVis = 1.0;
             if (rtOn && d < 0.0) {
                 float scale = max(in.cardScale, 0.4);
                 float3 P = float3(in.cardCenter + rtRotate(in.localPos, in.cardRotation), 0.0);
@@ -1463,6 +1464,7 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 if (P.z < glass.maxCardZ - 0.5) {
                     vis = rtVisibility(rtScene, rtInfos, P, 0xFFFFFFFFu, in.position.xy, scale);
                 }
+                rtVis = vis;
                 // Gentle shadow on passive external light only, so revealed cards beneath a dragged card never go dark.
                 body *= mix(0.84, 1.0, vis);
 
@@ -1594,9 +1596,79 @@ fragment float4 liquidGlassCardFragment(CardVaryings in [[stage_in]],
                 }
             }
             float4 fg = cardTextures.sample(cardSampler, clamp(fgUV, 0.0, 1.0), slice);
+            bool isStainedGlass = glass.foregroundOnTop > 1.5;
             bool fgOnTop = glass.foregroundOnTop > 0.5;
 
-            if (slice == 52u) {
+            if (isStainedGlass) {
+                // Cathédrale Gothic stained glass: full-bleed leaded colored glass panes with
+                // subtle Beer-Lambert backdrop transmission, balanced Internal Light backlighting
+                // (preserving deep ruby and Chartres cobalt saturation), and a luminous front
+                // outer stained-glass border reacting directly to the active Internal Light.
+                float3 paneRGB = fg.rgb;
+                float paneLum = dot(paneRGB, float3(0.2126, 0.7152, 0.0722));
+                // 0 on opaque dark lead cames, 1 on translucent stained-glass panes.
+                float glassMask = smoothstep(0.012, 0.055, paneLum);
+
+                // Subtle real-time refracted backdrop transmission through glass panes only.
+                float3 stained = paneRGB * (0.94 + 0.14 * transmitted * glassMask);
+
+                // Gentle Internal Light backlight on inner panes (never washes out ruby/cobalt).
+                float3 lightTint = mix(goldCore, goldWarm, 0.42);
+                float3 warmFactor = mix(float3(1.0), float3(0.86) + lightTint * 0.42, 0.34 * glassMask);
+                stained = stained * warmFactor
+                    + lightTint * (0.042 * coreGlow + 0.022 * spreadGlow) * glassMask * emitStrength;
+
+                // Symmetric outer stained-glass border (o=18..72 on 1000x1395) glowing with Internal Light
+                // on BOTH front faces and the Rose Window back so flips & RT read as one cohesive glass slab.
+                {
+                    float inBorderX = max(1.0 - smoothstep(0.068, 0.074, fgUV.x), smoothstep(0.926, 0.932, fgUV.x));
+                    float inBorderY = max(1.0 - smoothstep(0.049, 0.054, fgUV.y), smoothstep(0.946, 0.951, fgUV.y));
+                    float borderBand = max(inBorderX, inBorderY);
+                    float medMask = 0.0;
+                    if (slice != 52u) {
+                        // Exclude top-left and bottom-right corner medallions on front faces so indices stay crisp ivory.
+                        float topLeftMed = (1.0 - smoothstep(0.210, 0.222, fgUV.x)) * (1.0 - smoothstep(0.252, 0.264, fgUV.y));
+                        float botRightMed = smoothstep(0.778, 0.790, fgUV.x) * smoothstep(0.736, 0.748, fgUV.y);
+                        medMask = max(topLeftMed, botRightMed);
+                    }
+                    float borderGlass = borderBand * glassMask * (1.0 - medMask);
+
+                    if (borderGlass > 0.001) {
+                        float3 borderLit = paneRGB * (0.36 + 1.38 * lightTint)
+                            + goldCore * (0.14 * emitStrength)
+                            + goldWarm * (0.08 * specRim);
+                        stained = mix(stained, borderLit, borderGlass * 0.88);
+                    }
+                }
+
+                // Crystal glass bevel specular + ray-traced shadows, reflections, and caustics.
+                if (rtOn) {
+                    stained *= mix(0.84, 1.0, rtVis);
+                    if (underBleed > 0.001) {
+                        float bleedFactor = 1.0 - exp(-underBleed * 0.070);
+                        stained += (goldCore * 0.09 + goldWarm * 0.04) * bleedFactor * glassMask;
+                    }
+                    stained += (1.0 - stained) * rtSurfaceAdd * 0.58;
+                }
+                stained *= (1.0 - 0.11 * rimBand * shadeEdge);
+                stained += (1.0 - stained) * (0.42 * specRim) * rimTint;
+                stained += (1.0 - stained) * (edgeLine * (0.24 + 0.50 * lit));
+
+                // Soft chroma-preserving highlight roll-off.
+                float sPeak = max(stained.r, max(stained.g, stained.b));
+                float sRolled = sPeak / (1.0 + max(sPeak - 0.88, 0.0) * 0.75);
+                stained *= sRolled / max(sPeak, 1e-4);
+
+                // Covered top-right suit overlay in Compact / Normal cascades.
+                if (in.overlaySlice != kNoOverlay && !turned) {
+                    float4 ov = cardTextures.sample(cardSampler, clamp(fgUV, 0.0, 1.0), in.overlaySlice);
+                    if (ov.a > 0.002) {
+                        stained = ov.rgb + stained * (1.0 - ov.a);
+                    }
+                }
+
+                body = stained;
+            } else if (slice == 52u) {
                 // Card back: center-out diamond emblem glow + shimmering lattice.
                 if (fg.a > 0.002) {
                     float3 straight = fg.rgb / fg.a;

@@ -193,6 +193,7 @@ enum InterfaceCopy {
         LocalizedLine(key: "settings.friscoClassic", en: "Frisco — Classic", ptBR: "Frisco — Clássico"),
         LocalizedLine(key: "settings.friscoMonochrome", en: "Frisco — Monochrome", ptBR: "Frisco — Monocromático"),
         LocalizedLine(key: "settings.friscoEtched", en: "Frisco — Etched", ptBR: "Frisco — Gravado"),
+        LocalizedLine(key: "settings.cathedrale", en: "Cathédrale", ptBR: "Cathédrale"),
         LocalizedLine(key: "settings.friscoGlow", en: "Internal Light", ptBR: "Luz interna"),
         LocalizedLine(key: "settings.friscoGlow.goldenGate", en: "Golden Gate", ptBR: "Golden Gate"),
         LocalizedLine(key: "settings.friscoGlow.theBay", en: "The Bay", ptBR: "The Bay"),

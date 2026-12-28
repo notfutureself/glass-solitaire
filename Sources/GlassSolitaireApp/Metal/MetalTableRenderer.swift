@@ -1113,7 +1113,7 @@ final class MetalTableRenderer {
             viewportPoints: SIMD2(Float(viewportPoints.width), Float(viewportPoints.height)),
             time: Float((CACurrentMediaTime() - rayTracingStart).truncatingRemainder(dividingBy: 3600.0)),
             instanceCount: 0,
-            foregroundOnTop: glassAppearance.foregroundOnTop ? 1 : 0
+            foregroundOnTop: glassAppearance.stainedGlass ? 2 : (glassAppearance.foregroundOnTop ? 1 : 0)
         )
         frameRayTracingActive = false
         if glassAppearance.rayTracing, let rayTracingScene, tableRayTracePipeline != nil {

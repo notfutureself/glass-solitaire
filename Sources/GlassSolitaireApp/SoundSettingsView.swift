@@ -495,7 +495,8 @@ struct FriscoDeckOptions: View {
     @FocusState private var hexFocused: Bool
 
     private var isFrisco: Bool {
-        AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck
+        (AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck)
+            || AppearanceID.isCathedraleCardset(model.profile.cardsetID)
     }
 
     private var customColorBinding: Binding<Color> {

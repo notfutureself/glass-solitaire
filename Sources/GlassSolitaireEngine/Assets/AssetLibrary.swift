@@ -9,6 +9,8 @@ public enum AppearanceID {
     public static let friscoClassic = "frisco.classic"
     public static let friscoMonochrome = "frisco.monochrome"
     public static let friscoEtched = "frisco.etched"
+    /// Procedural Gothic stained-glass deck ("Cathédrale").
+    public static let cathedrale = "cathedrale"
     /// Legacy cardset ids from earlier builds, retained only for one-way profile migration.
     public static let legacySanFranciscoClassic = "sanFrancisco.classic"
     public static let legacySanFranciscoMonochrome = "sanFrancisco.monochrome"
@@ -24,6 +26,16 @@ public enum AppearanceID {
 
     public static func isFriscoCardset(_ id: String) -> Bool {
         friscoCardsets.contains(id)
+    }
+
+    public static func isCathedraleCardset(_ id: String) -> Bool {
+        id == cathedrale
+    }
+
+    /// True for any deck rendered through the Liquid Glass / Metal stained-glass pipeline
+    /// (supports Internal Light and Metal Ray Tracing).
+    public static func isLiquidGlassCardset(_ id: String) -> Bool {
+        isFriscoCardset(id) || isCathedraleCardset(id)
     }
 
     /// Maps legacy cardset ids from earlier builds to their current Glass Solitaire equivalents.

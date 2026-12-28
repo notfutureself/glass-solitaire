@@ -71,8 +71,8 @@ final class CardTextureAtlas {
     ) -> CardAtlasKey {
         let scale = max(1, min(Int(backingScale.rounded()), 3))
         // External bitmap cardsets with their own back image do not depend on the felt theme.
-        let isFrisco = AppearanceID.isFriscoCardset(cardsetID)
-        let usesThemedBack = !isFrisco && (cardsetID == AppearanceID.builtinCardset
+        let isLiquidGlass = AppearanceID.isLiquidGlassCardset(cardsetID)
+        let usesThemedBack = !isLiquidGlass && (cardsetID == AppearanceID.builtinCardset
             || cardsetID == AppearanceID.classicCardset
             || cardset == nil)
         return CardAtlasKey(
@@ -127,10 +127,12 @@ final class CardTextureAtlas {
             return nil
         }
 
+        let isCathedrale = AppearanceID.isCathedraleCardset(cardsetID)
         let sfVariation = FriscoVariation.from(cardsetID: cardsetID)
-        let isFrisco = sfVariation != nil && friscoDeckURL != nil
-        let isClassic = !isFrisco && cardsetID == AppearanceID.classicCardset && classicDeckURL != nil
-        let isExternal = !isFrisco && !isClassic && cardsetID != AppearanceID.builtinCardset && cardset != nil
+        let isFrisco = !isCathedrale && sfVariation != nil && friscoDeckURL != nil
+        let isLiquidGlass = isFrisco || isCathedrale
+        let isClassic = !isLiquidGlass && cardsetID == AppearanceID.classicCardset && classicDeckURL != nil
+        let isExternal = !isLiquidGlass && !isClassic && cardsetID != AppearanceID.builtinCardset && cardset != nil
         let size = CGSize(width: CGFloat(width), height: CGFloat(height))
         let scale = size.width / CardMetrics.design.width
 
@@ -163,7 +165,9 @@ final class CardTextureAtlas {
             for rank in Rank.allCases {
                 let slice = Int(CardSliceLayout.faceSlice(suit: suit, rank: rank))
                 drawInFlippedContext { ctx in
-                    if isFrisco, let sfVariation, let friscoDeckURL,
+                    if isCathedrale {
+                        CathedraleDeck.drawFace(suit: suit, rank: rank, in: ctx, size: size)
+                    } else if isFrisco, let sfVariation, let friscoDeckURL,
                        let image = art.image(at: FriscoDeck.faceURL(rank: rank, suit: suit, variation: sfVariation, in: friscoDeckURL)) {
                         // Centered and slightly smaller so the margins match the Classic deck.
                         let faceRect = FriscoDeck.faceContentRect(in: size)
@@ -188,7 +192,9 @@ final class CardTextureAtlas {
 
         // 2. Card back (slice 52).
         drawInFlippedContext { ctx in
-            if isFrisco, let friscoDeckURL,
+            if isCathedrale {
+                CathedraleDeck.drawBack(in: ctx, size: size)
+            } else if isFrisco, let friscoDeckURL,
                let back = art.image(at: FriscoDeck.backURL(in: friscoDeckURL)) {
                 drawTransparentLayer(image: back, in: CGRect(origin: .zero, size: size))
             } else if isExternal, let cardset, let back = art.image(at: cardset.backURL) {
@@ -205,6 +211,8 @@ final class CardTextureAtlas {
             drawInFlippedContext { ctx in
                 if isClassic {
                     drawCoveredSuitMark(suit: suit, in: ctx, size: size, scale: scale, usePaperShadow: true)
+                } else if isCathedrale {
+                    CathedraleDeck.drawCoveredSuitMark(suit: suit, in: ctx, size: size)
                 } else if isFrisco {
                     drawCoveredSuitMark(suit: suit, in: ctx, size: size, scale: scale, usePaperShadow: false)
                 }
@@ -228,9 +236,9 @@ final class CardTextureAtlas {
             texture: texture,
             sliceWidth: width,
             sliceHeight: height,
-            hasCoveredSuitOverlays: isClassic || isFrisco,
-            usesPaperBorder: !isExternal && !isFrisco,
-            usesLiquidGlass: isFrisco
+            hasCoveredSuitOverlays: isClassic || isLiquidGlass,
+            usesPaperBorder: !isExternal && !isLiquidGlass,
+            usesLiquidGlass: isLiquidGlass
         )
     }
 
@@ -269,10 +277,12 @@ final class CardTextureAtlas {
             return nil
         }
 
+        let isCathedrale = AppearanceID.isCathedraleCardset(cardsetID)
         let sfVariation = FriscoVariation.from(cardsetID: cardsetID)
-        let isFrisco = sfVariation != nil && friscoDeckURL != nil
-        let isClassic = !isFrisco && cardsetID == AppearanceID.classicCardset && classicDeckURL != nil
-        let isExternal = !isFrisco && !isClassic && cardsetID != AppearanceID.builtinCardset && cardset != nil
+        let isFrisco = !isCathedrale && sfVariation != nil && friscoDeckURL != nil
+        let isLiquidGlass = isFrisco || isCathedrale
+        let isClassic = !isLiquidGlass && cardsetID == AppearanceID.classicCardset && classicDeckURL != nil
+        let isExternal = !isLiquidGlass && !isClassic && cardsetID != AppearanceID.builtinCardset && cardset != nil
         let size = CGSize(width: CGFloat(width), height: CGFloat(height))
         let scale = size.width / CardMetrics.design.width
 
@@ -283,7 +293,9 @@ final class CardTextureAtlas {
         let nsCtx = NSGraphicsContext(cgContext: ctx, flipped: true)
         let previous = NSGraphicsContext.current
         NSGraphicsContext.current = nsCtx
-        if isFrisco, let friscoDeckURL,
+        if isCathedrale {
+            CathedraleDeck.drawBack(in: ctx, size: size)
+        } else if isFrisco, let friscoDeckURL,
            let back = art.image(at: FriscoDeck.backURL(in: friscoDeckURL)) {
             Self.drawTransparentLayer(image: back, in: CGRect(origin: .zero, size: size))
         } else if isExternal, let cardset, let back = art.image(at: cardset.backURL) {

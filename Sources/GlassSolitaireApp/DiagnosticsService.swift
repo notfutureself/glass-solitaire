@@ -603,7 +603,7 @@ final class DiagnosticsService: @unchecked Sendable {
         let renderer = MetalTableSupport.renderer
         let metalDeviceName = renderer?.device.name ?? "Unavailable"
         let rtSupported = renderer?.supportsRayTracing ?? false
-        let rtEnabled = rtSupported && model.profile.friscoRayTracing && AppearanceID.isFriscoCardset(model.profile.cardsetID)
+        let rtEnabled = rtSupported && model.profile.friscoRayTracing && AppearanceID.isLiquidGlassCardset(model.profile.cardsetID)
 
         return DiagnosticsSnapshot(
             appVersion: version,

@@ -11,6 +11,7 @@ Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSp
 | Frisco — Classic (default) | `frisco.classic` | `Resources/FriscoDeck` |
 | Frisco — Monochrome | `frisco.monochrome` | `Resources/FriscoDeck` |
 | Frisco — Etched | `frisco.etched` | `Resources/FriscoDeck` |
+| Cathédrale | `cathedrale` | Procedural (`CathedraleDeck.swift`, `CathedraleCourtArt.swift`) |
 | Classic | `classic` | `Resources/ClassicDeck` |
 
 `AppearanceID.defaultCardset` is `frisco.classic`. `FriscoVariation` (`Assets/FriscoDeck.swift`) lists the three Frisco variations. Legacy cardset ids from earlier builds are mapped once by `AppearanceID.migrateLegacyCardsetID(_:)`. `CardsetPicker` (`TableView.swift`) lists the Classic deck, the Frisco variations, and any other cardsets `AssetLibrary` discovers.
@@ -23,7 +24,7 @@ Appearance choices are stored in `profile.json` (`cardsetID`, `tableID`, `cardSp
 
 `friscoRayTracing` turns Metal Ray Tracing on for Frisco decks when the GPU supports it (`supportsMetalRayTracing`). It is off by default.
 
-`FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls only while a Frisco deck is selected.
+`FriscoDeckOptions` (Settings) and `FriscoMenuOptions` (Game menu) show these controls while a Frisco or Cathédrale deck is selected (`AppearanceID.isLiquidGlassCardset(_:)`). Switching into Cathédrale sets Internal Light to Golden Gate by default while keeping all other lights selectable.
 
 ## Tables
 
@@ -41,4 +42,4 @@ Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that
 
 ## Tests
 
-`Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `PlayAssistAndUniverseTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift` (engine).
+`Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `PlayAssistAndUniverseTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift`, `CathedraleDeckTests.swift` (engine).

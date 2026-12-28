@@ -199,7 +199,8 @@ struct FriscoMenuOptions: View {
     @Bindable var model: AppModel
 
     private var isFrisco: Bool {
-        AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck
+        (AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck)
+            || AppearanceID.isCathedraleCardset(model.profile.cardsetID)
     }
 
     var body: some View {

@@ -482,6 +482,8 @@ final class AppModel {
             if classicDeckURL == nil, friscoDeckURL != nil {
                 loaded.cardsetID = AppearanceID.friscoClassic
             }
+        } else if AppearanceID.isCathedraleCardset(loaded.cardsetID) {
+            // Procedural deck: always available with zero external assets.
         } else if AppearanceID.isFriscoCardset(loaded.cardsetID) {
             if friscoDeckURL == nil {
                 loaded.cardsetID = classicDeckURL != nil ? AppearanceID.classicCardset : AppearanceID.builtinCardset
@@ -1173,15 +1175,23 @@ final class AppModel {
     func selectCardset(_ id: String) {
         if id == AppearanceID.classicCardset {
             guard classicDeckURL != nil else { return }
+        } else if AppearanceID.isCathedraleCardset(id) {
+            // Procedural deck: always available.
         } else if AppearanceID.isFriscoCardset(id) {
             guard friscoDeckURL != nil else { return }
         } else if id != AppearanceID.builtinCardset, library.cardset(id: id) == nil {
             return
         }
+        let switchingIntoCathedrale = AppearanceID.isCathedraleCardset(id)
+            && !AppearanceID.isCathedraleCardset(profile.cardsetID)
         if profile.cardsetID != id {
             art.clear()
         }
         profile.cardsetID = id
+        if switchingIntoCathedrale {
+            // Signature Internal Light for Cathédrale; user remains free to switch lights afterward.
+            profile.friscoGlow = .goldenGate
+        }
         persist()
     }
 

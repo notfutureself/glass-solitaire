@@ -301,6 +301,9 @@ struct GlassAppearance: Equatable, Sendable {
     /// of the frosted glass in glossy onyx / colored Liquid Glass. False for 3 (Etched / Gravado),
     /// where the center design stays embedded inside the glass (corner indices stay on top).
     var foregroundOnTop: Bool = true
+    /// True for the procedural Cathédrale Gothic stained-glass deck (full-bleed leaded glass +
+    /// luminous outer stained-glass border reacting to Internal Light).
+    var stainedGlass: Bool = false
 
     init() {}
 
@@ -309,6 +312,7 @@ struct GlassAppearance: Equatable, Sendable {
         glowHighlightLinear = Self.linear(glow.highlightSRGB(customHex: customGlowHex))
         self.rayTracing = rayTracing
         self.foregroundOnTop = true
+        self.stainedGlass = false
     }
 
     init(glow: FriscoGlowColor, customGlowHex: String = FriscoGlowColor.defaultCustomHex, variation: FriscoVariation?, rayTracing: Bool) {
@@ -316,6 +320,15 @@ struct GlassAppearance: Equatable, Sendable {
         glowHighlightLinear = Self.linear(glow.highlightSRGB(customHex: customGlowHex))
         self.rayTracing = rayTracing
         self.foregroundOnTop = variation != .etched
+        self.stainedGlass = false
+    }
+
+    init(glow: FriscoGlowColor, customGlowHex: String = FriscoGlowColor.defaultCustomHex, cardsetID: String, rayTracing: Bool) {
+        glowCoreLinear = Self.linear(glow.coreSRGB(customHex: customGlowHex))
+        glowHighlightLinear = Self.linear(glow.highlightSRGB(customHex: customGlowHex))
+        self.rayTracing = rayTracing
+        self.stainedGlass = AppearanceID.isCathedraleCardset(cardsetID)
+        self.foregroundOnTop = FriscoVariation.from(cardsetID: cardsetID) != .etched
     }
 
     static func linear(_ c: SIMD3<Float>) -> SIMD3<Float> {

@@ -853,7 +853,8 @@ struct TableCanvas: View {
             ))
         }
 
-        let isFrisco = AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck
+        let isFrisco = (AppearanceID.isFriscoCardset(model.profile.cardsetID) && model.hasFriscoDeck)
+            || AppearanceID.isCathedraleCardset(model.profile.cardsetID)
         let isClassic = model.profile.cardsetID == AppearanceID.classicCardset && model.hasClassicDeck
         let usesPaperBorder = !isFrisco && (isClassic
             || model.profile.cardsetID == AppearanceID.builtinCardset
@@ -1141,7 +1142,7 @@ struct TableCanvas: View {
         scene.glassAppearance = GlassAppearance(
             glow: model.profile.friscoGlow,
             customGlowHex: model.profile.friscoCustomGlowHex,
-            variation: FriscoVariation.from(cardsetID: model.profile.cardsetID),
+            cardsetID: model.profile.cardsetID,
             rayTracing: model.profile.friscoRayTracing
         )
         scene.won = model.victoryCelebrationVisible
@@ -1563,10 +1564,13 @@ struct CardsetPicker: View {
                     Text(model.text(variation.localizationKey)).tag(variation.cardsetID)
                 }
             }
+            Divider()
+            Text(model.text("settings.cathedrale")).tag(AppearanceID.cathedrale)
             let discovered = model.library.cardsets.filter {
                 $0.id != AppearanceID.builtinCardset
                     && $0.id != AppearanceID.classicCardset
                     && !AppearanceID.isFriscoCardset($0.id)
+                    && !AppearanceID.isCathedraleCardset($0.id)
             }
             if !discovered.isEmpty {
                 Divider()
