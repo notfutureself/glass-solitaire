@@ -615,75 +615,114 @@ static float skyCloudPuff(float2 uv, float2 c, float2 r, float warpScale) {
     return 1.0 - smoothstep(0.42, 1.05, dist);
 }
 
+// Density of one cumulus cluster: a flat-bottomed envelope filled with domain-warped
+// fractal noise, so the silhouette breaks into rounded cauliflower lobes.
+static float skyCumulusDensity(float2 uv, float2 c, float2 r, float seed) {
+    float2 d = (uv - c) / r;
+    // Flat base: squash the lower half so the cloud sits on a level underside.
+    float dy = d.y > 0.0 ? d.y * 1.55 : d.y;
+    float2 q = uv * float2(1.0, 1.35);
+    float2 warp = float2(
+        universeFbm(q * 3.1 + float2(seed, -seed * 0.7)),
+        universeFbm(q * 3.1 + float2(-seed * 1.3, seed * 0.9))
+    );
+    float lobes = universeFbm(q * 4.6 + (warp - 0.5) * 1.1 + seed);
+    float detail = universeFbm(q * 11.0 + (warp - 0.5) * 0.6 - seed);
+    float envelope = 1.0 - length(float2(d.x, dy));
+    // Billowing tops: a few round bumps rising from the upper half of the envelope.
+    float bumps = 0.0;
+    for (int k = 0; k < 4; k++) {
+        float bx = -0.62 + 0.41 * float(k) + 0.08 * sin(seed * 3.1 + float(k) * 2.3);
+        float s = sin(seed * 1.7 + float(k) * 1.9);
+        float by = -0.30 - 0.22 * s * s;
+        float br = 0.46 + 0.10 * sin(seed + float(k));
+        float bd = length(float2((d.x - bx) / br, (d.y - by) / (br * 0.95)));
+        bumps = max(bumps, 1.0 - bd);
+    }
+    envelope = max(envelope, bumps * 0.92);
+    return envelope * 0.80 + (lobes - 0.5) * 0.66 + (detail - 0.5) * 0.22;
+}
+
 static float3 renderSkyBackground(float2 point, float2 pixel, float2 center, constant FeltUniforms &u) {
     (void)pixel;
     (void)center;
+    float aspect = u.viewportSize.x / max(u.viewportSize.y, 1.0);
     float2 uv = point / max(u.viewportSize, float2(1.0));
+    // Aspect-correct coordinates so clouds keep round lobes on wide windows.
+    float2 auv = float2(uv.x * aspect, uv.y);
 
     // Pantone palette in linear space:
     // Cloud 11-4201 TCX (#F0EEE9), Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
-    // Grass 20-0185 TPM (#588317), Earth 20-0036 TPM (#955C20).
-    float3 skyBase  = srgbToLinear3(u.base.rgb);                                         // #97BBD8
-    float3 skyTeal  = srgbToLinear3(u.midColor.rgb);                                     // #0099A6
-    float3 cloudCol = srgbToLinear3(u.highlight.rgb);                                    // #F0EEE9
-    float3 grassCol = srgbToLinear3(float3(88.0 / 255.0, 131.0 / 255.0, 23.0 / 255.0));  // #588317
-    float3 earthCol = srgbToLinear3(float3(149.0 / 255.0, 92.0 / 255.0, 32.0 / 255.0));  // #955C20
+    // Grass 20-0185 TPM (#588317).
+    float3 skyPantone = srgbToLinear3(u.base.rgb);                                        // #97BBD8
+    float3 skyTeal    = srgbToLinear3(u.midColor.rgb);                                    // #0099A6
+    float3 cloudCol   = srgbToLinear3(u.highlight.rgb);                                   // #F0EEE9
+    float3 grassCol   = srgbToLinear3(float3(88.0 / 255.0, 131.0 / 255.0, 23.0 / 255.0)); // #588317
 
-    // Serene high-altitude sky gradient: subtle teal-blue depth near top, soft Han Blue mid-sky,
-    // kept slightly rich so white Liquid Glass cards and slot outlines stay crisp and readable.
-    float3 zenith = mix(skyBase, skyTeal, 0.30) * 0.84;
-    float3 midSky = skyBase * 0.90;
-    float3 horizonSky = mix(skyBase, cloudCol, 0.18) * 0.94;
-    float3 sky = mix(zenith, midSky, smoothstep(0.0, 0.52, uv.y));
-    sky = mix(sky, horizonSky, smoothstep(0.55, 0.93, uv.y));
+    // "Mr. Blue Sky": Han Blue lifted and saturated into a luminous clear blue.
+    // Zenith is the deepest, most saturated blue; the sky lightens toward the horizon.
+    float3 clearBlue = srgbToLinear3(float3(58.0 / 255.0, 150.0 / 255.0, 232.0 / 255.0));  // #3A96E8
+    float3 deepBlue  = srgbToLinear3(float3(30.0 / 255.0, 118.0 / 255.0, 214.0 / 255.0));  // #1E76D6
+    float3 paleBlue  = srgbToLinear3(float3(150.0 / 255.0, 204.0 / 255.0, 244.0 / 255.0)); // #96CCF4
+    float3 zenith = mix(deepBlue, skyPantone, 0.10);
+    float3 midSky = mix(clearBlue, skyPantone, 0.22);
+    float3 horizonSky = mix(paleBlue, skyPantone, 0.30);
+    float3 sky = mix(zenith, midSky, smoothstep(0.0, 0.55, uv.y));
+    sky = mix(sky, horizonSky, smoothstep(0.55, 0.95, uv.y));
 
-    // Subtle high-altitude cirrus veil.
-    float cirrus = smoothstep(0.46, 0.82, universeFbm(float2(uv.x * 3.2, uv.y * 6.5) + float2(1.4, -0.8)));
-    sky = mix(sky, mix(sky, cloudCol, 0.35), cirrus * 0.18 * (1.0 - smoothstep(0.70, 0.92, uv.y)));
+    // Faint sunny warmth high in the sky (kept very subtle so cards stay readable).
+    float sunGlow = exp(-dot((auv - float2(0.18 * aspect, 0.06)) * float2(0.9, 1.3), (auv - float2(0.18 * aspect, 0.06)) * float2(0.9, 1.3)) * 2.2);
+    sky = mix(sky, mix(sky, float3(1.0), 0.35), sunGlow * 0.16);
 
-    // Soft stylized volumetric clouds floating high in the sky (upper-left, upper-right, lower-right).
-    float c1 = max(
-        skyCloudPuff(uv, float2(0.24, 0.36), float2(0.15, 0.085), 5.5),
+    // Three full, fluffy cumulus clouds.
+    float dA = skyCumulusDensity(auv, float2(0.30 * aspect, 0.33), float2(0.19 * aspect + 0.05, 0.19), 1.7);
+    float dB = skyCumulusDensity(auv, float2(0.74 * aspect, 0.22), float2(0.16 * aspect + 0.04, 0.17), 4.3);
+    float dC = skyCumulusDensity(auv, float2(0.66 * aspect, 0.66), float2(0.13 * aspect + 0.04, 0.14), 8.1);
+    float density = max(dA, max(dB, dC));
+
+    // Density a little higher up estimates how much cloud sits above this point (self-shadowing).
+    float dA2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.30 * aspect, 0.33), float2(0.20 * aspect + 0.06, 0.15), 1.7);
+    float dB2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.74 * aspect, 0.22), float2(0.17 * aspect + 0.05, 0.13), 4.3);
+    float dC2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.66 * aspect, 0.66), float2(0.14 * aspect + 0.04, 0.11), 8.1);
+    float above = max(dA2, max(dB2, dC2));
+
+    float body = smoothstep(0.02, 0.20, density);
+    float core = smoothstep(0.16, 0.46, density);
+    // Light from above: tops bright white, undersides and crevices a soft cool blue-grey.
+    float lit = clamp(0.55 + (density - above) * 3.2 + core * 0.35, 0.0, 1.0);
+    float3 cloudShadow = mix(srgbToLinear3(float3(176.0 / 255.0, 200.0 / 255.0, 226.0 / 255.0)), sky, 0.25);
+    float3 cloudLight = mix(cloudCol, float3(1.0), 0.55);
+    float3 cloudShade = mix(cloudShadow, cloudLight, lit);
+    // Soft silver lining where the edge is thin.
+    float edge = body * (1.0 - core);
+    cloudShade = mix(cloudShade, cloudLight, edge * 0.35);
+
+    // Soft cloud shadow cast on the sky just below each cloud adds depth.
+    float shadowBelow = smoothstep(0.02, 0.25, max(
+        skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.30 * aspect, 0.33), float2(0.20 * aspect + 0.06, 0.15), 1.7),
         max(
-            skyCloudPuff(uv, float2(0.18, 0.38), float2(0.10, 0.060), 6.2),
-            skyCloudPuff(uv, float2(0.31, 0.38), float2(0.11, 0.062), 6.0)
-        )
-    );
-    float c2 = max(
-        skyCloudPuff(uv, float2(0.66, 0.24), float2(0.16, 0.075), 5.2),
-        max(
-            skyCloudPuff(uv, float2(0.58, 0.26), float2(0.10, 0.052), 6.4),
-            skyCloudPuff(uv, float2(0.75, 0.26), float2(0.11, 0.055), 5.8)
-        )
-    );
-    float c3 = max(
-        skyCloudPuff(uv, float2(0.71, 0.64), float2(0.12, 0.062), 6.0),
-        skyCloudPuff(uv, float2(0.65, 0.66), float2(0.085, 0.046), 6.8)
-    );
-    float cloudMask = clamp(max(c1, max(c2, c3)), 0.0, 1.0);
-    float shadeNoise = universeFbm(uv * 8.0 + float2(4.2, 1.9));
-    float3 cloudUnder = mix(skyBase * 0.88, cloudCol, 0.62);
-    float3 cloudLit = mix(cloudUnder, cloudCol * 0.96, clamp(0.45 + 0.55 * shadeNoise, 0.0, 1.0));
-    float3 color = mix(sky, cloudLit, cloudMask * 0.68);
+            skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.74 * aspect, 0.22), float2(0.17 * aspect + 0.05, 0.13), 4.3),
+            skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.66 * aspect, 0.66), float2(0.14 * aspect + 0.04, 0.11), 8.1)
+        ))) * (1.0 - body);
+    float3 color = sky * (1.0 - shadowBelow * 0.06);
+    color = mix(color, cloudShade, body * (0.55 + 0.45 * core));
+    (void)skyTeal;
 
-    // Thin curved Earth & grass horizon at the very bottom edge ("from high in the sky").
+    // Thin curved grass-only horizon at the very bottom edge ("from high in the sky").
     float dx = (uv.x - 0.5) * 2.0;
     float horizonY = 0.905 + 0.068 * dx * dx;
     float belowHorizon = uv.y - horizonY;
 
-    // Delicate atmospheric rim glow right along the planetary horizon.
     float limbGlow = exp(-pow(belowHorizon / 0.028, 2.0)) * 0.22;
     color = mix(color, cloudCol, limbGlow);
 
     float earthMask = smoothstep(-0.005, 0.007, belowHorizon);
     if (earthMask > 0.001) {
         float terrainTex = universeFbm(float2(uv.x * 16.0, uv.y * 28.0) + float2(2.7, 5.1));
-        float grassDepth = smoothstep(0.012, 0.044, belowHorizon + (terrainTex - 0.5) * 0.014);
-        float3 grassShaded = grassCol * (0.86 + 0.28 * terrainTex);
-        float3 earthShaded = earthCol * (0.82 + 0.30 * terrainTex);
-        float3 ground = mix(grassShaded, earthShaded, grassDepth);
+        float3 grassShaded = grassCol * (0.92 + 0.24 * terrainTex);
+        float3 ground = grassShaded;
         float horizonHaze = 1.0 - smoothstep(0.0, 0.022, belowHorizon);
-        ground = mix(ground, mix(skyBase, grassShaded, 0.55), horizonHaze * 0.38);
+        ground = mix(ground, mix(paleBlue, grassShaded, 0.55), horizonHaze * 0.30);
         color = mix(color, ground, earthMask);
     }
 
@@ -752,7 +791,7 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     // Soft vignette: clear in the middle, gently darker toward the corners (lighter for Sky).
     float2 n = (point - center) / max(length(center), 1.0);
     float v = smoothstep(0.55, 1.25, length(n));
-    float vigScale = (u.patternKind == 8u) ? 0.35 : 1.0;
+    float vigScale = (u.patternKind == 8u) ? 0.0 : 1.0;
     color *= 1.0 - (u.vignetteStrength * vigScale) * v;
 
     // Fine grain, fixed to pixels so it does not swim when the window resizes.

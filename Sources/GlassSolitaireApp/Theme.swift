@@ -18,7 +18,7 @@ enum MetallicPatternKind: UInt32, Sendable, Equatable {
     case itanhaem = 6
     /// Deep black starry cosmos with subtle indigo-violet nebula depth.
     case universe = 7
-    /// High-altitude sky with soft clouds and a thin curved earth/grass horizon at the bottom.
+    /// High-altitude sky with full cumulus clouds and a thin curved grass horizon at the bottom.
     case sky = 8
 }
 
@@ -195,8 +195,9 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
             )
         case .sky:
             // Pantone palette: Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
-            // Cloud 11-4201 TCX (#F0EEE9), Grass 20-0185 TPM (#588317), Earth 20-0036 TPM (#955C20).
+            // Cloud 11-4201 TCX (#F0EEE9), Grass 20-0185 TPM (#588317).
             return MetallicCollectionSpec(
+                // Han Blue 20-0152 TPM stays the palette anchor; the shader lifts and saturates it.
                 shadow: MetallicCollectionSpec.srgb(0x97BBD8),
                 mid: MetallicCollectionSpec.srgb(0x0099A6),
                 highlight: MetallicCollectionSpec.srgb(0xF0EEE9),

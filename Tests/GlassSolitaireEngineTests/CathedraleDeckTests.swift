@@ -120,3 +120,24 @@ import Testing
     #expect(hearts.ink.r > 0.55 && hearts.ink.g < 0.20 && hearts.ink.b < 0.25)
     #expect(diamonds.ink.r > 0.55 && diamonds.ink.g < 0.20 && diamonds.ink.b < 0.25)
 }
+
+@Test func cathedraleRedSuitsCarryIvoryRimAndDiamondsGlassDiffersFromHearts() {
+    // Traditional: all four suits carry the ivory rim (red suits match the black suits).
+    for suit in [Suit.hearts, .diamonds, .spades, .clubs] {
+        #expect(CathedraleDeck.suitColors(for: suit, palette: .traditional).pipNeedsBrightRim, "Missing ivory rim")
+    }
+    for suit in [Suit.hearts, .diamonds] {
+        #expect(CathedraleDeck.suitColors(for: suit, palette: .fourColor).pipNeedsBrightRim, "Missing ivory rim")
+    }
+    let hearts = CathedraleDeck.suitColors(for: .hearts, palette: .traditional)
+    let diamonds = CathedraleDeck.suitColors(for: .diamonds, palette: .traditional)
+    // Pip and index ink stay the same red on both red suits (two-color rule).
+    func same(_ a: CathedraleDeck.RGB, _ b: CathedraleDeck.RGB) -> Bool { a.r == b.r && a.g == b.g && a.b == b.b }
+    #expect(same(diamonds.ink, hearts.ink))
+    #expect(same(diamonds.pipFill, hearts.pipFill))
+    // Diamonds glass: Pantone 20-0058 TPM Copper Skillet #B95118 and 20-0056 TPM Coralessence #F3705F.
+    #expect(abs(diamonds.fieldDeep.r - 185.0 / 255.0) < 0.01 && abs(diamonds.fieldDeep.g - 81.0 / 255.0) < 0.01)
+    #expect(abs(diamonds.fieldMid.r - 243.0 / 255.0) < 0.01 && abs(diamonds.fieldMid.b - 95.0 / 255.0) < 0.01)
+    #expect(!same(diamonds.fieldDeep, hearts.fieldDeep))
+    #expect(!same(diamonds.fieldMid, hearts.fieldMid))
+}

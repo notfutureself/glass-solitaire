@@ -70,7 +70,8 @@ The Metal shaders use published graphics techniques:
 - Blurred rounded rectangles: Raph Levien — https://raphlinus.github.io/graphics/2020/04/21/blurred-rounded-rects.html
 - Triangular-PDF dithering against gradient banding: Mikkel Gjoel and others.
 - Dual Kawase blur for the frosted glass backdrop: Masaki Kawase, *"Frame Buffer Postprocessing Effects in DOUBLE-S.T.E.A.L (Wreckless)"*, GDC 2003.
-- Procedural Sky table background color palette references: Pantone Color Finder (11-4201 TCX Cloud Dancer, 20-0152 TPM Han Blue, 20-0171 TPM Space Cadet, 20-0185 TPM Tortuga Bay, 20-0036 TPM Two Penny) — https://www.pantone.com/color-finder.
+- Procedural Sky table background color palette references: Pantone Color Finder (11-4201 TCX Cloud Dancer, 20-0152 TPM Han Blue, 20-0171 TPM Space Cadet, 20-0185 TPM Tortuga Bay) — https://www.pantone.com/color-finder.
+- Cathédrale diamonds stained-glass palette references: Pantone Color Finder (20-0058 TPM Copper Skillet, 20-0056 TPM Coralessence) — https://www.pantone.com/color-finder/20-0058-tpm and https://www.pantone.com/color-finder/20-0056-tpm.
 
 ## Solver Research References
 

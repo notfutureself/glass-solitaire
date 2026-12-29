@@ -185,6 +185,12 @@ public enum CathedraleDeck {
         static let vermilion = RGB(0xE56B24)
         static let amberPale = RGB(0xF4A662)
 
+        /// Diamonds stained glass, distinct from the ruby of hearts: a mix of
+        /// Pantone 20-0058 TPM Copper Skillet (#B95118) and 20-0056 TPM Coralessence (#F3705F).
+        static let diamondCopperNight = RGB(0x6E2F0C)
+        static let diamondCopper = RGB(0xB95118)
+        static let diamondCoral = RGB(0xF3705F)
+
         static let fourColorAmberNight = RGB(0x6C3D08)
         static let fourColorAmberDeep = RGB(0xB36810)
         static let fourColorAmber = RGB(0xE09222)
@@ -274,24 +280,25 @@ public enum CathedraleDeck {
                 accent: CathedralePalette.cobalt,
                 pipGold: RGB(0xF3C24A),
                 pipFill: traditionalRedPip,
-                pipNeedsBrightRim: false,
+                pipNeedsBrightRim: true,
                 ink: traditionalRedInk,
                 courtPrimary: CathedralePalette.ruby,
                 courtSecondary: CathedralePalette.cobalt,
                 courtTrim: CathedralePalette.rubyGold
             )
         case (.diamonds, .traditional):
+            // Glass shifts to copper/coral (Pantone 20-0058 + 20-0056 TPM); pip and index ink stays red.
             return SuitColorSet(
-                fieldNight: CathedralePalette.amberNight,
-                fieldDeep: CathedralePalette.amberRuby,
-                fieldMid: CathedralePalette.vermilion,
+                fieldNight: CathedralePalette.diamondCopperNight,
+                fieldDeep: CathedralePalette.diamondCopper,
+                fieldMid: CathedralePalette.diamondCoral,
                 accent: CathedralePalette.cobaltDeep,
                 pipGold: CathedralePalette.goldBright,
                 pipFill: traditionalRedPip,
-                pipNeedsBrightRim: false,
+                pipNeedsBrightRim: true,
                 ink: traditionalRedInk,
-                courtPrimary: CathedralePalette.amberRuby,
-                courtSecondary: CathedralePalette.purple,
+                courtPrimary: CathedralePalette.diamondCopper,
+                courtSecondary: CathedralePalette.diamondCoral,
                 courtTrim: CathedralePalette.goldBright
             )
         case (.diamonds, .fourColor):
@@ -302,7 +309,7 @@ public enum CathedraleDeck {
                 accent: CathedralePalette.cobaltDeep,
                 pipGold: CathedralePalette.goldPale,
                 pipFill: CathedralePalette.fourColorAmber,
-                pipNeedsBrightRim: false,
+                pipNeedsBrightRim: true,
                 ink: RGB(0x9E5A08),
                 courtPrimary: CathedralePalette.fourColorAmber,
                 courtSecondary: CathedralePalette.cobalt,
