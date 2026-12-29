@@ -82,8 +82,15 @@ import GlassSolitaireEngine
     model.installGame(try plantedHintDeal())
     try await solveCurrent(model)
     model.setSolverAsHint(true)
+    // Use a bundled deal known to be winnable; the planted local entry 8 is not a winnable deal.
+    let bundled = try #require(model.bundledSolvableDeals["russian-solitaire"])
+    #expect(bundled.deals.contains(27))
+    model.localSolvableDeals["russian-solitaire"] = nil
+    model.bundledSolvableDeals["russian-solitaire"] = SolvableDealList(gameID: "russian-solitaire", deals: [27], nextDeal: 28)
+    model.invalidateSolvableDealCache()
     #expect(model.solvableDealsAvailable)
     model.newSolvableDeal()
+    #expect(model.game.state.dealNumber == 27)
     #expect(model.currentDealStartedSolvable)
     // A new deal keeps the player's choice, and the solver fills a route for it.
     #expect(model.solverAsHint)

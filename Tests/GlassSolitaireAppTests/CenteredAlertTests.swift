@@ -154,7 +154,9 @@ struct CenteredAlertTests {
         let app = try Self.source("Sources/GlassSolitaireApp/GlassSolitaireApp.swift")
         #expect(app.contains(".sheet(isPresented: $model.confirmSolverCancel)"))
         #expect(app.contains(".sheet(isPresented: $model.confirmDealAction)"))
-        #expect(app.components(separatedBy: "CenteredAlertView(").count - 1 == 2)
+        // Solver interruption, replacement confirmation, and leaving the solver's solution path.
+        #expect(app.contains("get: { model.solverPathLostAlert != nil }"))
+        #expect(app.components(separatedBy: "CenteredAlertView(").count - 1 == 3)
         #expect(app.contains("model.solverDialogDismissed()"))
         let settings = try Self.source("Sources/GlassSolitaireApp/SoundSettingsView.swift")
         #expect(settings.contains(".sheet(isPresented: $confirmsEraseLocalData)"))

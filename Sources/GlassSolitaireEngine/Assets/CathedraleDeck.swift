@@ -186,7 +186,7 @@ public enum CathedraleDeck {
         static let amberPale = RGB(0xF4A662)
 
         /// Diamonds stained glass, distinct from the ruby of hearts: a mix of
-        /// Pantone 20-0058 TPM Copper Skillet (#B95118) and 20-0056 TPM Coralessence (#F3705F).
+        /// reference color 20-0058 TPM Copper Skillet (#B95118) and 20-0056 TPM Coralessence (#F3705F).
         static let diamondCopperNight = RGB(0x6E2F0C)
         static let diamondCopper = RGB(0xB95118)
         static let diamondCoral = RGB(0xF3705F)
@@ -287,7 +287,7 @@ public enum CathedraleDeck {
                 courtTrim: CathedralePalette.rubyGold
             )
         case (.diamonds, .traditional):
-            // Glass shifts to copper/coral (Pantone 20-0058 + 20-0056 TPM); pip and index ink stays red.
+            // Glass shifts to copper/coral (reference color 20-0058 + 20-0056 TPM); pip and index ink stays red.
             return SuitColorSet(
                 fieldNight: CathedralePalette.diamondCopperNight,
                 fieldDeep: CathedralePalette.diamondCopper,

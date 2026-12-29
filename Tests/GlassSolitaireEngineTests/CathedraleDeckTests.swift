@@ -135,7 +135,7 @@ import Testing
     func same(_ a: CathedraleDeck.RGB, _ b: CathedraleDeck.RGB) -> Bool { a.r == b.r && a.g == b.g && a.b == b.b }
     #expect(same(diamonds.ink, hearts.ink))
     #expect(same(diamonds.pipFill, hearts.pipFill))
-    // Diamonds glass: Pantone 20-0058 TPM Copper Skillet #B95118 and 20-0056 TPM Coralessence #F3705F.
+    // Diamonds glass: reference color 20-0058 TPM Copper Skillet #B95118 and 20-0056 TPM Coralessence #F3705F.
     #expect(abs(diamonds.fieldDeep.r - 185.0 / 255.0) < 0.01 && abs(diamonds.fieldDeep.g - 81.0 / 255.0) < 0.01)
     #expect(abs(diamonds.fieldMid.r - 243.0 / 255.0) < 0.01 && abs(diamonds.fieldMid.b - 95.0 / 255.0) < 0.01)
     #expect(!same(diamonds.fieldDeep, hearts.fieldDeep))

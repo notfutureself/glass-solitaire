@@ -651,10 +651,10 @@ static float3 renderSkyBackground(float2 point, float2 pixel, float2 center, con
     // Aspect-correct coordinates so clouds keep round lobes on wide windows.
     float2 auv = float2(uv.x * aspect, uv.y);
 
-    // Pantone palette in linear space:
+    // Reference palette in linear space (attribution in CREDITS.md):
     // Cloud 11-4201 TCX (#F0EEE9), Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
     // Grass 20-0185 TPM (#588317).
-    float3 skyPantone = srgbToLinear3(u.base.rgb);                                        // #97BBD8
+    float3 skyReference = srgbToLinear3(u.base.rgb);                                        // #97BBD8
     float3 skyTeal    = srgbToLinear3(u.midColor.rgb);                                    // #0099A6
     float3 cloudCol   = srgbToLinear3(u.highlight.rgb);                                   // #F0EEE9
     float3 grassCol   = srgbToLinear3(float3(88.0 / 255.0, 131.0 / 255.0, 23.0 / 255.0)); // #588317
@@ -664,9 +664,9 @@ static float3 renderSkyBackground(float2 point, float2 pixel, float2 center, con
     float3 clearBlue = srgbToLinear3(float3(58.0 / 255.0, 150.0 / 255.0, 232.0 / 255.0));  // #3A96E8
     float3 deepBlue  = srgbToLinear3(float3(30.0 / 255.0, 118.0 / 255.0, 214.0 / 255.0));  // #1E76D6
     float3 paleBlue  = srgbToLinear3(float3(150.0 / 255.0, 204.0 / 255.0, 244.0 / 255.0)); // #96CCF4
-    float3 zenith = mix(deepBlue, skyPantone, 0.10);
-    float3 midSky = mix(clearBlue, skyPantone, 0.22);
-    float3 horizonSky = mix(paleBlue, skyPantone, 0.30);
+    float3 zenith = mix(deepBlue, skyReference, 0.10);
+    float3 midSky = mix(clearBlue, skyReference, 0.22);
+    float3 horizonSky = mix(paleBlue, skyReference, 0.30);
     float3 sky = mix(zenith, midSky, smoothstep(0.0, 0.55, uv.y));
     sky = mix(sky, horizonSky, smoothstep(0.55, 0.95, uv.y));
 

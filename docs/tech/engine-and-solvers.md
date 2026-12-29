@@ -76,3 +76,5 @@ The sidebar Solver tab shows a menu `Picker` for the choice on every game, with 
 - Enabling **Use Solver as Hint** (`setSolverAsHint(true)`) also enables **Automatic** (`automaticSolverSwitchOn`); disabling **Automatic** disables **Use Solver as Hint**.
 - Deals opened from the solvable pool (`performNewSolvableDeal`) start with **Use Solver as Hint** and **Automatic** enabled from move 0.
 - When the player leaves the solution path and `finishSolver` returns `.undetermined` or `.unwinnable`, both toggles turn off and a centered SwiftUI sheet (`solverPathLostAlert`) offers `rewindToLastPredictableMove()`.
+- A new deal keeps the player's **Use Solver as Hint** choice and starts tracking the new deal. Changing the deal silently cancels the automatic background search used for solver hints; a manual solver run still asks for confirmation.
+- If the solver returns `.undetermined` before the first move of a deal, solver hints remain enabled and no alert appears; the player has not left the solution path.

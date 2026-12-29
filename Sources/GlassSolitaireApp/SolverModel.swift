@@ -117,6 +117,12 @@ extension AppModel {
 
     func solverAllows(_ change: DealChange) -> Bool {
         guard solverRunning else { return true }
+        // Solver hints run automatically in the background, including on every solvable-pool deal.
+        // Changing the deal discards that background search without another confirmation.
+        if !solverManual && solverAsHint {
+            cancelSolverSearch()
+            return true
+        }
         pendingDealChange = change
         interruptChoice = .cancel
         confirmSolverCancel = true
@@ -289,7 +295,11 @@ extension AppModel {
             hintRouteIndex = 0
         } else if result.verdict == .undetermined || result.verdict == .unwinnable {
             clearHintRoute()
-            if solverAsHint, !isReplaying, !game.state.won {
+            // An inconclusive short search at the start of a deal does not mean the player left
+            // the solution path. Keep hints on; the solver checks again after the next move.
+            let initialSearchInconclusive = result.verdict == .undetermined
+                && game.state.moveCount == 0 && game.history.undoCount == 0
+            if solverAsHint, !initialSearchInconclusive, !isReplaying, !game.state.won {
                 solverAsHint = false
                 if profile.automaticSolver {
                     profile.automaticSolver = false

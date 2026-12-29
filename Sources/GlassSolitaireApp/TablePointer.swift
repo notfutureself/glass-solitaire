@@ -193,7 +193,7 @@ enum TablePointerRouter {
             // make the game window key explicitly so PlayClock and window chrome stay active.
             if let window = anchor.window {
                 if NSApp?.isActive != true {
-                    NSApp?.activate(ignoringOtherApps: true)
+                    NSApp?.activate()
                 }
                 if !window.isKeyWindow {
                     window.makeKeyAndOrderFront(nil)

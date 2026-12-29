@@ -89,7 +89,23 @@ struct FeedbackBatchDec29Tests {
         #expect(model.lastPredictableUndoDepth == 0)
     }
 
-    @Test("Item 5: Sky background uses Pantone palette and EN/pt-BR localization")
+    @Test("An inconclusive solver search at the start of a deal keeps solver hints on")
+    func inconclusiveInitialSearchKeepsSolverHints() {
+        let model = makeModel()
+        model.performSelectGame("klondike")
+        model.cancelSolverSearch()
+        model.solverAsHint = true
+        model.profile.automaticSolver = true
+        model.lastPredictableUndoDepth = 0
+        model.solverRunID += 1
+        model.solverRunning = true
+        model.finishSolver(SolverResult.make(verdict: .undetermined, stop: .timeBudget, route: [], nodes: 500, seconds: 0.35), run: model.solverRunID)
+        #expect(model.solverAsHint)
+        #expect(model.automaticSolverSwitchOn)
+        #expect(model.solverPathLostAlert == nil)
+    }
+
+    @Test("Item 5: Sky background uses reference color palette and EN/pt-BR localization")
     func skyBackgroundMetadataAndColors() {
         #expect(FeltTheme.allCases.contains(.sky))
         #expect(FeltTheme.sky.label == "Sky")

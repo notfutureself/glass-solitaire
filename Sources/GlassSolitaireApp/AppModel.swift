@@ -2451,8 +2451,8 @@ final class AppModel {
         resultRecorded = false
         undoCount = 0
         selection = nil
-        solverAsHint = false
-        lastPredictableUndoDepth = nil
+        // Keep the player's solver-hint choice across new deals; reset only the previous deal's path.
+        lastPredictableUndoDepth = solverAsHint ? 0 : nil
         solverPathLostAlert = nil
         clearMotion()
         clearHint()

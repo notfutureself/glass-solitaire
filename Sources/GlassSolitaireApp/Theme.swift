@@ -194,7 +194,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
                 cardBack: SIMD3<Float>(0.17, 0.16, 0.20)
             )
         case .sky:
-            // Pantone palette: Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
+            // Reference palette (see CREDITS.md): Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
             // Cloud 11-4201 TCX (#F0EEE9), Grass 20-0185 TPM (#588317).
             return MetallicCollectionSpec(
                 // Han Blue 20-0152 TPM stays the palette anchor; the shader lifts and saturates it.

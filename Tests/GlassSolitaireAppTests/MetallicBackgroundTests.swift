@@ -11,16 +11,26 @@ import GlassSolitaireEngine
 @MainActor
 @Suite struct MetallicBackgroundTests {
 
-    @Test func allSevenTableCollectionsHaveDistinctPatternsAndValidSpecs() throws {
+    @Test func allEightTableCollectionsHaveDistinctPatternsAndValidSpecs() throws {
         let themes = FeltTheme.allCases
-        #expect(themes.count == 7)
+        // Seven existing collections plus Sky.
+        #expect(themes.count == 8)
+        #expect(themes.contains(.sky))
         let patterns = Set(themes.map { $0.spec.pattern })
-        #expect(patterns.count == 7)
+        #expect(patterns.count == 8)
         for theme in themes {
             let s = theme.spec
-            #expect(s.brushStrength > 0 && s.brushStrength <= 1)
-            #expect(s.flakeStrength > 0 && s.flakeStrength <= 1)
-            #expect(s.sheenStrength > 0 && s.sheenStrength <= 1)
+            if theme == .sky {
+                // Sky is an open, non-metallic background, so it intentionally has no metallic finish.
+                #expect(s.pattern == .sky)
+                #expect(s.brushStrength == 0)
+                #expect(s.flakeStrength == 0)
+                #expect(s.sheenStrength == 0)
+            } else {
+                #expect(s.brushStrength > 0 && s.brushStrength <= 1)
+                #expect(s.flakeStrength > 0 && s.flakeStrength <= 1)
+                #expect(s.sheenStrength > 0 && s.sheenStrength <= 1)
+            }
             #expect(s.patternStrength > 0 && s.patternStrength <= 1)
         }
     }
@@ -100,6 +110,7 @@ import GlassSolitaireEngine
         #expect(uni.0 < 35 && uni.1 < 35 && uni.2 < 48, "Universe should stay deep obsidian space-black: \(uni)")
     }
 
+    // Keep third-party color trademarks out of app source and UI; palette attribution lives in CREDITS.
     @Test func sourcesContainNoColorTrademarkStrings() throws {
         let root = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

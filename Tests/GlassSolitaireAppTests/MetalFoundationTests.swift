@@ -88,7 +88,15 @@ import Testing
             let corner = pixel(bytes, width: w, x: 2, y: 2)
             let centerLuma = center.0 + center.1 + center.2
             let cornerLuma = corner.0 + corner.1 + corner.2
-            if theme == .universe {
+            if theme == .sky {
+                // Sky is a bright blue gradient with no vignette.
+                #expect(corner.2 > corner.1 && corner.1 > corner.0, "sky should be blue: \(corner)")
+                for sample in [center, corner] {
+                    // The center may fall on a white cloud.
+                    #expect(sample.2 + 12 >= sample.0, "sky and clouds should be cool or white: \(sample)")
+                    #expect(sample.0 + sample.1 + sample.2 > 300, "sky should stay luminous: \(sample)")
+                }
+            } else if theme == .universe {
                 #expect(centerLuma < 120 && cornerLuma < 120, "universe should stay deep space dark: center=\(center), corner=\(corner)")
             } else {
                 #expect(centerLuma > cornerLuma, "\(theme) studio light dome should illuminate center (\(center)) brighter than corner (\(corner))")
