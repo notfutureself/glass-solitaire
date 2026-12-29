@@ -103,7 +103,7 @@ import Foundation
         #expect(project.contains("CODE_SIGN_ENTITLEMENTS = Resources/GlassSolitaire-MAS.entitlements;"))
         #expect(project.contains("CODE_SIGN_ENTITLEMENTS = Resources/GlassSolitaire.entitlements;"))
         #expect(project.contains("GLASS_SOLITAIRE_DISTRIBUTION = \"mac-app-store\";"))
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.1;").count - 1 == 3)
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.2;").count - 1 == 3)
         #expect(project.contains("PrivacyInfo.xcprivacy in Resources"))
 
         let mas = try Self.source("Resources/GlassSolitaire-MAS.entitlements")

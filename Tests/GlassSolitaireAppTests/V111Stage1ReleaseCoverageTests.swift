@@ -176,7 +176,7 @@ struct V111Stage1ReleaseCoverageTests {
     // MARK: - What's New 1.1.1 copy and release metadata
 
     @Test func whatsNew111CopyDescribesTheReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "2.1.1")
+        #expect(WhatsNewRelease.currentID == "2.1.2")
         let ids = ["look", "shortcuts", "fpshud", "storage", "polish", "volume"]
         for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
             for id in ids {
@@ -201,8 +201,8 @@ struct V111Stage1ReleaseCoverageTests {
 
         let project = try Self.source("GlassSolitaire.xcodeproj/project.pbxproj")
         #expect(!project.contains("MARKETING_VERSION = 1.1.0;"))
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.1;").count - 1 == 3)
-        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 10;").count - 1 == 3)
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.2;").count - 1 == 3)
+        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 11;").count - 1 == 3)
 
         let readme = try Self.source("README.md")
         #expect(!readme.contains("1.1.0"))

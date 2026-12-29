@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "2.1.1"
+    static let currentID = "2.1.2"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -50,6 +50,9 @@ struct WhatsNewSheet: View {
     static let featureItems: [WhatsNewItem] = {
         #if APP_STORE
         return [
+            WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
+            WhatsNewItem(id: "solverhint", symbol: "lightbulb", tint: .yellow),
+            WhatsNewItem(id: "cathedraleinks", symbol: "suit.diamond", tint: .red),
             WhatsNewItem(id: "cathedrale", symbol: "building.columns", tint: .indigo),
             WhatsNewItem(id: "glass", symbol: "sparkles", tint: .purple),
             WhatsNewItem(id: "games", symbol: "suit.spade", tint: .primary),
@@ -59,6 +62,9 @@ struct WhatsNewSheet: View {
         ]
         #else
         return [
+            WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
+            WhatsNewItem(id: "solverhint", symbol: "lightbulb", tint: .yellow),
+            WhatsNewItem(id: "cathedraleinks", symbol: "suit.diamond", tint: .red),
             WhatsNewItem(id: "cathedrale", symbol: "building.columns", tint: .indigo),
             WhatsNewItem(id: "privacytab", symbol: "hand.raised", tint: .blue),
             WhatsNewItem(id: "sidebar", symbol: "sidebar.leading", tint: .indigo),
@@ -69,6 +75,9 @@ struct WhatsNewSheet: View {
 
     /// Fixes tab: corrections in 2.0.0, the same in both editions.
     static let fixItems: [WhatsNewItem] = [
+        WhatsNewItem(id: "tallcolumns", symbol: "arrow.up.and.down", tint: .indigo),
+        WhatsNewItem(id: "playclock", symbol: "clock", tint: .orange),
+        WhatsNewItem(id: "cascade", symbol: "wand.and.stars", tint: .purple),
         WhatsNewItem(id: "draw3", symbol: "square.stack", tint: .teal),
         WhatsNewItem(id: "reflow", symbol: "rectangle.split.2x1", tint: .indigo),
         WhatsNewItem(id: "drag", symbol: "hand.draw", tint: .orange),
