@@ -186,6 +186,8 @@ final class AppModel {
     @ObservationIgnored private let readsLegacyThemeDefaults: Bool
     @ObservationIgnored private let usesAppSupportFolder: Bool
     private var clock: Task<Void, Never>?
+    @ObservationIgnored private var lastClockMediaTime: CFTimeInterval?
+    @ObservationIgnored private var clockPersistTicks = 0
     private var clickTask: Task<Void, Never>?
     private var pendingHit: TableHit?
     private var replayTask: Task<Void, Never>?
@@ -316,9 +318,13 @@ final class AppModel {
     /// Winning moves for the position that was searched. Not offered as a rewind in this round.
     var solverRoute: [MoveAction] = []
     var solverRunning = false
-    /// The player's choice, off until the player turns it on. It stays on when a move leaves the
-    /// stored route; only the route is dropped, and a new one is searched for.
+    /// The player's choice, off until the player turns it on (or enabled by default for solvable-pool deals).
     var solverAsHint = false
+    /// Undo stack depth at the most recent known-predictable / solvable position.
+    var lastPredictableUndoDepth: Int?
+    /// Shown when the player leaves the solution path while using the solver as hint and the
+    /// solver can no longer determine solvability (or proves the position unwinnable).
+    var solverPathLostAlert: SolverPathLostAlert?
     /// Bundled lists shipped with the app, keyed by game id.
     var bundledSolvableDeals: [String: SolvableDealList] = [:] {
         didSet { invalidateSolvableDealCache() }
@@ -1960,6 +1966,15 @@ final class AppModel {
         }
         guard solverAsHintAvailable else { return }
         solverAsHint = true
+        if automaticSolverAvailable && !profile.automaticSolver {
+            profile.automaticSolver = true
+            persist()
+        }
+        if lastPredictableUndoDepth == nil,
+           !hintRoute.isEmpty || solvableStartedText() != nil {
+            lastPredictableUndoDepth = game.history.undoCount
+        }
+        holdAutomatic = false
         scheduleAutomaticSolver()
     }
 
@@ -2436,6 +2451,9 @@ final class AppModel {
         resultRecorded = false
         undoCount = 0
         selection = nil
+        solverAsHint = false
+        lastPredictableUndoDepth = nil
+        solverPathLostAlert = nil
         clearMotion()
         clearHint()
         noteLayoutAnchor()
@@ -3955,17 +3973,42 @@ final class AppModel {
 
     private func startClock() {
         clock?.cancel()
+        lastClockMediaTime = nil
         clock = Task { @MainActor [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                self.advanceClock()
+                self.tickClock()
             }
         }
     }
 
-    /// Adds one second when the deal is still being played in the active game window.
-    func advanceClock(appActive: Bool? = nil, gameWindowIsKey: Bool? = nil) {
+    private func tickClock() {
+        let now = CACurrentMediaTime()
+        let active = NSApp?.isActive == true
+        let key = gameWindow?.isKeyWindow == true
+        guard PlayClock.advances(
+            won: game.state.won,
+            replaying: isReplaying,
+            appActive: active,
+            gameWindowIsKey: key
+        ) else {
+            lastClockMediaTime = nil
+            return
+        }
+        let dt: Double
+        if let last = lastClockMediaTime {
+            // Use real monotonic wall delta (clamped to <= 2.5s so Mac sleep cannot inflate play time).
+            dt = min(max(now - last, 0), 2.5)
+        } else {
+            dt = 1.0
+        }
+        lastClockMediaTime = now
+        advanceClock(appActive: active, gameWindowIsKey: key, delta: dt)
+    }
+
+    /// Adds elapsed time when the deal is still being played in the active game window.
+    func advanceClock(appActive: Bool? = nil, gameWindowIsKey: Bool? = nil, delta: Double = 1) {
         let active = appActive ?? (NSApp?.isActive == true)
         let key = gameWindowIsKey ?? (gameWindow?.isKeyWindow == true)
         guard PlayClock.advances(
@@ -3974,8 +4017,13 @@ final class AppModel {
             appActive: active,
             gameWindowIsKey: key
         ) else { return }
-        elapsed += 1
-        schedulePersist(delay: .seconds(2))
+        elapsed += delta
+        clockPersistTicks += 1
+        // Persist periodically without cancelling a shorter in-flight move persistence or self-cancelling every 1s.
+        if clockPersistTicks >= 5, persistDebounceTask == nil {
+            clockPersistTicks = 0
+            schedulePersist(delay: .seconds(1))
+        }
     }
 }
 

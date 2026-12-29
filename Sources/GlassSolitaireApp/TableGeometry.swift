@@ -276,7 +276,85 @@ struct TableGeometry: Equatable {
         let height = max(basisHeight ?? design.size.height, 1)
         let basis = CGSize(width: max(design.size.width, 1), height: height)
         let metrics = CardMetrics.fitting(designSize: basis, area: area)
-        return build(game: game, metrics: metrics, spacing: spacing)
+        let built = build(game: game, metrics: metrics, spacing: spacing)
+        guard area.height > 40 else { return built }
+        return built.compressingOverflowingColumns(maxHeight: area.height, game: game)
+    }
+
+    /// Automatically compresses vertical fanning of any tableau/reserve column that would overflow
+    /// the visible viewport height (e.g. tall Double Russian Solitaire stacks), keeping cards at
+    /// full readable size and avoiding impossible drag-while-scrolling situations.
+    func compressingOverflowingColumns(maxHeight: CGFloat, game: PlayableGame) -> TableGeometry {
+        let limitY = maxHeight - metrics.margin
+        guard size.height > maxHeight + 0.5, limitY > metrics.height + metrics.margin else { return self }
+        var updatedCards = cards
+        var updatedSlots = slots
+        var changed = false
+
+        // Group card indices by pile for vertical columns that exceed limitY.
+        var indicesByPile: [Int: [Int]] = [:]
+        for (i, card) in updatedCards.enumerated() {
+            indicesByPile[card.pile, default: []].append(i)
+        }
+
+        for (slotIdx, slot) in updatedSlots.enumerated() {
+            guard slot.kind == .tableau || slot.kind == .reserve else { continue }
+            guard let cardIndices = indicesByPile[slot.pile], cardIndices.count > 1 else { continue }
+            let sorted = cardIndices.sorted { updatedCards[$0].index < updatedCards[$1].index }
+            let firstRect = updatedCards[sorted.first!].rect
+            let lastRect = updatedCards[sorted.last!].rect
+            // Only touch vertical columns (same X, increasing Y) that actually overflow the viewport.
+            guard abs(firstRect.minX - lastRect.minX) < 0.5, lastRect.minY > firstRect.minY + 0.5 else { continue }
+            guard lastRect.maxY > limitY + 0.5 else { continue }
+
+            let topY = firstRect.minY
+            let availableSpan = max(limitY - topY - metrics.height, 0)
+            let naturalSpan = lastRect.minY - topY
+            guard naturalSpan > 0.5 else { continue }
+
+            // Scale each step proportionally so face-down cards remain tighter than face-up cards,
+            // while keeping a minimum readable strip (falling back further only if needed to fit).
+            let ratio = availableSpan / naturalSpan
+            let pileModel = game.state.piles.indices.contains(slot.pile) ? game.state.piles[slot.pile] : nil
+            let minFaceDown: CGFloat = max(metrics.height * 0.045, 4)
+            let minFaceUp: CGFloat = max(metrics.height * 0.12, 9)
+            var steps: [CGFloat] = []
+            steps.reserveCapacity(sorted.count - 1)
+            for k in 0..<(sorted.count - 1) {
+                let naturalStep = updatedCards[sorted[k + 1]].rect.minY - updatedCards[sorted[k]].rect.minY
+                let faceUp = pileModel?.cards.indices.contains(k) == true ? pileModel!.cards[k].faceUp : true
+                let floorStep = faceUp ? minFaceUp : minFaceDown
+                steps.append(max(naturalStep * ratio, min(naturalStep, floorStep)))
+            }
+            // If even the readable floor exceeds availableSpan, compress uniformly to fit cleanly.
+            let floorTotal = steps.reduce(0, +)
+            if floorTotal > availableSpan, availableSpan > 0 {
+                let squeeze = availableSpan / floorTotal
+                steps = steps.map { max($0 * squeeze, 4) }
+            }
+
+            var cursor = topY
+            for k in 0..<sorted.count {
+                updatedCards[sorted[k]].rect.origin.y = cursor
+                if k < steps.count { cursor += steps[k] }
+            }
+            let newSlotHeight = (cursor - topY) + metrics.height
+            updatedSlots[slotIdx].rect.size.height = max(metrics.height, newSlotHeight)
+            changed = true
+        }
+
+        guard changed else { return self }
+        var maxX = size.width
+        var maxY = metrics.margin + metrics.height
+        for slot in updatedSlots {
+            maxX = max(maxX, slot.rect.maxX + metrics.margin)
+            maxY = max(maxY, slot.rect.maxY + metrics.margin)
+        }
+        for card in updatedCards {
+            maxX = max(maxX, card.rect.maxX + metrics.margin)
+            maxY = max(maxY, card.rect.maxY + metrics.margin)
+        }
+        return TableGeometry(slots: updatedSlots, cards: updatedCards, size: CGSize(width: maxX, height: maxY), metrics: metrics)
     }
 
     private static func columns(_ game: PlayableGame, metrics: CardMetrics) -> TableGeometry {

@@ -50,3 +50,7 @@ Multi-card drags integrate held cards in ascending `stackIndex` order anchored t
 ## FPS HUD
 
 `FPSHUDOverlay` is the Pro FPS pill in the bottom-trailing corner. It is shown only when the preference is on, refreshes its text 4 times a second, and does not request frames. `FrameTelemetry` collects the readings.
+
+### Victory cascade RT and blur budgeting
+- During large multi-card cascades (e.g. Spider's 104-card victory cascade), `RayTracingScene` skips semi-transparent ghost trail stamps (`opacity < 0.95`) and caps simultaneous moving TLAS instances at `RayTracingScene.maxMovingRTInstances` (24).
+- `MetalTableRenderer.encodeLiquidGlass` collapses large cascades into a single backdrop blur pass and draws fading ghost stamps through the lightweight `cardPipeline`.

@@ -77,3 +77,8 @@ The renderer that draws these frames is in [metal-rendering.md](metal-rendering.
 ## Tests
 
 `Tests/GlassSolitaireAppTests/`: `DragAndReturnTests`, `KlondikeMotionTests`, `MotionProbeTests`, `WindowAndMotionTests`, `WasteFanTests`, `WasteDealTableauLiftTests`, `StockDealCountdownTests`, `Draw3WasteCounterTests`, `SpiderGatherTests`, `HintCycleAndSpacingTests`, `DealConfirmationTests`, `PlayAssistAndUniverseTests`, `MoveHistoryExportTests`, `OpeningDealSoundAndReserveTests`, `MultiCardZOrderTests`, `CascadeZOrderRegressionTests`.
+
+### Tall-column auto-fit, drag autoscroll, and clock reliability
+- `TableGeometry.compressingOverflowingColumns(maxHeight:game:)` automatically compresses vertical fanning on any tableau or reserve column that would exceed the viewport height, keeping cards full size without requiring scroll.
+- When a table still scrolls, `TablePointerRouter` autoscrolls smoothly when dragging within 44 pt of any clip-view edge.
+- `TablePointerRouter` activates the app and makes the game window key on `.leftMouseDown`, and `AppModel.tickClock()` uses monotonic `CACurrentMediaTime()` deltas with non-self-cancelling periodic persistence.

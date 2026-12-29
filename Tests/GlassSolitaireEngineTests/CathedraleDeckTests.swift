@@ -74,33 +74,49 @@ import Testing
             let bytes = CFDataGetBytePtr(data)!
             let bpr = img.bytesPerRow
             // Scan central pip field (x: 26%..74% of width, clear of medallions and border)
-            // in upper half (y: 20%..46%) and lower half (y: 54%..80%) for luminous gold pip pixels.
-            var upperGold = 0
-            var lowerGold = 0
+            // in upper half (y: 20%..46%) and lower half (y: 54%..80%) for red pips (hearts/diamonds)
+            // or luminous-rimmed black pips (spades/clubs).
+            var upperPip = 0
+            var lowerPip = 0
+            let isRed = suit == .hearts || suit == .diamonds
             let xMin = Int(Double(w) * 0.26)
             let xMax = Int(Double(w) * 0.74)
+            func isPipPixel(r: Int, g: Int, b: Int) -> Bool {
+                if isRed {
+                    return r > 140 && r - g > 70 && r - b > 60
+                } else {
+                    // Pale-ivory rim around black glass pips on dark stained-glass field
+                    return r > 110 && g > 105 && b > 95
+                }
+            }
             for y in Int(Double(h) * 0.20)..<Int(Double(h) * 0.46) {
                 for x in xMin..<xMax {
                     let off = y * bpr + x * 4
-                    // BGRA8 premultiplied
-                    let b = Int(bytes[off])
-                    let g = Int(bytes[off + 1])
-                    let r = Int(bytes[off + 2])
-                    if r > 180 && g > 130 && r - b > 60 { upperGold += 1 }
+                    if isPipPixel(r: Int(bytes[off + 2]), g: Int(bytes[off + 1]), b: Int(bytes[off])) { upperPip += 1 }
                 }
             }
             for y in Int(Double(h) * 0.54)..<Int(Double(h) * 0.80) {
                 for x in xMin..<xMax {
                     let off = y * bpr + x * 4
-                    let b = Int(bytes[off])
-                    let g = Int(bytes[off + 1])
-                    let r = Int(bytes[off + 2])
-                    if r > 180 && g > 130 && r - b > 60 { lowerGold += 1 }
+                    if isPipPixel(r: Int(bytes[off + 2]), g: Int(bytes[off + 1]), b: Int(bytes[off])) { lowerPip += 1 }
                 }
             }
-            #expect(upperGold > 40, "Missing upper-half pips on \(rank) of \(suit) (count=\(upperGold))")
-            #expect(lowerGold > 40, "Missing lower-half pips on \(rank) of \(suit) (count=\(lowerGold))")
+            #expect(upperPip > 40, "Missing upper-half pips on \(rank) of \(suit) (count=\(upperPip))")
+            #expect(lowerPip > 40, "Missing lower-half pips on \(rank) of \(suit) (count=\(lowerPip))")
         }
     }
 }
 
+
+@Test func cathedraleTraditionalUsesTwoColorRedAndBlackInks() {
+    let spades = CathedraleDeck.suitColors(for: .spades, palette: .traditional)
+    let clubs = CathedraleDeck.suitColors(for: .clubs, palette: .traditional)
+    let hearts = CathedraleDeck.suitColors(for: .hearts, palette: .traditional)
+    let diamonds = CathedraleDeck.suitColors(for: .diamonds, palette: .traditional)
+    // Black suits share the same near-black ink (never bright blue).
+    #expect(spades.ink.r < 0.15 && spades.ink.g < 0.15 && spades.ink.b < 0.15)
+    #expect(clubs.ink.r < 0.15 && clubs.ink.g < 0.15 && clubs.ink.b < 0.15)
+    // Red suits share crisp red ink.
+    #expect(hearts.ink.r > 0.55 && hearts.ink.g < 0.20 && hearts.ink.b < 0.25)
+    #expect(diamonds.ink.r > 0.55 && diamonds.ink.g < 0.20 && diamonds.ink.b < 0.25)
+}

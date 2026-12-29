@@ -48,6 +48,8 @@ final class RayTracingScene {
     static let maxInstances = 512
     static let maxInfoEntries = 1024
     static let maxEmittersPerPile = 24
+    /// Upper bound on simultaneous moving cards inserted into the RT TLAS (e.g. Spider's 104-card victory cascade).
+    static let maxMovingRTInstances = 24
 
     private let device: MTLDevice
     private(set) var blas: MTLAccelerationStructure?
@@ -235,9 +237,18 @@ final class RayTracingScene {
         }
 
         movingInfoStart = infos.count
-        for card in moving {
+        // Skip semi-transparent cascade trail ghosts (opacity < 0.95) and cap simultaneous moving
+        // RT instances so Spider's 104-card victory cascade stays smooth at 60-120 fps.
+        let eligibleMoving = moving.filter {
+            $0.opacity >= 0.95
+                && ($0.flags & CardInstance.flagStackEdge) == 0
+                && ($0.flags & CardInstance.flagUnderStackFace) == 0
+        }
+        let rtMovingSlice = eligibleMoving.count > Self.maxMovingRTInstances
+            ? Array(eligibleMoving.suffix(Self.maxMovingRTInstances))
+            : eligibleMoving
+        for card in rtMovingSlice {
             guard descriptors.count < Self.maxInstances - 1 else { break }
-            if card.opacity < 0.5 { continue }
             let stackEdge = (card.flags & CardInstance.flagStackEdge) != 0
             let under = (card.flags & CardInstance.flagUnderStackFace) != 0
             if stackEdge || under { continue }

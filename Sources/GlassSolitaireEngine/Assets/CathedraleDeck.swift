@@ -220,6 +220,10 @@ public enum CathedraleDeck {
         var fieldMid: RGB
         var accent: RGB
         var pipGold: RGB
+        /// Two-color (red/black in traditional) or four-color stained glass fill for suit pips.
+        var pipFill: RGB
+        /// True when the pip fill is dark (black suit) and benefits from a bright luminous rim on dark glass.
+        var pipNeedsBrightRim: Bool
         var ink: RGB
         var courtPrimary: RGB
         var courtSecondary: RGB
@@ -227,14 +231,36 @@ public enum CathedraleDeck {
     }
 
     static func suitColors(for suit: Suit, palette: CathedraleSuitPalette) -> SuitColorSet {
+        // Traditional 2-color inks: strict black (spades/clubs) and red (hearts/diamonds)
+        // on the ivory medallions and suit pips, keeping blue/gold/amber in subtle stained-glass details.
+        let traditionalBlackInk = RGB(0x14161A)
+        let traditionalRedInk = RGB(0xB01628)
+        let traditionalBlackPip = RGB(0x171A21)
+        let traditionalRedPip = RGB(0xC81D32)
         switch (suit, palette) {
-        case (.spades, _):
+        case (.spades, .traditional):
             return SuitColorSet(
                 fieldNight: CathedralePalette.cobaltNight,
                 fieldDeep: CathedralePalette.cobaltDeep,
                 fieldMid: CathedralePalette.cobalt,
                 accent: CathedralePalette.ruby,
                 pipGold: CathedralePalette.goldBright,
+                pipFill: traditionalBlackPip,
+                pipNeedsBrightRim: true,
+                ink: traditionalBlackInk,
+                courtPrimary: CathedralePalette.cobalt,
+                courtSecondary: CathedralePalette.ruby,
+                courtTrim: CathedralePalette.goldBright
+            )
+        case (.spades, .fourColor):
+            return SuitColorSet(
+                fieldNight: CathedralePalette.cobaltNight,
+                fieldDeep: CathedralePalette.cobaltDeep,
+                fieldMid: CathedralePalette.cobalt,
+                accent: CathedralePalette.ruby,
+                pipGold: CathedralePalette.goldBright,
+                pipFill: CathedralePalette.cobalt,
+                pipNeedsBrightRim: true,
                 ink: RGB(0x123A94),
                 courtPrimary: CathedralePalette.cobalt,
                 courtSecondary: CathedralePalette.ruby,
@@ -247,7 +273,9 @@ public enum CathedraleDeck {
                 fieldMid: CathedralePalette.ruby,
                 accent: CathedralePalette.cobalt,
                 pipGold: RGB(0xF3C24A),
-                ink: RGB(0xA3122A),
+                pipFill: traditionalRedPip,
+                pipNeedsBrightRim: false,
+                ink: traditionalRedInk,
                 courtPrimary: CathedralePalette.ruby,
                 courtSecondary: CathedralePalette.cobalt,
                 courtTrim: CathedralePalette.rubyGold
@@ -259,7 +287,9 @@ public enum CathedraleDeck {
                 fieldMid: CathedralePalette.vermilion,
                 accent: CathedralePalette.cobaltDeep,
                 pipGold: CathedralePalette.goldBright,
-                ink: RGB(0xB32A14),
+                pipFill: traditionalRedPip,
+                pipNeedsBrightRim: false,
+                ink: traditionalRedInk,
                 courtPrimary: CathedralePalette.amberRuby,
                 courtSecondary: CathedralePalette.purple,
                 courtTrim: CathedralePalette.goldBright
@@ -271,6 +301,8 @@ public enum CathedraleDeck {
                 fieldMid: CathedralePalette.fourColorAmber,
                 accent: CathedralePalette.cobaltDeep,
                 pipGold: CathedralePalette.goldPale,
+                pipFill: CathedralePalette.fourColorAmber,
+                pipNeedsBrightRim: false,
                 ink: RGB(0x9E5A08),
                 courtPrimary: CathedralePalette.fourColorAmber,
                 courtSecondary: CathedralePalette.cobalt,
@@ -283,7 +315,9 @@ public enum CathedraleDeck {
                 fieldMid: CathedralePalette.slate,
                 accent: CathedralePalette.emerald,
                 pipGold: CathedralePalette.goldBright,
-                ink: RGB(0x1B2F4E),
+                pipFill: traditionalBlackPip,
+                pipNeedsBrightRim: true,
+                ink: traditionalBlackInk,
                 courtPrimary: CathedralePalette.slate,
                 courtSecondary: CathedralePalette.emerald,
                 courtTrim: CathedralePalette.goldBright
@@ -295,6 +329,8 @@ public enum CathedraleDeck {
                 fieldMid: CathedralePalette.emerald,
                 accent: CathedralePalette.gold,
                 pipGold: CathedralePalette.goldBright,
+                pipFill: CathedralePalette.emerald,
+                pipNeedsBrightRim: false,
                 ink: RGB(0x136B44),
                 courtPrimary: CathedralePalette.emerald,
                 courtSecondary: CathedralePalette.cobaltDeep,
@@ -868,9 +904,13 @@ public enum CathedraleDeck {
         // Central jewel backing circle
         art.panes.append(Pane(path: circle(cx, cy, rInner), color: colors.fieldNight, layer: 1))
 
-        // Monumental central suit emblem in luminous gold stained glass
+        // Monumental central suit emblem respecting red/black suit color, with a pale-glass rim on dark suits
+        if colors.pipNeedsBrightRim {
+            let rimEmblem = suitPath(suit: suit, cx: cx, cy: cy, size: 368, flip: false)
+            art.panes.append(Pane(path: rimEmblem, color: CathedralePalette.medallionIvory, kind: .pale, lead: false, layer: 2))
+        }
         let suitEmblem = suitPath(suit: suit, cx: cx, cy: cy, size: 320, flip: false)
-        art.panes.append(Pane(path: suitEmblem, color: colors.pipGold, kind: .goldGlass, layer: 2))
+        art.panes.append(Pane(path: suitEmblem, color: colors.pipFill, kind: .colored, lead: !colors.pipNeedsBrightRim, layer: 2))
 
         // Inner jewel heart inside the monumental Ace emblem
         let coreDot = circle(cx, cy + (suit == .hearts ? -10 : 12), 28)
@@ -909,8 +949,12 @@ public enum CathedraleDeck {
         let layout = pipLayout(for: rank)
         let pipSize: CGFloat = rank.rawValue >= 9 ? 146 : (rank.rawValue >= 7 ? 156 : 168)
         for pip in layout {
+            if colors.pipNeedsBrightRim {
+                let rimPath = suitPath(suit: suit, cx: pip.x, cy: pip.y, size: pipSize * 1.18, flip: pip.flip)
+                art.panes.append(Pane(path: rimPath, color: CathedralePalette.medallionIvory, kind: .pale, lead: false, layer: 1))
+            }
             let path = suitPath(suit: suit, cx: pip.x, cy: pip.y, size: pipSize, flip: pip.flip)
-            art.panes.append(Pane(path: path, color: colors.pipGold, kind: .goldGlass, layer: 1))
+            art.panes.append(Pane(path: path, color: colors.pipFill, kind: .colored, lead: !colors.pipNeedsBrightRim, layer: 1))
         }
         return art
     }

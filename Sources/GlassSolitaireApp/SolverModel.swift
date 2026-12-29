@@ -21,13 +21,19 @@ enum DealChange: Equatable {
     case solvableDeal
 }
 
+struct SolverPathLostAlert: Equatable, Sendable {
+    var verdict: SolverVerdict
+    /// Undo depth to rewind to so the player returns to the last predictable position, if behind current depth.
+    var rewindUndoDepth: Int?
+}
+
 extension AppModel {
     var automaticSolverAvailable: Bool {
         AutomaticSolverPolicy.isAvailable(gameID: game.metadata.id)
     }
 
     var automaticSolverSwitchOn: Bool {
-        automaticSolverAvailable && profile.automaticSolver
+        (automaticSolverAvailable && profile.automaticSolver) || solverAsHint
     }
 
     func solverVerdictText() -> String? {
@@ -83,6 +89,9 @@ extension AppModel {
     func setAutomaticSolver(_ enabled: Bool) {
         guard automaticSolverAvailable else { return }
         profile.automaticSolver = enabled
+        if !enabled && solverAsHint {
+            solverAsHint = false
+        }
         persist()
         if enabled {
             holdAutomatic = false
@@ -170,6 +179,7 @@ extension AppModel {
         guard !hintRoute.isEmpty else { return }
         if let action, hintRoute.indices.contains(hintRouteIndex), action == hintRoute[hintRouteIndex] {
             hintRouteIndex += 1
+            lastPredictableUndoDepth = game.history.undoCount
             if !hintRoute.indices.contains(hintRouteIndex) {
                 clearHintRoute()
             }
@@ -272,12 +282,52 @@ extension AppModel {
         solverRoute = result.verdict == .winnable ? result.route : []
         if result.verdict == .winnable {
             recordSolvedDeal(routeLength: result.route.count, strategy: profile.solverStrategy)
+            lastPredictableUndoDepth = game.history.undoCount
         }
         if result.verdict == .winnable, !result.route.isEmpty {
             hintRoute = result.route
             hintRouteIndex = 0
-        } else if result.verdict == .unwinnable {
+        } else if result.verdict == .undetermined || result.verdict == .unwinnable {
             clearHintRoute()
+            if solverAsHint, !isReplaying, !game.state.won {
+                solverAsHint = false
+                if profile.automaticSolver {
+                    profile.automaticSolver = false
+                    persist()
+                }
+                holdAutomatic = true
+                let currentDepth = game.history.undoCount
+                let rewindTarget: Int? = if let saved = lastPredictableUndoDepth, saved < currentDepth {
+                    saved
+                } else {
+                    nil
+                }
+                solverPathLostAlert = SolverPathLostAlert(
+                    verdict: result.verdict,
+                    rewindUndoDepth: rewindTarget
+                )
+            }
         }
+    }
+
+    func dismissSolverPathLostAlert() {
+        solverPathLostAlert = nil
+    }
+
+    func rewindToLastPredictableMove() {
+        guard let alert = solverPathLostAlert else { return }
+        solverPathLostAlert = nil
+        guard let target = alert.rewindUndoDepth else { return }
+        while game.history.undoCount > target, canUndo {
+            undo()
+        }
+        solverAsHint = true
+        if automaticSolverAvailable && !profile.automaticSolver {
+            profile.automaticSolver = true
+            persist()
+        }
+        holdAutomatic = false
+        cancelSolverSearch()
+        scheduleAutomaticSolver()
     }
 }

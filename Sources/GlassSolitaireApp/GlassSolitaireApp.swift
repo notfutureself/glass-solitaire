@@ -145,6 +145,40 @@ struct ContentView: View {
                     model.solverDialogDismissed()
                 }
             }
+            .sheet(isPresented: Binding(
+                get: { model.solverPathLostAlert != nil },
+                set: { if !$0 { model.dismissSolverPathLostAlert() } }
+            )) {
+                if let alert = model.solverPathLostAlert {
+                    let isUnwinnable = alert.verdict == .unwinnable
+                    let title = model.text(
+                        isUnwinnable ? "solver.pathLost.unwinnable.title" : "solver.pathLost.undetermined.title"
+                    )
+                    let message = model.text(
+                        isUnwinnable ? "solver.pathLost.unwinnable.message" : "solver.pathLost.undetermined.message"
+                    )
+                    let buttons: [CenteredAlertButton] = alert.rewindUndoDepth != nil
+                        ? [
+                            CenteredAlertButton(title: model.text("solver.pathLost.rewind"), kind: .default),
+                            CenteredAlertButton(title: model.text("solver.pathLost.keepPlaying"), kind: .cancel),
+                        ]
+                        : [
+                            CenteredAlertButton(title: model.text("solver.pathLost.ok"), kind: .default),
+                        ]
+                    CenteredAlertView(
+                        title: title,
+                        message: message,
+                        buttons: buttons
+                    ) { choice in
+                        if alert.rewindUndoDepth != nil && choice == 0 {
+                            model.rewindToLastPredictableMove()
+                        } else {
+                            model.dismissSolverPathLostAlert()
+                        }
+                    }
+                    .interactiveDismissDisabled()
+                }
+            }
             .sheet(isPresented: $model.confirmDealAction) {
                 CenteredAlertView(
                     title: model.dealConfirmationTitle,

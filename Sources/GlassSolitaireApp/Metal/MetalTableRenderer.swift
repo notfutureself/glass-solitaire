@@ -950,7 +950,19 @@ final class MetalTableRenderer {
         // in a resting OR dragged cascade refracts the actual card beneath it live on every frame,
         // with zero post-drop transparency snap or settle delay.
         let layers = reuseStationary ? [] : Self.partitionDepthLayers(stationaryScratch)
-        let movingLayers = Self.partitionDepthLayers(movingScratch)
+        // During large cascades (e.g. Spider's 104-card victory cascade + ghost trail stamps),
+        // collapse moving cards so we do 1 backdrop blur instead of up to 32 full-screen Kawase
+        // blur passes per frame, and draw fading trail ghosts with the lightweight cardPipeline.
+        let isLargeCascade = movingScratch.count > 16 || movingScratch.contains(where: { $0.opacity < 0.999 })
+        let cascadeGhosts: [CardInstance] = isLargeCascade ? movingScratch.filter { $0.opacity < 0.999 } : []
+        let movingLayers: [[CardInstance]] = if isLargeCascade {
+            {
+                let opaque = movingScratch.filter { $0.opacity >= 0.999 }
+                return opaque.isEmpty ? [] : [opaque]
+            }()
+        } else {
+            Self.partitionDepthLayers(movingScratch)
+        }
         let stride = MemoryLayout<CardInstance>.stride
         let totalCount = stationaryScratch.count + movingScratch.count
         guard let frameBuffer = acquireCardInstanceBuffer(bytes: totalCount * stride) else { return }
@@ -965,6 +977,17 @@ final class MetalTableRenderer {
                 }
             }
             layerRanges.append((offset: cursor, count: layer.count))
+            cursor += bytes
+        }
+        var ghostRange: (offset: Int, count: Int)? = nil
+        if !cascadeGhosts.isEmpty {
+            let bytes = cascadeGhosts.count * stride
+            cascadeGhosts.withUnsafeBytes { raw in
+                if let src = raw.baseAddress {
+                    memcpy(base.advanced(by: cursor), src, bytes)
+                }
+            }
+            ghostRange = (offset: cursor, count: cascadeGhosts.count)
             cursor += bytes
         }
         var movingLayerRanges: [(offset: Int, count: Int)] = []
@@ -1037,6 +1060,20 @@ final class MetalTableRenderer {
             }
         } else if cacheEligible && movingScratch.isEmpty {
             stationaryCacheKey = nil
+        }
+
+        // Draw fading victory-cascade ghost stamps first with the lightweight cardPipeline
+        // (no extra Kawase blurs or per-ghost ray tracing).
+        if let ghostRange, ghostRange.count > 0 {
+            let pass = MTLRenderPassDescriptor()
+            pass.colorAttachments[0].texture = tex.scene
+            pass.colorAttachments[0].loadAction = .load
+            pass.colorAttachments[0].storeAction = .store
+            if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
+                if let scissor { encoder.setScissorRect(scissor) }
+                drawCards(buffer: frameBuffer, offset: ghostRange.offset, count: ghostRange.count, encoder: encoder, xform: &xform, cardAtlas: cardAtlas)
+                encoder.endEncoding()
+            }
         }
 
         // Moving (dragged / flying) cards refract both the stationary board AND any lower cards

@@ -608,6 +608,88 @@ static float3 applyMetallicCardReflection(float3 color, float2 point, constant F
     return linearToSrgb3(clamp(lin, 0.0, 1.0));
 }
 
+static float skyCloudPuff(float2 uv, float2 c, float2 r, float warpScale) {
+    float2 d = (uv - c) / max(r, float2(0.001));
+    float n = universeFbm(uv * warpScale + c * 7.3) - 0.5;
+    float dist = length(d) + n * 0.42;
+    return 1.0 - smoothstep(0.42, 1.05, dist);
+}
+
+static float3 renderSkyBackground(float2 point, float2 pixel, float2 center, constant FeltUniforms &u) {
+    (void)pixel;
+    (void)center;
+    float2 uv = point / max(u.viewportSize, float2(1.0));
+
+    // Pantone palette in linear space:
+    // Cloud 11-4201 TCX (#F0EEE9), Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
+    // Grass 20-0185 TPM (#588317), Earth 20-0036 TPM (#955C20).
+    float3 skyBase  = srgbToLinear3(u.base.rgb);                                         // #97BBD8
+    float3 skyTeal  = srgbToLinear3(u.midColor.rgb);                                     // #0099A6
+    float3 cloudCol = srgbToLinear3(u.highlight.rgb);                                    // #F0EEE9
+    float3 grassCol = srgbToLinear3(float3(88.0 / 255.0, 131.0 / 255.0, 23.0 / 255.0));  // #588317
+    float3 earthCol = srgbToLinear3(float3(149.0 / 255.0, 92.0 / 255.0, 32.0 / 255.0));  // #955C20
+
+    // Serene high-altitude sky gradient: subtle teal-blue depth near top, soft Han Blue mid-sky,
+    // kept slightly rich so white Liquid Glass cards and slot outlines stay crisp and readable.
+    float3 zenith = mix(skyBase, skyTeal, 0.30) * 0.84;
+    float3 midSky = skyBase * 0.90;
+    float3 horizonSky = mix(skyBase, cloudCol, 0.18) * 0.94;
+    float3 sky = mix(zenith, midSky, smoothstep(0.0, 0.52, uv.y));
+    sky = mix(sky, horizonSky, smoothstep(0.55, 0.93, uv.y));
+
+    // Subtle high-altitude cirrus veil.
+    float cirrus = smoothstep(0.46, 0.82, universeFbm(float2(uv.x * 3.2, uv.y * 6.5) + float2(1.4, -0.8)));
+    sky = mix(sky, mix(sky, cloudCol, 0.35), cirrus * 0.18 * (1.0 - smoothstep(0.70, 0.92, uv.y)));
+
+    // Soft stylized volumetric clouds floating high in the sky (upper-left, upper-right, lower-right).
+    float c1 = max(
+        skyCloudPuff(uv, float2(0.24, 0.36), float2(0.15, 0.085), 5.5),
+        max(
+            skyCloudPuff(uv, float2(0.18, 0.38), float2(0.10, 0.060), 6.2),
+            skyCloudPuff(uv, float2(0.31, 0.38), float2(0.11, 0.062), 6.0)
+        )
+    );
+    float c2 = max(
+        skyCloudPuff(uv, float2(0.66, 0.24), float2(0.16, 0.075), 5.2),
+        max(
+            skyCloudPuff(uv, float2(0.58, 0.26), float2(0.10, 0.052), 6.4),
+            skyCloudPuff(uv, float2(0.75, 0.26), float2(0.11, 0.055), 5.8)
+        )
+    );
+    float c3 = max(
+        skyCloudPuff(uv, float2(0.71, 0.64), float2(0.12, 0.062), 6.0),
+        skyCloudPuff(uv, float2(0.65, 0.66), float2(0.085, 0.046), 6.8)
+    );
+    float cloudMask = clamp(max(c1, max(c2, c3)), 0.0, 1.0);
+    float shadeNoise = universeFbm(uv * 8.0 + float2(4.2, 1.9));
+    float3 cloudUnder = mix(skyBase * 0.88, cloudCol, 0.62);
+    float3 cloudLit = mix(cloudUnder, cloudCol * 0.96, clamp(0.45 + 0.55 * shadeNoise, 0.0, 1.0));
+    float3 color = mix(sky, cloudLit, cloudMask * 0.68);
+
+    // Thin curved Earth & grass horizon at the very bottom edge ("from high in the sky").
+    float dx = (uv.x - 0.5) * 2.0;
+    float horizonY = 0.905 + 0.068 * dx * dx;
+    float belowHorizon = uv.y - horizonY;
+
+    // Delicate atmospheric rim glow right along the planetary horizon.
+    float limbGlow = exp(-pow(belowHorizon / 0.028, 2.0)) * 0.22;
+    color = mix(color, cloudCol, limbGlow);
+
+    float earthMask = smoothstep(-0.005, 0.007, belowHorizon);
+    if (earthMask > 0.001) {
+        float terrainTex = universeFbm(float2(uv.x * 16.0, uv.y * 28.0) + float2(2.7, 5.1));
+        float grassDepth = smoothstep(0.012, 0.044, belowHorizon + (terrainTex - 0.5) * 0.014);
+        float3 grassShaded = grassCol * (0.86 + 0.28 * terrainTex);
+        float3 earthShaded = earthCol * (0.82 + 0.30 * terrainTex);
+        float3 ground = mix(grassShaded, earthShaded, grassDepth);
+        float horizonHaze = 1.0 - smoothstep(0.0, 0.022, belowHorizon);
+        ground = mix(ground, mix(skyBase, grassShaded, 0.55), horizonHaze * 0.38);
+        color = mix(color, ground, earthMask);
+    }
+
+    return linearToSrgb3(clamp(color, 0.0, 1.0));
+}
+
 fragment float4 feltFragment(FeltVaryings in [[stage_in]],
                              constant FeltUniforms &u [[buffer(0)]],
                              texture2d<float> tile [[texture(0)]],
@@ -620,7 +702,9 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     float2 center = u.viewportSize * 0.5;
 
     float3 color;
-    if (u.patternKind == 7u) {
+    if (u.patternKind == 8u) {
+        color = renderSkyBackground(point, pixel, center, u);
+    } else if (u.patternKind == 7u) {
         color = renderUniverseBackground(point, pixel, center, u);
     } else if (u.patternKind != 0u) {
         color = renderMetallicBackground(point, pixel, center, u);
@@ -660,14 +744,16 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
         }
     }
 
-    // Satin card sheen on the metallic surface (no-op unless a metallic collection is active
-    // and cards were bound for this frame).
-    color = applyMetallicCardReflection(color, point, u, reflection, reflectionCards);
+    // Satin card sheen on the metallic surface (no-op for Sky or when cards are unbound).
+    if (u.patternKind != 8u) {
+        color = applyMetallicCardReflection(color, point, u, reflection, reflectionCards);
+    }
 
-    // Soft vignette: clear in the middle, gently darker toward the corners.
+    // Soft vignette: clear in the middle, gently darker toward the corners (lighter for Sky).
     float2 n = (point - center) / max(length(center), 1.0);
     float v = smoothstep(0.55, 1.25, length(n));
-    color *= 1.0 - u.vignetteStrength * v;
+    float vigScale = (u.patternKind == 8u) ? 0.35 : 1.0;
+    color *= 1.0 - (u.vignetteStrength * vigScale) * v;
 
     // Fine grain, fixed to pixels so it does not swim when the window resizes.
     float g = hash21(floor(pixel)) - 0.5;

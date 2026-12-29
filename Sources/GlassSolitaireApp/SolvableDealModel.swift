@@ -121,6 +121,23 @@ extension AppModel {
         guard let number = nextUnwonSolvableDeal(after: game.state.dealNumber, for: game.metadata.id) else { return }
         dealField = String(number)
         performCommitDealField(number)
+        enableSolverHintForSolvableDeal()
+    }
+
+    /// Solvable-pool deals start with "Use Solver as Hint" (and Automatic) enabled from move 0
+    /// so the solver tracks the solution path before the player diverges.
+    func enableSolverHintForSolvableDeal() {
+        guard !game.state.won else { return }
+        solverAsHint = true
+        lastPredictableUndoDepth = game.history.undoCount
+        holdAutomatic = false
+        if automaticSolverAvailable && !profile.automaticSolver {
+            profile.automaticSolver = true
+            persist()
+        }
+        if !solverRunning {
+            scheduleAutomaticSolver()
+        }
     }
 
     /// Next known solvable deal after current, skipping deals already won in this game.

@@ -147,6 +147,10 @@ enum TablePointerRouter {
     private static var monitor: Any?
     private static var anchors: [ObjectIdentifier: Box] = [:]
     private static weak var tracking: TableCanvasAnchor?
+    private static var lastWindowPoint: NSPoint?
+    private static var autoscrollTimer: Timer?
+    private static let autoscrollEdgeBand: CGFloat = 44
+    private static let autoscrollMaxStepPerTick: CGFloat = 14
 
     static func attach(_ anchor: TableCanvasAnchor) {
         anchors[ObjectIdentifier(anchor)] = Box(anchor)
@@ -155,7 +159,10 @@ enum TablePointerRouter {
 
     static func detach(_ anchor: TableCanvasAnchor) {
         anchors.removeValue(forKey: ObjectIdentifier(anchor))
-        if tracking === anchor { tracking = nil }
+        if tracking === anchor {
+            tracking = nil
+            stopAutoscroll()
+        }
     }
 
     private static func install() {
@@ -180,20 +187,35 @@ enum TablePointerRouter {
         case .leftMouseDown:
             guard let anchor = anchor(containing: event), let model = anchor.model else { return event }
             // Never swallow clicks when the victory overlay or a modal/popover is active.
-            if model.game.state.won || model.showRules || model.confirmSolverCancel { return event }
+            if model.game.state.won || model.showRules || model.confirmSolverCancel || model.solverPathLostAlert != nil { return event }
             if passesToControl(event) { return event }
+            // Swallowing leftMouseDown prevents AppKit from focusing the window on its own;
+            // make the game window key explicitly so PlayClock and window chrome stay active.
+            if let window = anchor.window {
+                if NSApp?.isActive != true {
+                    NSApp?.activate(ignoringOtherApps: true)
+                }
+                if !window.isKeyWindow {
+                    window.makeKeyAndOrderFront(nil)
+                }
+            }
             SidebarSearchFocus.resignIfClickLeavesText(event)
             let point = anchor.convert(event.locationInWindow, from: nil)
             tracking = anchor
+            lastWindowPoint = event.locationInWindow
             model.pointerDown(at: point, clickCount: event.clickCount)
             return nil
         case .leftMouseDragged:
             guard let anchor = tracking, let model = anchor.model else { return event }
+            lastWindowPoint = event.locationInWindow
             model.pointerDragged(to: anchor.convert(event.locationInWindow, from: nil))
+            updateAutoscroll(for: anchor, windowPoint: event.locationInWindow)
             return nil
         case .leftMouseUp:
             guard let anchor = tracking, let model = anchor.model else { return event }
             tracking = nil
+            lastWindowPoint = nil
+            stopAutoscroll()
             model.pointerUp(at: anchor.convert(event.locationInWindow, from: nil))
             return nil
         default:
@@ -227,6 +249,95 @@ enum TablePointerRouter {
             view = current.superview
         }
         return false
+    }
+
+    /// Computes the per-tick scroll delta when the pointer is within the edge band of a scrollable clip view.
+    static func autoscrollDelta(pointerInClip: NSPoint, clipBounds: NSRect, documentSize: NSSize) -> NSPoint {
+        var dx: CGFloat = 0
+        var dy: CGFloat = 0
+        let band = autoscrollEdgeBand
+        if documentSize.width > clipBounds.width + 1 {
+            let leftDist = pointerInClip.x - clipBounds.minX
+            let rightDist = clipBounds.maxX - pointerInClip.x
+            if leftDist < band {
+                let t = min(max((band - leftDist) / band, 0), 1)
+                dx = -autoscrollMaxStepPerTick * t
+            } else if rightDist < band {
+                let t = min(max((band - rightDist) / band, 0), 1)
+                dx = autoscrollMaxStepPerTick * t
+            }
+        }
+        if documentSize.height > clipBounds.height + 1 {
+            let topDist = pointerInClip.y - clipBounds.minY
+            let bottomDist = clipBounds.maxY - pointerInClip.y
+            if topDist < band {
+                let t = min(max((band - topDist) / band, 0), 1)
+                dy = -autoscrollMaxStepPerTick * t
+            } else if bottomDist < band {
+                let t = min(max((band - bottomDist) / band, 0), 1)
+                dy = autoscrollMaxStepPerTick * t
+            }
+        }
+        return NSPoint(x: dx, y: dy)
+    }
+
+    private static func updateAutoscroll(for anchor: TableCanvasAnchor, windowPoint: NSPoint) {
+        guard let scrollView = anchor.enclosingScrollView,
+              let docView = scrollView.documentView else {
+            stopAutoscroll()
+            return
+        }
+        let clipView = scrollView.contentView
+        let ptInClip = clipView.convert(windowPoint, from: nil)
+        let delta = autoscrollDelta(pointerInClip: ptInClip, clipBounds: clipView.bounds, documentSize: docView.bounds.size)
+        if abs(delta.x) > 0.01 || abs(delta.y) > 0.01 {
+            startAutoscrollIfNeeded()
+        } else {
+            stopAutoscroll()
+        }
+    }
+
+    private static func startAutoscrollIfNeeded() {
+        guard autoscrollTimer == nil else { return }
+        autoscrollTimer = Timer.scheduledTimer(withTimeInterval: 1.0 / 60.0, repeats: true) { _ in
+            MainActor.assumeIsolated {
+                stepAutoscroll()
+            }
+        }
+    }
+
+    private static func stopAutoscroll() {
+        autoscrollTimer?.invalidate()
+        autoscrollTimer = nil
+    }
+
+    private static func stepAutoscroll() {
+        guard let anchor = tracking,
+              let model = anchor.model,
+              let windowPoint = lastWindowPoint,
+              let scrollView = anchor.enclosingScrollView,
+              let docView = scrollView.documentView else {
+            stopAutoscroll()
+            return
+        }
+        let clipView = scrollView.contentView
+        let ptInClip = clipView.convert(windowPoint, from: nil)
+        let delta = autoscrollDelta(pointerInClip: ptInClip, clipBounds: clipView.bounds, documentSize: docView.bounds.size)
+        guard abs(delta.x) > 0.01 || abs(delta.y) > 0.01 else {
+            stopAutoscroll()
+            return
+        }
+        let maxX = max(docView.bounds.width - clipView.bounds.width, 0)
+        let maxY = max(docView.bounds.height - clipView.bounds.height, 0)
+        let nextOrigin = NSPoint(
+            x: min(max(clipView.bounds.origin.x + delta.x, 0), maxX),
+            y: min(max(clipView.bounds.origin.y + delta.y, 0), maxY)
+        )
+        if abs(nextOrigin.x - clipView.bounds.origin.x) > 0.01 || abs(nextOrigin.y - clipView.bounds.origin.y) > 0.01 {
+            clipView.scroll(to: nextOrigin)
+            scrollView.reflectScrolledClipView(clipView)
+            model.pointerDragged(to: anchor.convert(windowPoint, from: nil))
+        }
     }
 
     private static func prune() {

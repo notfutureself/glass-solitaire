@@ -72,3 +72,7 @@ The heuristic search never returns `unwinnable`. When it finds no win, the verdi
 
 The sidebar Solver tab shows a menu `Picker` for the choice on every game, with a note under it for the selected choice (`solver.strategy.note.*`). Changing the choice while a search runs stops that search and starts it again with the new choice. About > Algorithms describes both searches and keeps the credit to the oXyFlow.Solitaire Spider solver.
 
+### Solver-as-Hint synchronization and path-lost rewind
+- Enabling **Use Solver as Hint** (`setSolverAsHint(true)`) also enables **Automatic** (`automaticSolverSwitchOn`); disabling **Automatic** disables **Use Solver as Hint**.
+- Deals opened from the solvable pool (`performNewSolvableDeal`) start with **Use Solver as Hint** and **Automatic** enabled from move 0.
+- When the player leaves the solution path and `finishSolver` returns `.undetermined` or `.unwinnable`, both toggles turn off and a centered SwiftUI sheet (`solverPathLostAlert`) offers `rewindToLastPredictableMove()`.

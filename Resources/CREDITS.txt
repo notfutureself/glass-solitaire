@@ -172,3 +172,6 @@ Apple frameworks and documentation
 Built natively with Apple Swift 6, SwiftUI, AppKit, Metal 3 (including Metal
 Ray Tracing), AVFoundation, and CoreGraphics, following Apple Human Interface
 Guidelines.
+
+Table Background Color References:
+- Sky background palette references: Pantone Color Finder (11-4201 TCX Cloud Dancer, 20-0152 TPM Han Blue, 20-0171 TPM Space Cadet, 20-0185 TPM Tortuga Bay, 20-0036 TPM Two Penny) — https://www.pantone.com/color-finder

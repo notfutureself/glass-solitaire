@@ -74,6 +74,41 @@ enum InterfaceCopy {
         LocalizedLine(key: "solver.interrupt.message", en: "The solver is still running. Continuing will cancel it.", ptBR: "O solucionador ainda está em execução. Continuar vai cancelá-lo."),
         LocalizedLine(key: "solver.interrupt.confirm", en: "Continue", ptBR: "Continuar"),
         LocalizedLine(key: "solver.interrupt.cancel", en: "Go back", ptBR: "Voltar"),
+        LocalizedLine(
+            key: "solver.pathLost.undetermined.title",
+            en: "Left the Solution Path",
+            ptBR: "Saiu do caminho de solução"
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.undetermined.message",
+            en: "You moved off the solution path and the solver could not determine whether this deal is still winnable.",
+            ptBR: "Você saiu do caminho de solução e não foi possível prever se esta distribuição ainda é ganhável."
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.unwinnable.title",
+            en: "No Longer Winnable",
+            ptBR: "Jogo sem solução"
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.unwinnable.message",
+            en: "You moved off the solution path and the current position is no longer winnable.",
+            ptBR: "Você saiu do caminho de solução e a posição atual não é mais ganhável."
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.rewind",
+            en: "Return to Last Predictable Move",
+            ptBR: "Voltar ao momento anterior"
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.keepPlaying",
+            en: "Keep Playing",
+            ptBR: "Continuar assim"
+        ),
+        LocalizedLine(
+            key: "solver.pathLost.ok",
+            en: "OK",
+            ptBR: "OK"
+        ),
         LocalizedLine(key: "menu.newDealImmediate", en: "New Deal Immediately", ptBR: "Nova distribuição imediata"),
         LocalizedLine(key: "deal.confirm.newDeal.title", en: "Start a new deal?", ptBR: "Começar uma nova distribuição?"),
         LocalizedLine(key: "deal.confirm.newSolvableDeal.title", en: "Start a new solvable deal?", ptBR: "Começar uma nova distribuição solucionável?"),
@@ -186,6 +221,7 @@ enum InterfaceCopy {
         LocalizedLine(key: "felt.obsidian", en: "Obsidian", ptBR: "Obsidiana"),
         LocalizedLine(key: "felt.itanhaem", en: "Itanhaém", ptBR: "Itanhaém"),
         LocalizedLine(key: "felt.universe", en: "Universe", ptBR: "Universo"),
+        LocalizedLine(key: "felt.sky", en: "Sky", ptBR: "Céu"),
         LocalizedLine(key: "toolbar.cardset", en: "Deck", ptBR: "Baralho"),
         LocalizedLine(key: "toolbar.table", en: "Table", ptBR: "Mesa"),
         LocalizedLine(key: "toolbar.sound", en: "Sound", ptBR: "Som"),

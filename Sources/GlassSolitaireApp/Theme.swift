@@ -18,6 +18,8 @@ enum MetallicPatternKind: UInt32, Sendable, Equatable {
     case itanhaem = 6
     /// Deep black starry cosmos with subtle indigo-violet nebula depth.
     case universe = 7
+    /// High-altitude sky with soft clouds and a thin curved earth/grass horizon at the bottom.
+    case sky = 8
 }
 
 /// Complete, data-driven specification for one procedural metallic table collection.
@@ -58,6 +60,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
     case obsidian
     case itanhaem
     case universe
+    case sky
 
     var id: String { rawValue }
 
@@ -86,6 +89,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .obsidian: "Obsidian"
         case .itanhaem: "Itanhaém"
         case .universe: "Universe"
+        case .sky: "Sky"
         }
     }
 
@@ -98,6 +102,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .obsidian: "felt.obsidian"
         case .itanhaem: "felt.itanhaem"
         case .universe: "felt.universe"
+        case .sky: "felt.sky"
         }
     }
 
@@ -187,6 +192,20 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
                 sheenStrength: 0.22,
                 patternStrength: 0.46,
                 cardBack: SIMD3<Float>(0.17, 0.16, 0.20)
+            )
+        case .sky:
+            // Pantone palette: Sky 20-0152 TPM (#97BBD8), Sky variation 20-0171 TPM (#0099A6),
+            // Cloud 11-4201 TCX (#F0EEE9), Grass 20-0185 TPM (#588317), Earth 20-0036 TPM (#955C20).
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x97BBD8),
+                mid: MetallicCollectionSpec.srgb(0x0099A6),
+                highlight: MetallicCollectionSpec.srgb(0xF0EEE9),
+                pattern: .sky,
+                brushStrength: 0.0,
+                flakeStrength: 0.0,
+                sheenStrength: 0.0,
+                patternStrength: 0.40,
+                cardBack: SIMD3<Float>(0.08, 0.26, 0.44)
             )
         }
     }

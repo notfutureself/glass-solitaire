@@ -45,3 +45,7 @@ Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that
 ## Tests
 
 `Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `PlayAssistAndUniverseTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift`, `CathedraleDeckTests.swift` (engine).
+
+### Sky background and Cathédrale two-color indices
+- `FeltTheme.sky` (`MetallicPatternKind.sky = 8`, localized as **Sky** / **Céu**) renders a procedural high-altitude sky with soft clouds and a thin curved grass-and-earth horizon at the bottom in `renderSkyBackground` (`CardTableShaders.metal`).
+- `CathedraleDeck` in `.traditional` mode uses strict two-color red and black inks and suit pips (with a pale-ivory rim on dark pips), reserving cobalt/slate/amber/gold hues for stained-glass background panes and borders.
