@@ -83,6 +83,28 @@ struct PlayedClip: Equatable {
 @MainActor
 final class SoundBoard {
     var enabled = true
+    /// Fixed answer for whether tests are running. Nil asks `WhatsNewRelease.isRunningTests`.
+    private let runningTestsOverride: Bool?
+    private var playbackAllowedForTesting = false
+
+    /// Tests pass `runningTests` to check the behavior outside the test host.
+    init(runningTests: Bool? = nil) {
+        runningTestsOverride = runningTests
+    }
+
+    /// Lets this board play inside the test host, where every board is silent by default.
+    /// Only audio tests call it. `enabled` and the per-event settings still apply.
+    func allowPlaybackForTesting() {
+        playbackAllowedForTesting = true
+    }
+
+    /// Whether a playback request may start a clip. The test host stays silent whatever
+    /// `enabled` says, and `enabled` keeps mirroring the profile's Sound switch.
+    private var canPlay: Bool {
+        guard enabled else { return false }
+        return playbackAllowedForTesting || !(runningTestsOverride ?? WhatsNewRelease.isRunningTests)
+    }
+
     /// Kept for existing callers and tests: true when the Casino pack is selected.
     var usesCasino: Bool {
         get { pack == .casino }
@@ -223,7 +245,7 @@ final class SoundBoard {
             return playDeal(duration: nil)
         }
         lastStartedClip = nil
-        guard enabled else { return nil }
+        guard canPlay else { return nil }
         let event = SoundEvent.forClipName(name)
         if let event, !settings.settings(for: event, pack: pack).enabled { return nil }
         guard let url = url(for: name) else { return nil }
@@ -250,7 +272,7 @@ final class SoundBoard {
     func playDeal(duration targetDuration: TimeInterval?) -> PlayedClip? {
         lastStartedClip = nil
         lastDealAudioDuration = nil
-        guard enabled, settings.settings(for: .deal01, pack: pack).enabled else {
+        guard canPlay, settings.settings(for: .deal01, pack: pack).enabled else {
             stopPlayback()
             return nil
         }
@@ -314,7 +336,7 @@ final class SoundBoard {
 
     /// Plays the Settings preview of an event at master volume times the event volume.
     func preview(_ event: SoundEvent) {
-        guard enabled else { return }
+        guard canPlay else { return }
         guard let url = choose(event: event, choices: choices(for: event), key: "preview." + event.rawValue) else { return }
         lastPlayed["preview." + event.rawValue] = url
         guard let next = forwardPlayer(for: url) else { return }
@@ -323,7 +345,7 @@ final class SoundBoard {
 
     /// Plays a recorded clip backwards. Falls back to the pack's move clip when nothing was recorded.
     func playReversed(_ clip: PlayedClip?) {
-        guard enabled else { return }
+        guard canPlay else { return }
         let resolved: PlayedClip?
         if let clip {
             resolved = clip
@@ -360,7 +382,7 @@ final class SoundBoard {
 
     /// Plays a recorded clip forward again (Redo).
     func playForward(_ clip: PlayedClip?) {
-        guard enabled else { return }
+        guard canPlay else { return }
         guard let clip else {
             play("redo")
             return

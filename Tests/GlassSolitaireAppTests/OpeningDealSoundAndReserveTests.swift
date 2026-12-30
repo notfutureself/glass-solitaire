@@ -8,9 +8,10 @@ import CoreGraphics
 
 /// Opening-deal sound for every game, and reserve stacks that fly in with the opening deal.
 @Suite(.serialized) @MainActor struct OpeningDealSoundAndReserveTests {
-    private func makeModel() -> (AppModel, URL) {
+    private func makeModel(sound: Bool = false) -> (AppModel, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("deal160-\(UUID().uuidString)")
         let model = AppModel(storeDirectory: directory)
+        if sound { model.allowSoundPlaybackForTesting() }
         model.updateTableArea(CGSize(width: 1200, height: 800))
         return (model, directory)
     }
@@ -18,7 +19,7 @@ import CoreGraphics
     @Test func everyGamePlaysItsDealSoundOnOpeningDealAndWhenReturnedTo() async throws {
         await AppKitTurnstile.enter()
         defer { AppKitTurnstile.leave() }
-        let (model, directory) = makeModel()
+        let (model, directory) = makeModel(sound: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let area = CGSize(width: 1200, height: 800)
         let ids = GameCatalog.allMetadata.map(\.id)
@@ -60,7 +61,7 @@ import CoreGraphics
     @Test func carpetNewAndRestartedDealsPlayTheDealSound() async throws {
         await AppKitTurnstile.enter()
         defer { AppKitTurnstile.leave() }
-        let (model, directory) = makeModel()
+        let (model, directory) = makeModel(sound: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         model.selectGame("carpet")
         model.newDeal()

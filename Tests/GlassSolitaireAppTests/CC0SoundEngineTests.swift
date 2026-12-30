@@ -11,6 +11,7 @@ private func tempDir(_ label: String) -> URL {
 
 @MainActor private func makeBoard() -> SoundBoard {
     let board = SoundBoard()
+    board.allowPlaybackForTesting()
     board.useDeck(DeckSounds.locate())
     board.useCasino(CasinoSounds.locate())
     board.useVictory(VictorySoundBank.locate())
@@ -334,6 +335,7 @@ private func samples(_ data: Data) -> [Int16] {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("GlassSolitaire-drag-sound-\(UUID().uuidString)", isDirectory: true)
         let model = AppModel(storeDirectory: directory)
+        model.allowSoundPlaybackForTesting()
         model.performSelectGame("klondike")
         // Selecting Klondike while it is already on the table restores its saved deal, which
         // is silent since v2.1.1; New Deal plays the deal sound.
@@ -518,6 +520,7 @@ private extension MoveAction {
         let directory = tempDir("winning-move")
         defer { try? FileManager.default.removeItem(at: directory) }
         let model = AppModel(storeDirectory: directory)
+        model.allowSoundPlaybackForTesting()
         model.installGame(Self.kingsLeft())
         let area = CGSize(width: 1200, height: 800)
         model.updateTableArea(area)
@@ -623,6 +626,7 @@ private extension MoveAction {
         let directory = tempDir("synced-deal-duration")
         defer { try? FileManager.default.removeItem(at: directory) }
         let model = AppModel(storeDirectory: directory)
+        model.allowSoundPlaybackForTesting()
         model.updateTableArea(CGSize(width: 1200, height: 800))
 
         // Medium deal: Klondike (28 dealt cards, initial game)

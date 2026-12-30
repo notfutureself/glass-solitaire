@@ -26,7 +26,7 @@ PageIndex map of the technical notes. Each page describes the code as it is on t
 | [appearance.md](appearance.md) | Decks, Frisco Internal Light and Ray Tracing options, tables, custom backgrounds, and card spacing. |
 | [metal-rendering.md](metal-rendering.md) | Metal table, `CardTableShaders.metal`, Frisco Liquid Glass ink edges, RT 30 fps / Classic 60 fps, and the FPS HUD. |
 | [window-chrome.md](window-chrome.md) | Frameless window chrome, Finder-inset traffic lights, focus and full-screen lifecycle. |
-| [audio.md](audio.md) | Sound packs, events, per-event settings, deal sound timing, and reversed undo. |
+| [audio.md](audio.md) | Sound packs, events, per-event settings, deal sound timing, reversed undo, and silence in the test host. |
 | [accessibility.md](accessibility.md) | VoiceOver labels and actions on the table, announcements, keyboard access, and Reduce Motion. |
 | [app-intents.md](app-intents.md) | App Intents, voice moves, the game entity, Spotlight indexing, and App Shortcuts. |
 | [persistence.md](persistence.md) | `profile.json`, `schemaVersion`, favorite tombstones, Erase Local Data, the SQLite solver-deal database, Settings > Data, and the update preferences. |

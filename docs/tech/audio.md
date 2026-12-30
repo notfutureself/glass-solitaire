@@ -44,6 +44,12 @@ Settings > Sound (`SoundSettingsTab` in `SoundSettingsView.swift`) has the on/of
 - Undo plays the clip recorded for that move backwards (`playReversed(_:)`) when reversed undo is on; otherwise it plays the `undo` clip. Redo plays the recorded clip forward (`playForward(_:)`), or the `redo` clip. `AppModel` records the clip of each move by undo depth in `moveSoundClips`.
 - Replay is silent except during auto-complete.
 
+## Silence in the test host
+
+While `WhatsNewRelease.isRunningTests` is true, `SoundBoard` starts no clip on any path (`play`, `playDeal`, `preview`, `playReversed`, `playForward`), whatever `enabled` says. `SoundBoard.enabled` and `PlayerProfile.soundEnabled` keep their values, so the Sound switch in Settings and the Game menu behaves as usual. Outside the test host, playback depends only on `enabled` and the sound settings.
+
+An audio test that needs playback opts in on its own instance with `SoundBoard.allowPlaybackForTesting()` or `AppModel.allowSoundPlaybackForTesting()`. The opt-in applies to that instance only, so tests running in parallel stay silent. After opting in, `enabled` and the per-event settings still apply. `SoundBoard(runningTests: false)` lets a test check the behavior outside the test host.
+
 ## Tests
 
-`Tests/GlassSolitaireAppTests/CC0SoundEngineTests.swift`, `OpeningDealSoundAndReserveTests.swift`.
+`Tests/GlassSolitaireAppTests/CC0SoundEngineTests.swift`, `OpeningDealSoundAndReserveTests.swift`, `TestHostSoundMuteTests.swift`.

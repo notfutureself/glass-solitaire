@@ -134,6 +134,7 @@ import GlassSolitaireEngine
     #expect(board.url(for: "move")?.path.contains("CasinoSounds") == true)
     #expect(board.url(for: "drop")?.lastPathComponent.hasPrefix("card-place") == true)
     #expect(board.url(for: "gamewon")?.lastPathComponent == "06-steeldrum-subindo.wav")
+    board.allowPlaybackForTesting()
     board.enabled = false
     board.play("move")
     #expect(board.enabled == false)

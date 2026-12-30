@@ -290,6 +290,7 @@ struct FriscoDeckTests {
         defer { try? FileManager.default.removeItem(at: tmpDir) }
 
         let model = AppModel(storeDirectory: tmpDir)
+        model.allowSoundPlaybackForTesting()
         model.setSoundEnabled(true)
         // Build a nearly-won Klondike state where auto-complete has multiple foundation moves
         let state = try #require(GameCatalog.make(id: "klondike", dealNumber: 1))
