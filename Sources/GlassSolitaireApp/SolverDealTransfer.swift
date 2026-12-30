@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 
 extension AppModel {
     static var solverDealAppVersion: String {
-        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.1.2"
+        (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? WhatsNewRelease.currentID
     }
 
     /// Records a deal the solver just proved winnable, with the search that actually ran.

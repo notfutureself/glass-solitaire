@@ -329,9 +329,9 @@ enum HelpContent {
             .bullets([
                 "help.look.spacing.compact",
                 "help.look.spacing.normal",
-                "help.look.spacing.relaxed",
-                "help.look.spacing.tall"
-            ])
+                "help.look.spacing.relaxed"
+            ]),
+            .paragraph("help.look.spacing.tall")
         ]),
         HelpSection(id: "look.table", titleKey: "help.look.table.title", blocks: [
             .paragraph("help.look.table.p1"),

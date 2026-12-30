@@ -46,7 +46,7 @@ Every committed move goes through `accessibilityApply(_:)`, which probes the mov
 - `showHint()` (`H`) cycles through the distinct ranked hints, one per press, and shows `hintCycleIndicator` ("1/3") when there is more than one. With no hint it suggests dealing from the stock when that is possible. When Solver as Hint is on, it follows the stored solver route instead (`solverHintMove()`).
 - `autoComplete()` (`⇧⌘A`) computes the safe finishing moves on a copy, undoes them there, then replays them one by one every `TableMotion.replayStep` (0.38 s) while `isReplaying` is true. With nothing to finish it shows a status message.
 - When `profile.automaticAutoComplete` is enabled (default off, Settings > Play and Game menu), `recordApplied(_:flightDuration:placedByDrag:)` schedules `startAutomaticAutoCompleteIfReady()` after a player's forward move settles, advancing any safe foundation moves automatically. `undo()` and `redo()` set `suppressAutomaticAutoComplete = true` and cancel pending auto-complete so an undone card is never immediately sent back to a foundation; the next player forward move clears the suppression.
-- `dealStock()` (Space) plays the stock deal move.
+- `dealStock()` (`␣`) plays the stock deal move.
 
 Status messages (`showStatus(_:)`) stay for `standardStatusLifetime` (6 s).
 

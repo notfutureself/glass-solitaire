@@ -138,7 +138,7 @@
             "values": [
               "Jogar uma carta no ${applicationName}",
               "Mover uma carta no ${applicationName}",
-              "Jogar uma jogada no ${applicationName}"
+              "Fazer uma jogada no ${applicationName}"
             ]
           }
         }

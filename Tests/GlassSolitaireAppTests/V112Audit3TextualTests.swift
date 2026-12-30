@@ -48,8 +48,8 @@ import Testing
 
     @Test func playAMoveIntentIsTranslatedInPortuguese() throws {
         let pt = try #require(Bundle.main.path(forResource: "pt-BR", ofType: "lproj").flatMap(Bundle.init(path:)))
-        #expect(pt.localizedString(forKey: "Play a Move", value: nil, table: "Localizable") == "Jogar uma jogada")
-        #expect(pt.localizedString(forKey: "#!SET#!_Play a move in ${applicationName}[2]", value: nil, table: "AppShortcuts") == "Jogar uma jogada no ${applicationName}")
+        #expect(pt.localizedString(forKey: "Play a Move", value: nil, table: "Localizable") == "Fazer uma jogada")
+        #expect(pt.localizedString(forKey: "#!SET#!_Play a move in ${applicationName}[2]", value: nil, table: "AppShortcuts") == "Fazer uma jogada no ${applicationName}")
     }
 
     @Test func retiredNamesAndTableauWordingStayOut() throws {

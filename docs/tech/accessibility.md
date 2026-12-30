@@ -35,7 +35,7 @@ All moves go through `AppModel.accessibilityApply(_:)`, so VoiceOver follows the
 
 ## Keyboard
 
-Every game command is reachable from the menu bar with a shortcut; see [interface.md](interface.md). `H` shows a hint and Space deals from the stock. `⌘F` focuses the sidebar search, and the deal number field can be focused from Game > Deal Number. `SidebarSearchFocus` returns keyboard focus from the search field to the table when a click lands outside it. `GameWindows.installKeyMonitor()` handles `⌘?` for Help across keyboard layouts.
+Every game command is reachable from the menu bar with a shortcut; see [interface.md](interface.md). `H` shows a hint and `␣` deals from the stock. `⌘F` focuses the sidebar search, and the deal number field can be focused from Game > Deal Number. `SidebarSearchFocus` returns keyboard focus from the search field to the table when a click lands outside it. `GameWindows.installKeyMonitor()` handles `⌘?` for Help across keyboard layouts.
 
 ## Reduce Motion
 

@@ -46,7 +46,7 @@ struct WhatsNewSheet: View {
     @State private var tab: WhatsNewTab = .features
 
     /// Features tab: end-user highlights only. The Mac App Store edition is the first store release,
-    /// so it showcases the app's best features; direct downloads show what 2.0.0 adds for players.
+    /// so it showcases the app's best features; direct downloads show the latest player-facing highlights.
     static let featureItems: [WhatsNewItem] = {
         #if APP_STORE
         return [
@@ -65,7 +65,7 @@ struct WhatsNewSheet: View {
         #endif
     }()
 
-    /// Fixes tab: corrections in 2.0.0, the same in both editions.
+    /// Fixes tab: corrections for players, the same in both editions.
     static let fixItems: [WhatsNewItem] = [
         WhatsNewItem(id: "flyingcards", symbol: "rectangle.stack", tint: .blue),
         WhatsNewItem(id: "tallcolumns", symbol: "arrow.up.and.down", tint: .indigo),

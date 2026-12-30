@@ -42,6 +42,8 @@ Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that
 
 `CardSpacing`: Compact (fan factor 0.7), Normal (1), Relaxed (1.35). It scales the face-up and face-down fan offsets in columns.
 
+**Tall Columns** / **Colunas altas** is a separate setting in Settings > Appearance and the Game menu: **Shrink to Fit** / **Encolher para caber** (default) or **Fixed Spacing, Scroll Table** / **Espaçamento fixo e rolar a mesa**. See [gameplay.md](gameplay.md).
+
 ## Tests
 
 `Tests/GlassSolitaireAppTests/FriscoDeckTests.swift`, `FriscoMarginTests.swift`, `FriscoRayTracingSettingsTests.swift`, `MetallicBackgroundTests.swift`, `PlayAssistAndUniverseTests.swift`, `HintCycleAndSpacingTests.swift`, `AssetLibraryTests.swift`, `CathedraleDeckTests.swift` (engine).

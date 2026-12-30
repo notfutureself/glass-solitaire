@@ -57,4 +57,4 @@ The textual audit checks these rules: [agents/audit-3-textual-terminology.md](ag
 
 ## Tests
 
-`Tests/GlassSolitaireEngineTests/LocalizationTests.swift`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `MultilingualGameSearchTests`; `Tests/GlassSolitaireAppTests/BrandAndLocalizationRegressionTests.swift`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests`.
+`Tests/GlassSolitaireEngineTests/LocalizationTests.swift`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `MultilingualGameSearchTests`; `Tests/GlassSolitaireAppTests/BrandAndLocalizationRegressionTests.swift`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests`, `V213Audit3TextualTests` (README versions, version fallbacks, and Tall Columns names in both languages).

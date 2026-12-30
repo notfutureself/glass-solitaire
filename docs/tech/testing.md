@@ -56,7 +56,7 @@ The full suite is slow. For iterative work, build a Release build for a human vi
 | Solvers and solvable deals | `SolverTests`, `SolvableDealTests`, `SolvableDealAppTests`, `SolverHintTests`, `SolverInterruptTests`, `V112Stage2SolverAndSQLiteTests`, `V112Stage2SolverAppTests` |
 | Persistence, SQLite, local data | `PersistenceTests`, `LegacyMigrationRegressionTests`, `LocalSyncGroundworkTests`, `LocalDataStage2AppTests`, `V112Audit1SQLiteTests` |
 | Update check | `V112Stage3UpdateCheckTests`, `V112Stage3UpdateAppTests` |
-| Localization and text | `LocalizationTests`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `BrandAndLocalizationRegressionTests`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests` |
+| Localization and text | `LocalizationTests`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `BrandAndLocalizationRegressionTests`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests`, `V213Audit3TextualTests` |
 | App Intents and voice | `AppIntentsStage3Tests`, `AppIntentsLookupAndVoiceTests` |
 | Menus, Help, What's New, sidebar | `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `V20Audit2UIMenuBarTests` (About tab accessibility order, scroll position, tab labels, Privacy text, What's New 2.0.0 rows, update item in the live menu bar), `V213Audit2UIMenuBarTests` (Tall Columns in Settings and the Game menu, live menu bar in English and Brazilian Portuguese), `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `InterfaceRoundTests` |
 | Accessibility | `Audit1AccessibilityMenuTests`, `SidebarGameRowAccessibilityTests` |

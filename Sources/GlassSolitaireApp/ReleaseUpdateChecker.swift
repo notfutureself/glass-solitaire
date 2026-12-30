@@ -200,7 +200,7 @@ struct UpdateNoticeBanner: View {
 private func checkerVersion(_ model: AppModel) -> String {
     model.updateChecker?.installedVersion
         ?? (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
-        ?? "1.1.2"
+        ?? WhatsNewRelease.currentID
 }
 
 /// Centered result of **Check for Updates…**, shown as a sheet instead of a left-aligned NSAlert.

@@ -206,7 +206,7 @@ struct V111Stage1ReleaseCoverageTests {
 
         let readme = try Self.source("README.md")
         #expect(!readme.contains("1.1.0"))
-        #expect(readme.contains("Glass-Solitaire-1.1.2.dmg"))
+        #expect(readme.contains("Glass-Solitaire-2.1.3.dmg"))
         #expect(!readme.contains("showing Idle state"))
         for shot in ["glass-solitaire-itanhaem.png", "glass-solitaire-klondike.png", "glass-solitaire-obsidian.png"] {
             #expect(readme.contains("docs/screenshots/\(shot)"))

@@ -77,11 +77,11 @@ Pickers shared by Settings and the Game menu live in `TableView.swift`: `Cardset
 | File (replaces New) | New Deal (`⌘N`), New Deal Immediately (`⌃⌘N`), New Solvable Deal (`⌥⌘N`, only when offered), Restart Deal (`⌘R`), Previous Deal (`⌥⌘[`), Next Deal (`⌥⌘]`), Surprise Me (`⇧⌘N`), Back (`⌘[`). |
 | Edit | Undo (`⌘Z`), Redo (`⇧⌘Z`); Find Game (`⌘F`) after the text editing group. |
 | View (replaces Sidebar) | Show/Hide Sidebar (`⌃⌘S`), Games (`⌘1`), Current Game (`⌘2`), FPS HUD (`⌥⌘F`). |
-| Game (`CommandMenu`) | Hint (`H`), Auto-complete, Deal from Stock (Space); Deal Number; Solver submenu: Check Deal (`⌥⌘C`), Stop Solver (`⌘.`), Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Tall Columns (`TallColumnBehaviorPicker`), Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
+| Game (`CommandMenu`) | Hint (`H`), Auto-Complete (`⇧⌘A`), Deal from Stock (`␣`); Deal Number; Solver submenu: Check This Deal (`⌥⌘C`), Stop Solver (`⌘.`), Use Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Tall Columns (`TallColumnBehaviorPicker`), Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
 | Window | Show Game (`⇧⌘0`), after the window arrangement group. |
 | Help | Glass Solitaire Help (`⌘?`), What's New in Glass Solitaire, Export Diagnostics…. |
 
-Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Solver as Hint and Automatic Solver follow their availability.
+Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-Complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Use Solver as Hint and Automatic Solver follow their availability.
 
 Rules uses `⌥⌘R` because `⌘?` is the standard Help shortcut. `⌥⌘F` is free because `⌘F` is Find Game and `⌃⌘F` is full screen.
 

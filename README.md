@@ -31,7 +31,7 @@
 
 Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
 
-1. Download `Glass-Solitaire-1.1.2.dmg`.
+1. Download `Glass-Solitaire-2.1.3.dmg`.
 2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
 3. Launch **Glass Solitaire** from Applications.
 
@@ -69,7 +69,7 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
 ### Novidades da 2.1.3
 
 - **Cartas em movimento ficam acima das colunas:** Uma carta que voa para outra pilha, como ao dar um clique duplo para mandá-la à fundação, fica acima das colunas enquanto elas ajustam o espaçamento.
-- **Ajuste Colunas altas:** Em Ajustes > Aparência ou no menu Jogo, escolha **Encolher para caber** (padrão) ou **Espaçamento fixo e rolar a mesa**.
+- **Colunas altas:** Em Ajustes > Aparência ou no menu Jogo, escolha **Encolher para caber** (padrão) ou **Espaçamento fixo e rolar a mesa**.
 
 ---
 
@@ -95,19 +95,19 @@ Optional Developer ID signing and Apple notarization are configured purely via e
 
 ```bash
 CODESIGN_IDENTITY="Developer ID Application: ..." \
-NOTARY_PROFILE="your-keychain-profile" \
+NOTARY_KEYCHAIN_PROFILE="your-keychain-profile" \
 ./scripts/build-app.sh
 ```
 
 Build a drag-to-Applications `.dmg` installer:
 
 ```bash
-./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-1.1.2.dmg"
+./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-2.1.3.dmg"
 ```
 
 ### Profile & Data
 
-**Glass Solitaire 1.1.2** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
+**Glass Solitaire 2.1.3** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
 
 ---
 

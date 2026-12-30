@@ -556,8 +556,8 @@ final class DiagnosticsService: @unchecked Sendable {
     @MainActor
     static func captureSnapshot(model: AppModel, service: DiagnosticsService = .shared) -> DiagnosticsSnapshot {
         let bundle = Bundle.main
-        let version = (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.1.0"
-        let build = (bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "4"
+        let version = (bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? WhatsNewRelease.currentID
+        let build = (bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String) ?? "12"
         let info = ProcessInfo.processInfo
 
         let app: NSApplication? = NSApp
