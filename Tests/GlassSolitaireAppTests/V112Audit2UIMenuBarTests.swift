@@ -18,21 +18,20 @@ import Testing
     @Test func whatsNewSymbolsMatchTheV200Topics() throws {
         let view = try Self.source("Sources/GlassSolitaireApp/WhatsNewView.swift")
         // 2.0.0: Features tab (store showcase in the Mac App Store edition, 2.0.0 highlights in direct downloads) and Fixes tab.
+        // 2.1.3: recent highlights only, so the sheet fits the window.
         let expected: [(String, String)] = [
+            ("columnchoice", "slider.horizontal.3"),
+            ("sky", "cloud.sun"),
+            ("cathedrale", "building.columns"),
             ("glass", "sparkles"),
-            ("games", "suit.spade"),
-            ("tables", "photo.on.rectangle"),
             ("private", "hand.raised"),
-            ("native", "macwindow"),
-            ("privacytab", "hand.raised"),
-            ("sidebar", "sidebar.leading"),
             ("motion", "wand.and.stars"),
-            ("draw3", "square.stack"),
-            ("reflow", "rectangle.split.2x1"),
-            ("drag", "hand.draw"),
-            ("layering", "square.3.layers.3d"),
-            ("voiceover", "accessibility")
+            ("flyingcards", "rectangle.stack"),
+            ("tallcolumns", "arrow.up.and.down"),
+            ("playclock", "clock"),
+            ("cascade", "wand.and.stars")
         ]
+        #expect(Set(WhatsNewSheet.releaseItems.map(\.id)).isSubset(of: Set(expected.map(\.0))))
         for (id, symbol) in expected {
             #expect(view.contains("WhatsNewItem(id: \"\(id)\", symbol: \"\(symbol)\""), "\(id) should use \(symbol)")
             #expect(NSImage(systemSymbolName: symbol, accessibilityDescription: nil) != nil, "\(symbol) is not an SF Symbol on this macOS")
@@ -40,7 +39,7 @@ import Testing
         for stale in ["externaldrive\", tint", "speedometer", "magnifyingglass", "opticaldisc", "bag", "heart"] {
             #expect(!view.contains("symbol: \"\(stale)"), "stale What's New symbol \(stale)")
         }
-        #expect(WhatsNewRelease.currentID == "2.1.2")
+        #expect(WhatsNewRelease.currentID == "2.1.3")
     }
 
     @Test func menuShortcutCatalogHasNoConflictsWithSystemShortcuts() {

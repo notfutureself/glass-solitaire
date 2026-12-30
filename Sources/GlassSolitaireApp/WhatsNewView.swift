@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "2.1.2"
+    static let currentID = "2.1.3"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -50,24 +50,16 @@ struct WhatsNewSheet: View {
     static let featureItems: [WhatsNewItem] = {
         #if APP_STORE
         return [
+            WhatsNewItem(id: "columnchoice", symbol: "slider.horizontal.3", tint: .green),
             WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
-            WhatsNewItem(id: "solverhint", symbol: "lightbulb", tint: .yellow),
-            WhatsNewItem(id: "cathedraleinks", symbol: "suit.diamond", tint: .red),
-            WhatsNewItem(id: "cathedrale", symbol: "building.columns", tint: .indigo),
             WhatsNewItem(id: "glass", symbol: "sparkles", tint: .purple),
-            WhatsNewItem(id: "games", symbol: "suit.spade", tint: .primary),
-            WhatsNewItem(id: "tables", symbol: "photo.on.rectangle", tint: .orange),
-            WhatsNewItem(id: "private", symbol: "hand.raised", tint: .blue),
-            WhatsNewItem(id: "native", symbol: "macwindow", tint: .teal)
+            WhatsNewItem(id: "private", symbol: "hand.raised", tint: .blue)
         ]
         #else
         return [
+            WhatsNewItem(id: "columnchoice", symbol: "slider.horizontal.3", tint: .green),
             WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
-            WhatsNewItem(id: "solverhint", symbol: "lightbulb", tint: .yellow),
-            WhatsNewItem(id: "cathedraleinks", symbol: "suit.diamond", tint: .red),
             WhatsNewItem(id: "cathedrale", symbol: "building.columns", tint: .indigo),
-            WhatsNewItem(id: "privacytab", symbol: "hand.raised", tint: .blue),
-            WhatsNewItem(id: "sidebar", symbol: "sidebar.leading", tint: .indigo),
             WhatsNewItem(id: "motion", symbol: "wand.and.stars", tint: .purple)
         ]
         #endif
@@ -75,14 +67,10 @@ struct WhatsNewSheet: View {
 
     /// Fixes tab: corrections in 2.0.0, the same in both editions.
     static let fixItems: [WhatsNewItem] = [
+        WhatsNewItem(id: "flyingcards", symbol: "rectangle.stack", tint: .blue),
         WhatsNewItem(id: "tallcolumns", symbol: "arrow.up.and.down", tint: .indigo),
         WhatsNewItem(id: "playclock", symbol: "clock", tint: .orange),
-        WhatsNewItem(id: "cascade", symbol: "wand.and.stars", tint: .purple),
-        WhatsNewItem(id: "draw3", symbol: "square.stack", tint: .teal),
-        WhatsNewItem(id: "reflow", symbol: "rectangle.split.2x1", tint: .indigo),
-        WhatsNewItem(id: "drag", symbol: "hand.draw", tint: .orange),
-        WhatsNewItem(id: "layering", symbol: "square.3.layers.3d", tint: .pink),
-        WhatsNewItem(id: "voiceover", symbol: "accessibility", tint: .blue)
+        WhatsNewItem(id: "cascade", symbol: "wand.and.stars", tint: .purple)
     ]
 
     /// Every row the sheet can show, for tests.

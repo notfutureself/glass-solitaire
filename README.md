@@ -61,6 +61,18 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
 
 ---
 
+## What's New in 2.1.3
+
+- **Flying cards stay above the columns:** A card flying to another pile, such as a double-clicked card going to a foundation, stays above the columns while they adjust their spacing.
+- **Tall Columns setting:** In Settings > Appearance or the Game menu, choose **Shrink to Fit** (default) or **Fixed Spacing, Scroll Table**.
+
+### Novidades da 2.1.3
+
+- **Cartas em movimento ficam acima das colunas:** Uma carta que voa para outra pilha, como ao dar um clique duplo para mandá-la à fundação, fica acima das colunas enquanto elas ajustam o espaçamento.
+- **Ajuste Colunas altas:** Em Ajustes > Aparência ou no menu Jogo, escolha **Encolher para caber** (padrão) ou **Espaçamento fixo e rolar a mesa**.
+
+---
+
 ## Requirements
 
 - **macOS** on Apple Silicon (Xcode with Swift 6.0+ toolchain to build from source)

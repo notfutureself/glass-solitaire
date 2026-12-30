@@ -24,7 +24,7 @@ extension HelpContent {
         HelpLine(key: "help.start.play.title", en: "Playing cards", ptBR: "Jogando as cartas"),
         HelpLine(key: "help.start.play.p1", en: "Pick a game in the sidebar, then move cards on the table.", ptBR: "Escolha um jogo na barra lateral e mova as cartas na mesa."),
         HelpLine(key: "help.start.play.click", en: "Click a card to select it, then click where it should go.", ptBR: "Clique numa carta para selecioná-la e depois clique onde ela deve ir."),
-        HelpLine(key: "help.start.play.double", en: "Double-click a card to send it to its best spot, usually a foundation.", ptBR: "Dê um clique duplo numa carta para mandá-la ao melhor lugar, em geral uma fundação."),
+        HelpLine(key: "help.start.play.double", en: "Double-click a card to send it to its best spot, usually a foundation. While it flies, the card stays above the columns.", ptBR: "Dê um clique duplo numa carta para mandá-la ao melhor lugar, em geral uma fundação. Durante o voo, a carta fica acima das colunas."),
         HelpLine(key: "help.start.play.drag", en: "Drag a face-up card, or a run of cards, to another pile.", ptBR: "Arraste uma carta virada para cima, ou uma sequência, até outra pilha."),
         HelpLine(key: "help.start.play.stock", en: "Click the stock, or press ␣ to deal from it.", ptBR: "Clique no monte, ou pressione ␣ para comprar dele."),
         HelpLine(key: "help.start.play.auto", en: "Auto-Complete, in the Game menu, plays the safe moves that finish a deal that is already won.", ptBR: "Conclusão automática, no menu Jogo, faz as jogadas seguras que terminam uma distribuição já ganha."),

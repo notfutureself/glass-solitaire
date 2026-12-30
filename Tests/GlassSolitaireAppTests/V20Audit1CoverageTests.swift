@@ -145,14 +145,14 @@ import SwiftUI
     }
 
     @Test func whatsNewDescribesThe200ReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "2.1.2")
+        #expect(WhatsNewRelease.currentID == "2.1.3")
         #expect(StringCatalog.text("whatsNew.tab.features", .en) == "Features")
         #expect(StringCatalog.text("whatsNew.tab.features", .ptBR) == "Novidades")
         #expect(StringCatalog.text("whatsNew.tab.fixes", .en) == "Fixes")
         #expect(StringCatalog.text("whatsNew.tab.fixes", .ptBR) == "Correções")
         var features: [String]
         #if APP_STORE
-        features = ["sky", "solverhint", "cathedraleinks", "glass", "games", "tables", "private", "native"]
+        features = ["columnchoice", "sky", "glass", "private"]
         #expect(StringCatalog.text("whatsNew.games.title", .en).contains("220"))
         #expect(StringCatalog.text("whatsNew.tables.body", .en).contains("Itanhaém"))
         #expect(StringCatalog.text("whatsNew.tables.body", .ptBR).contains("Itanhaém"))
@@ -166,12 +166,12 @@ import SwiftUI
             }
         }
         #else
-        features = ["sky", "solverhint", "cathedraleinks", "cathedrale", "privacytab", "sidebar", "motion"]
+        features = ["columnchoice", "sky", "cathedrale", "motion"]
         #expect(StringCatalog.text("whatsNew.privacytab.title", .en).contains("Privacy"))
         #expect(StringCatalog.text("whatsNew.privacytab.title", .ptBR).contains("Privacidade"))
         #endif
         #expect(WhatsNewSheet.featureItems.map(\.id) == features)
-        let fixes = ["tallcolumns", "playclock", "cascade", "draw3", "reflow", "drag", "layering", "voiceover"]
+        let fixes = ["flyingcards", "tallcolumns", "playclock", "cascade"]
         #expect(WhatsNewSheet.fixItems.map(\.id) == fixes)
         #expect(StringCatalog.text("whatsNew.draw3.title", .en).contains("waste"))
         #expect(StringCatalog.text("whatsNew.draw3.title", .ptBR).contains("descarte"))
