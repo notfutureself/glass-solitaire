@@ -46,9 +46,9 @@ Settings > Sound (`SoundSettingsTab` in `SoundSettingsView.swift`) has the on/of
 
 ## Silence in the test host
 
-While `WhatsNewRelease.isRunningTests` is true, `SoundBoard` starts no clip on any path (`play`, `playDeal`, `preview`, `playReversed`, `playForward`), whatever `enabled` says. `SoundBoard.enabled` and `PlayerProfile.soundEnabled` keep their values, so the Sound switch in Settings and the Game menu behaves as usual. Outside the test host, playback depends only on `enabled` and the sound settings.
+While `WhatsNewRelease.isRunningTests` is true, every `SoundBoard` start path (`play`, `playDeal`, `preview`, `playReversed`, `playForward`) forces the player's volume to 0. There is no opt-in and no exception: the test host never opens audible output. Clip choice, `lastStartedClip`, deal duration, reversed undo and the single-voice counters still run, so audio tests keep the same checks without sound.
 
-An audio test that needs playback opts in on its own instance with `SoundBoard.allowPlaybackForTesting()` or `AppModel.allowSoundPlaybackForTesting()`. The opt-in applies to that instance only, so tests running in parallel stay silent. After opting in, `enabled` and the per-event settings still apply. `SoundBoard(runningTests: false)` lets a test check the behavior outside the test host.
+`SoundBoard.enabled` and `PlayerProfile.soundEnabled` keep their values, so the Sound switch in Settings and the Game menu behaves as usual. Outside the test host, volume follows the sound settings. `SoundBoard(runningTests: false)` lets a test check that path. `audibleVolumeViolations` / `SoundBoard.audibleVolumeViolationsUnderTest` count any player left above volume 0 under the test host and must stay 0.
 
 ## Tests
 

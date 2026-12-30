@@ -3,7 +3,8 @@ import Testing
 import GlassSolitaireEngine
 @testable import GlassSolitaireApp
 
-/// The test host is silent by default. Only a board or model that opts in plays sounds.
+/// The test host never opens audible audio. Clips may still start at volume 0 so audio
+/// tests keep the same clip, duration and single-voice checks.
 @Suite(.serialized) @MainActor struct TestHostSoundMuteTests {
     private func makeBoard(runningTests: Bool? = nil) -> SoundBoard {
         let board = SoundBoard(runningTests: runningTests)
@@ -13,96 +14,105 @@ import GlassSolitaireEngine
         return board
     }
 
-    private func makeDirectory() throws -> URL {
+    private func makeDirectory(soundEnabled: Bool = true) throws -> URL {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("GlassSolitaire-test-mute-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try Data(#"{"soundEnabled":true}"#.utf8).write(to: directory.appendingPathComponent("profile.json"))
+        try Data(#"{"soundEnabled":\#(soundEnabled ? "true" : "false")}"#.utf8)
+            .write(to: directory.appendingPathComponent("profile.json"))
         return directory
     }
 
-    @Test func everyPlaybackPathStaysSilentInTheTestHost() throws {
+    @Test func testHostForcesZeroVolumeOnEveryStartPath() async throws {
         try #require(WhatsNewRelease.isRunningTests)
+        SoundBoard.resetAudibleVolumeViolationsUnderTest()
         let board = makeBoard()
+        defer { board.stopPlayback() }
         board.enabled = true
-        let clip = PlayedClip(event: "move", url: try #require(board.url(for: "move")))
-
-        for name in ["deal01", "dealwaste", "turnwaste", "move", "drop", "droppair", "undo", "redo", "gamewon", "gamewonSpecial"] {
-            #expect(board.play(name) == nil, "\(name) played in the test host")
+        board.settings.masterVolume = 1
+        for event in SoundEvent.allCases {
+            board.settings.set(SoundEventSettings(enabled: true, volume: 1), for: event, pack: .deck)
         }
-        #expect(board.playDeal(duration: 1.5) == nil)
-        board.preview(.victory)
-        board.playReversed(clip)
-        board.playReversed(nil)
-        board.playForward(clip)
-        board.playForward(nil)
 
-        #expect(board.enabled)
-        #expect(board.lastStartedClip == nil)
-        #expect(board.lastDealAudioDuration == nil)
-        #expect(board.dealPlayCount == 0)
-        #expect(!board.hasReversedCopy(of: clip.url))
-        #expect(board.playingPlayerCount == 0)
-        #expect(board.peakPlayingPlayerCount == 0)
+        let move = try #require(board.play("move"))
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+        #expect(board.audibleVolumeViolations == 0)
+
+        #expect(board.playDeal(duration: 1.5)?.event == "deal01")
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+
+        board.preview(.victory)
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+
+        board.playReversed(move)
+        await Task.yield()
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+
+        board.playForward(move)
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+
+        // A victory then a deal exercises the priority fade path at volume 0.
+        board.preview(.specialVictory)
+        try? await Task.sleep(for: .milliseconds(60))
+        #expect(board.playDeal(duration: 2.0)?.event == "deal01")
+        try? await Task.sleep(for: .milliseconds(40))
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0 || board.currentPlayerVolume == nil)
+        #expect(board.audibleVolumeViolations == 0)
+        #expect(SoundBoard.audibleVolumeViolationsUnderTest == 0)
     }
 
-    @Test func modelStaysSilentWithSoundOnInTheProfile() throws {
-        let directory = try makeDirectory()
+    @Test func audibleVolumeAboveZeroUnderTestIsAFailure() throws {
+        try #require(WhatsNewRelease.isRunningTests)
+        SoundBoard.resetAudibleVolumeViolationsUnderTest()
+        let board = makeBoard()
+        defer { board.stopPlayback() }
+        board.settings.masterVolume = 1
+        _ = board.play("drop")
+        // Any non-zero volume left on a player under the test host fails this suite.
+        #expect(board.currentPlayerVolume == 0)
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.audibleVolumeViolations == 0)
+        #expect(SoundBoard.audibleVolumeViolationsUnderTest == 0)
+    }
+
+    @Test func modelKeepsClipTrackingWithSoundOnAndZeroVolume() throws {
+        let directory = try makeDirectory(soundEnabled: true)
         defer { try? FileManager.default.removeItem(at: directory) }
         let model = AppModel(storeDirectory: directory)
         #expect(model.profile.soundEnabled)
         model.performSelectGame("klondike")
         model.newDeal()
         #expect(model.dealAnimationEnabled)
-        #expect(model.lastStartedSoundClip == nil)
-        #expect(model.lastDealAudioDuration == nil)
-
-        model.setSoundEnabled(true)
-        model.dealStock()
-        #expect(model.game.history.undoCount == 1)
-        #expect(model.recordedSoundClip(atDepth: 1) == nil)
-        #expect(model.lastStartedSoundClip == nil)
-        model.undo()
-        model.redo()
-        #expect(model.lastStartedSoundClip == nil)
-        // Muting the test host never rewrites the saved preference.
-        #expect(try GameStore(directory: directory).loadProfile().soundEnabled)
-    }
-
-    @Test func optInPlaysOnlyOnThatBoardAndKeepsTheSoundSwitch() throws {
-        let board = makeBoard()
-        let other = makeBoard()
-        defer { board.stopPlayback() }
-        board.allowPlaybackForTesting()
-
-        let clip = try #require(board.play("move"))
-        #expect(board.lastStartedClip == clip)
-        #expect(other.play("move") == nil)
-        board.enabled = false
-        #expect(board.play("drop") == nil)
-    }
-
-    @Test func optInLetsTheModelPlayAndKeepsTheSoundSwitch() throws {
-        let directory = try makeDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let model = AppModel(storeDirectory: directory)
-        model.allowSoundPlaybackForTesting()
-        defer { model.setSoundEnabled(false) }
-        model.performSelectGame("klondike")
-        model.newDeal()
         #expect(model.lastStartedSoundClip?.event == "deal01")
+        #expect(model.lastDealAudioDuration != nil)
         model.dealStock()
         #expect(model.recordedSoundClip(atDepth: 1)?.event == "dealwaste")
-
-        model.setSoundEnabled(false)
-        model.newDeal()
-        #expect(model.lastStartedSoundClip == nil)
+        // Muting the hardware never rewrites the saved preference.
+        #expect(try GameStore(directory: directory).loadProfile().soundEnabled)
+        #expect(SoundBoard.audibleVolumeViolationsUnderTest == 0)
     }
 
-    @Test func boardOutsideTheTestHostPlaysWithoutOptIn() throws {
+    @Test func disabledSoundStillStaysSilent() throws {
+        let board = makeBoard()
+        board.enabled = false
+        #expect(board.play("move") == nil)
+        #expect(board.playDeal(duration: 1.0) == nil)
+        #expect(board.lastStartedClip == nil)
+    }
+
+    @Test func boardOutsideTheTestHostMayUseNormalVolume() throws {
         let board = makeBoard(runningTests: false)
         defer { board.stopPlayback() }
+        board.settings.masterVolume = 0.5
         let clip = try #require(board.play("move"))
         #expect(board.lastStartedClip == clip)
+        #expect(abs(board.lastAppliedVolume - 0.5) < 0.0001)
+        board.stopPlayback()
     }
 }

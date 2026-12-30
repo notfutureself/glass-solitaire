@@ -3514,9 +3514,6 @@ final class AppModel {
         }
     }
 
-    /// Lets this model play sounds inside the test host, which is silent by default.
-    /// Only audio tests call it. The profile's Sound switch still applies.
-    func allowSoundPlaybackForTesting() { sounds.allowPlaybackForTesting() }
     /// The clip the last sound request started. Tests read it.
     var lastStartedSoundClip: PlayedClip? { sounds.lastStartedClip }
     func clearLastStartedSoundClipForTesting() { sounds.clearLastStartedClipForTesting() }

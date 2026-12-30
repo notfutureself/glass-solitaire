@@ -85,24 +85,30 @@ final class SoundBoard {
     var enabled = true
     /// Fixed answer for whether tests are running. Nil asks `WhatsNewRelease.isRunningTests`.
     private let runningTestsOverride: Bool?
-    private var playbackAllowedForTesting = false
 
     /// Tests pass `runningTests` to check the behavior outside the test host.
     init(runningTests: Bool? = nil) {
         runningTestsOverride = runningTests
     }
 
-    /// Lets this board play inside the test host, where every board is silent by default.
-    /// Only audio tests call it. `enabled` and the per-event settings still apply.
-    func allowPlaybackForTesting() {
-        playbackAllowedForTesting = true
+    /// True while this board must keep every player at volume 0.
+    private var isRunningUnderTest: Bool {
+        runningTestsOverride ?? WhatsNewRelease.isRunningTests
     }
 
-    /// Whether a playback request may start a clip. The test host stays silent whatever
-    /// `enabled` says, and `enabled` keeps mirroring the profile's Sound switch.
-    private var canPlay: Bool {
-        guard enabled else { return false }
-        return playbackAllowedForTesting || !(runningTestsOverride ?? WhatsNewRelease.isRunningTests)
+    /// Volume last applied to a player. Under the test host this is always 0.
+    private(set) var lastAppliedVolume: Float = 0
+    /// Times a player was left with volume above 0 while under the test host. Must stay 0.
+    private(set) var audibleVolumeViolations = 0
+    /// Process-wide copy of `audibleVolumeViolations`, so a suite can catch any board.
+    private(set) static var audibleVolumeViolationsUnderTest = 0
+
+    /// Volume of the board's current player, if any. Tests read it.
+    var currentPlayerVolume: Float? { player?.volume }
+
+    /// Resets the process-wide audible-volume counter. Only tests call this.
+    static func resetAudibleVolumeViolationsUnderTest() {
+        audibleVolumeViolationsUnderTest = 0
     }
 
     /// Kept for existing callers and tests: true when the Casino pack is selected.
@@ -245,7 +251,7 @@ final class SoundBoard {
             return playDeal(duration: nil)
         }
         lastStartedClip = nil
-        guard canPlay else { return nil }
+        guard enabled else { return nil }
         let event = SoundEvent.forClipName(name)
         if let event, !settings.settings(for: event, pack: pack).enabled { return nil }
         guard let url = url(for: name) else { return nil }
@@ -272,7 +278,7 @@ final class SoundBoard {
     func playDeal(duration targetDuration: TimeInterval?) -> PlayedClip? {
         lastStartedClip = nil
         lastDealAudioDuration = nil
-        guard canPlay, settings.settings(for: .deal01, pack: pack).enabled else {
+        guard enabled, settings.settings(for: .deal01, pack: pack).enabled else {
             stopPlayback()
             return nil
         }
@@ -336,7 +342,7 @@ final class SoundBoard {
 
     /// Plays the Settings preview of an event at master volume times the event volume.
     func preview(_ event: SoundEvent) {
-        guard canPlay else { return }
+        guard enabled else { return }
         guard let url = choose(event: event, choices: choices(for: event), key: "preview." + event.rawValue) else { return }
         lastPlayed["preview." + event.rawValue] = url
         guard let next = forwardPlayer(for: url) else { return }
@@ -345,7 +351,7 @@ final class SoundBoard {
 
     /// Plays a recorded clip backwards. Falls back to the pack's move clip when nothing was recorded.
     func playReversed(_ clip: PlayedClip?) {
-        guard canPlay else { return }
+        guard enabled else { return }
         let resolved: PlayedClip?
         if let clip {
             resolved = clip
@@ -382,7 +388,7 @@ final class SoundBoard {
 
     /// Plays a recorded clip forward again (Redo).
     func playForward(_ clip: PlayedClip?) {
-        guard canPlay else { return }
+        guard enabled else { return }
         guard let clip else {
             play("redo")
             return
@@ -414,6 +420,25 @@ final class SoundBoard {
         return created
     }
 
+    /// Volume that may reach the hardware. Under the test host this is always 0, so every
+    /// clip path stays silent while audio tests still exercise start, clip choice and counters.
+    private func playbackVolume(for requested: Double) -> Float {
+        if isRunningUnderTest { return 0 }
+        return Float(SoundSettings.clampVolume(requested))
+    }
+
+    /// Sets a player's volume and records any audible start under the test host.
+    private func applyVolume(_ requested: Double, to target: AVAudioPlayer) {
+        let applied = playbackVolume(for: requested)
+        target.volume = applied
+        lastAppliedVolume = applied
+        // Catch a future change that writes a non-zero volume under the test host.
+        if isRunningUnderTest && target.volume > 0 {
+            audibleVolumeViolations += 1
+            Self.audibleVolumeViolationsUnderTest += 1
+        }
+    }
+
     /// Single voice: only one clip is ever audible. Before a new clip starts, every player the
     /// board owns (forward and reversed copies) is stopped, so a clip whose reference was lost,
     /// or the same clip retriggered, never keeps sounding under the next one.
@@ -422,15 +447,14 @@ final class SoundBoard {
         pendingStartTask?.cancel()
         pendingStartTask = nil
         stopAllPlayers()
-        let clampedVolume = Float(SoundSettings.clampVolume(volume))
         next.currentTime = 0
         next.prepareToPlay()
         peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
-        next.volume = clampedVolume
+        applyVolume(volume, to: next)
         player = next
         if !next.play(), let fallbackURL, let data = rawData(for: fallbackURL), let fresh = try? AVAudioPlayer(data: data) {
-            fresh.volume = clampedVolume
             fresh.prepareToPlay()
+            applyVolume(volume, to: fresh)
             cachedPlayers[fallbackURL] = fresh
             player = fresh
             _ = fresh.play()
@@ -446,7 +470,6 @@ final class SoundBoard {
         let gen = playbackGeneration
         pendingStartTask?.cancel()
         pendingStartTask = nil
-        let clampedVolume = Float(SoundSettings.clampVolume(volume))
 
         if let active = player, active.isPlaying {
             // Stop any other stray cached players immediately, then softly fade the active voice.
@@ -460,8 +483,8 @@ final class SoundBoard {
                 active.stop()
                 self.stopAllPlayers()
                 next.currentTime = 0
-                next.volume = clampedVolume
                 next.prepareToPlay()
+                self.applyVolume(volume, to: next)
                 self.player = next
                 _ = next.play()
                 self.peakPlayingPlayerCount = max(self.peakPlayingPlayerCount, self.playingPlayerCount)
@@ -469,8 +492,8 @@ final class SoundBoard {
         } else {
             stopAllPlayers()
             next.currentTime = 0
-            next.volume = clampedVolume
             next.prepareToPlay()
+            applyVolume(volume, to: next)
             player = next
             _ = next.play()
             peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)

@@ -33,7 +33,7 @@ Use a separate `-derivedDataPath` outside the repository when a build should not
 
 - While tests run, `WhatsNewRelease.isRunningTests` is true (XCTest environment variables or the `XCTestCase` class). `AppDelegate` then sets the accessory activation policy, so the test host does not appear in the Dock or take over the menu bar, and What's New never opens automatically.
 - The update check is skipped inside the test host unless a test injects a fetcher.
-- Sounds are muted inside the test host, even when the profile has sound on. Only audio tests opt in, per instance, with `SoundBoard.allowPlaybackForTesting()` or `AppModel.allowSoundPlaybackForTesting()`. See [audio.md](audio.md).
+- Sounds never play audibly inside the test host: every `SoundBoard` start forces volume 0, with no opt-in. Audio tests keep the same clip and counter checks. See [audio.md](audio.md).
 - Window tests create their own `NSWindow` and often set `alphaValue = 0` before ordering it, so layout runs without a visible window. Some older tests still order a window front.
 - Rendering tests draw offscreen (`MetalTableRenderer.renderOffscreen`) and compare pixels.
 - `AppKitTurnstile` (`Tests/GlassSolitaireAppTests/AppKitTurnstile.swift`) serializes tests that touch windows or the renderer, because an `await` on the main actor lets the next test in.
