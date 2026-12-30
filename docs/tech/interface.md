@@ -45,7 +45,7 @@ Solver behavior is in [engine-and-solvers.md](engine-and-solvers.md).
 
 `TableScreen` and `TableCanvas` (`TableView.swift`) host the Metal table. `TableGeometry` (`TableGeometry.swift`) computes card, slot, and column frames from the `LayoutMap`, card spacing, and the visible area, and answers hit tests (`TableHit`). `WasteFan` lays out the Draw 3 waste fan. `TableBottomLeadingControls` (`FPSHUDOverlay.swift`) holds the round sidebar button and the status pill. The win card (`WinOverlay`) offers New Deal.
 
-Pickers shared by Settings and the Game menu live in `TableView.swift`: `CardsetPicker`, `TablePicker`, `SoundPicker`, `CardSpacingPicker`, `SoundSetPicker`, `HintModePicker`, and `SettingsSwitchRow`.
+Pickers shared by Settings and the Game menu live in `TableView.swift`: `CardsetPicker`, `TablePicker`, `SoundPicker`, `CardSpacingPicker`, `TallColumnBehaviorPicker`, `SoundSetPicker`, `HintModePicker`, and `SettingsSwitchRow`.
 
 ## Settings
 
@@ -53,7 +53,7 @@ Pickers shared by Settings and the Game menu live in `TableView.swift`: `Cardset
 
 | Tab | Content |
 | --- | --- |
-| Appearance (`GeneralSettingsTab`) | Deck, table, card spacing, Frisco Internal Light and Ray Tracing (`FriscoDeckOptions`); Performance: FPS HUD; Play: automatic hints; Updates: Check for updates automatically (direct-download builds only). |
+| Appearance (`GeneralSettingsTab`) | Deck, table, card spacing, Tall Columns (`TallColumnBehaviorPicker`: Shrink to Fit / Fixed Spacing, Scroll Table), Frisco Internal Light and Ray Tracing (`FriscoDeckOptions`); Performance: FPS HUD; Play: automatic hints; Updates: Check for updates automatically (direct-download builds only). |
 | Sound (`SoundSettingsTab`) | Sound on/off, sound pack, reversed undo, per-event rows. See [audio.md](audio.md). |
 | Data (`DataSettingsTab`) | Solver deals count, Export Solver Deals…, Import & Reconcile Solver Deals…, Erase Local Data…. See [persistence.md](persistence.md). |
 | Diagnostics (`DiagnosticsSettingsTab`) | Diagnostics logging switch, export, reveal, and clear. See [diagnostics.md](diagnostics.md). |
@@ -77,7 +77,7 @@ Pickers shared by Settings and the Game menu live in `TableView.swift`: `Cardset
 | File (replaces New) | New Deal (`⌘N`), New Deal Immediately (`⌃⌘N`), New Solvable Deal (`⌥⌘N`, only when offered), Restart Deal (`⌘R`), Previous Deal (`⌥⌘[`), Next Deal (`⌥⌘]`), Surprise Me (`⇧⌘N`), Back (`⌘[`). |
 | Edit | Undo (`⌘Z`), Redo (`⇧⌘Z`); Find Game (`⌘F`) after the text editing group. |
 | View (replaces Sidebar) | Show/Hide Sidebar (`⌃⌘S`), Games (`⌘1`), Current Game (`⌘2`), FPS HUD (`⌥⌘F`). |
-| Game (`CommandMenu`) | Hint (`H`), Auto-complete, Deal from Stock (Space); Deal Number; Solver submenu: Check Deal (`⌥⌘C`), Stop Solver (`⌘.`), Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
+| Game (`CommandMenu`) | Hint (`H`), Auto-complete, Deal from Stock (Space); Deal Number; Solver submenu: Check Deal (`⌥⌘C`), Stop Solver (`⌘.`), Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Tall Columns (`TallColumnBehaviorPicker`), Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
 | Window | Show Game (`⇧⌘0`), after the window arrangement group. |
 | Help | Glass Solitaire Help (`⌘?`), What's New in Glass Solitaire, Export Diagnostics…. |
 
@@ -91,4 +91,4 @@ Any UI or menu change should be checked against this table, the Help shortcut li
 
 ## Tests
 
-`Tests/GlassSolitaireAppTests/`: `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `V20Audit2UIMenuBarTests`, `Audit1AccessibilityMenuTests`, `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `SidebarGameRowAccessibilityTests`, `InterfaceRoundTests`, `TableScaleTests`, `CarpetLayoutScaleTests`.
+`Tests/GlassSolitaireAppTests/`: `MenuCommandTests`, `V112Audit2UIMenuBarTests`, `V20Audit2UIMenuBarTests`, `V213Audit2UIMenuBarTests`, `Audit1AccessibilityMenuTests`, `HelpWindowTests`, `WhatsNewTests`, `SearchFocusTests`, `SidebarSearchOrderTests`, `SidebarSnapshotTests`, `SidebarGameRowAccessibilityTests`, `InterfaceRoundTests`, `TableScaleTests`, `CarpetLayoutScaleTests`.
