@@ -790,7 +790,7 @@ final class AppModel {
            cached.basisHeight == basis {
             return cached.geometry
         }
-        let built = TableGeometry.fitted(game: game, area: area, basisHeight: basis, spacing: profile.cardSpacing)
+        let built = TableGeometry.fitted(game: game, area: area, basisHeight: basis, spacing: profile.cardSpacing, compressTallColumns: profile.tallColumnBehavior == .shrinkToFit)
         cachedLayout = (gameID, dealNumber, area, basis, built)
         return built
     }
@@ -1326,6 +1326,20 @@ final class AppModel {
         // The fit basis follows the new cascade height, so cards rescale to the chosen spacing.
         noteLayoutAnchor()
         persist()
+    }
+
+    func setTallColumnBehavior(_ behavior: TallColumnBehavior) {
+        guard profile.tallColumnBehavior != behavior else { return }
+        profile.tallColumnBehavior = behavior
+        cachedLayout = nil
+        persist()
+    }
+
+    func tallColumnBehaviorTitle(_ behavior: TallColumnBehavior) -> String {
+        switch behavior {
+        case .shrinkToFit: text("settings.tallColumnsShrink")
+        case .fixedSpacingScroll: text("settings.tallColumnsScroll")
+        }
     }
 
     func cardSpacingTitle(_ spacing: CardSpacing) -> String {
@@ -3294,7 +3308,7 @@ final class AppModel {
         let housed = Set(removal.cards.map(\.id))
         preview.state.piles[removal.foundation].cards.removeAll { housed.contains($0.id) }
         preview.state.piles[removal.column].cards.append(contentsOf: removal.cards)
-        let laid = TableGeometry.fitted(game: preview, area: tableArea, basisHeight: layoutAnchor.basisHeight, spacing: profile.cardSpacing)
+        let laid = TableGeometry.fitted(game: preview, area: tableArea, basisHeight: layoutAnchor.basisHeight, spacing: profile.cardSpacing, compressTallColumns: profile.tallColumnBehavior == .shrinkToFit)
         return laid.cards.filter { housed.contains($0.cardID) }.sorted { $0.index < $1.index }
     }
 

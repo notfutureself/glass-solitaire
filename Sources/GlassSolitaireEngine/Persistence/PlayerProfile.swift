@@ -68,6 +68,14 @@ public enum CardSpacing: String, Codable, Equatable, Sendable, CaseIterable {
     }
 }
 
+/// What a tableau column does when it grows taller than the visible table.
+public enum TallColumnBehavior: String, Codable, Equatable, Sendable, CaseIterable {
+    /// Compress the fan so the whole column fits (default).
+    case shrinkToFit
+    /// Keep the chosen card spacing and let the table scroll.
+    case fixedSpacingScroll
+}
+
 /// Internal light color of the Frisco Liquid Glass deck.
 public enum FriscoGlowColor: String, Codable, Equatable, Sendable, CaseIterable {
     /// Warm sunlit yellow (#F5DF4D).
@@ -223,6 +231,8 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
     /// Always `.overlap`. Kept so older saved profiles keep their key; a stored `"fade"` reads as overlap.
     /// Cascade fan spacing. Compact fits long Spider and Klondike columns; relaxed shows more of each card.
     public var cardSpacing: CardSpacing
+    /// Tall columns shrink to fit (default) or keep fixed spacing and scroll.
+    public var tallColumnBehavior: TallColumnBehavior
     /// Default Ray Tracing preference for fresh profiles: off, so the table starts at 60 fps.
     /// Ray Tracing stays available as an opt-in in Settings, paced at 30 fps.
     public static var defaultRayTracingEnabled: Bool { false }
@@ -282,6 +292,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         automaticUpdateChecksEnabled: Bool = true,
         skippedUpdateVersion: String? = nil,
         cardSpacing: CardSpacing = .relaxed,
+        tallColumnBehavior: TallColumnBehavior = .shrinkToFit,
         friscoGlow: FriscoGlowColor = .fogCity,
         friscoCustomGlowHex: String = FriscoGlowColor.defaultCustomHex,
         friscoRayTracing: Bool = PlayerProfile.defaultRayTracingEnabled,
@@ -314,6 +325,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         self.automaticUpdateChecksEnabled = automaticUpdateChecksEnabled
         self.skippedUpdateVersion = Self.cleanVersion(skippedUpdateVersion)
         self.cardSpacing = cardSpacing
+        self.tallColumnBehavior = tallColumnBehavior
         self.friscoGlow = friscoGlow
         self.friscoCustomGlowHex = FriscoGlowColor.normalizeHex(friscoCustomGlowHex)
             ?? FriscoGlowColor.defaultCustomHex
@@ -357,6 +369,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         case cardMotion
         case cardMotionStyle
         case cardSpacing
+        case tallColumnBehavior
         case friscoGlow
         case friscoCustomGlowHex
         case friscoRayTracing
@@ -401,6 +414,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         // Missing or unknown values fall back to the default spacing, Relaxed (Amplo).
         // A profile that saved a spacing keeps that choice.
         cardSpacing = (try? container.decodeIfPresent(CardSpacing.self, forKey: .cardSpacing)) ?? .relaxed
+        tallColumnBehavior = (try? container.decodeIfPresent(TallColumnBehavior.self, forKey: .tallColumnBehavior)) ?? .shrinkToFit
         let decodedGlow = (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .friscoGlow))
             ?? (try? container.decodeIfPresent(FriscoGlowColor.self, forKey: .legacySanFranciscoGlow))
         friscoGlow = decodedGlow ?? .fogCity
@@ -460,6 +474,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
         try container.encode(automaticUpdateChecksEnabled, forKey: .automaticUpdateChecksEnabled)
         try container.encodeIfPresent(skippedUpdateVersion, forKey: .skippedUpdateVersion)
         try container.encode(cardSpacing, forKey: .cardSpacing)
+        try container.encode(tallColumnBehavior, forKey: .tallColumnBehavior)
         try container.encode(friscoGlow, forKey: .friscoGlow)
         try container.encode(friscoCustomGlowHex, forKey: .friscoCustomGlowHex)
         try container.encode(friscoRayTracing, forKey: .friscoRayTracing)
@@ -533,6 +548,7 @@ public struct PlayerProfile: Codable, Equatable, Sendable {
             || automaticUpdateChecksEnabled != other.automaticUpdateChecksEnabled
             || skippedUpdateVersion != other.skippedUpdateVersion
             || cardSpacing != other.cardSpacing
+            || tallColumnBehavior != other.tallColumnBehavior
             || friscoGlow != other.friscoGlow
             || friscoCustomGlowHex != other.friscoCustomGlowHex
             || friscoRayTracing != other.friscoRayTracing

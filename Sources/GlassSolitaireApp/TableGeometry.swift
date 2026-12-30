@@ -230,7 +230,7 @@ struct TableGeometry: Equatable {
         return nil
     }
 
-    static func build(game: PlayableGame, metrics: CardMetrics = .design, spacing: CardSpacing = .normal) -> TableGeometry {
+    static func build(game: PlayableGame, metrics: CardMetrics = .design, spacing: CardSpacing = .normal, compressTallColumns: Bool = true) -> TableGeometry {
         WasteFan.applying(to: placed(game: game, metrics: metrics, spacing: spacing), game: game)
     }
 
@@ -271,13 +271,13 @@ struct TableGeometry: Equatable {
 
     /// Fits the design board into `area`. `basisHeight` is the height used for the scale, so a taller
     /// cascade can scroll instead of shrinking the cards under the player's hand.
-    static func fitted(game: PlayableGame, area: CGSize, basisHeight: CGFloat? = nil, spacing: CardSpacing = .normal) -> TableGeometry {
+    static func fitted(game: PlayableGame, area: CGSize, basisHeight: CGFloat? = nil, spacing: CardSpacing = .normal, compressTallColumns: Bool = true) -> TableGeometry {
         let design = build(game: game, metrics: .design, spacing: spacing)
         let height = max(basisHeight ?? design.size.height, 1)
         let basis = CGSize(width: max(design.size.width, 1), height: height)
         let metrics = CardMetrics.fitting(designSize: basis, area: area)
         let built = build(game: game, metrics: metrics, spacing: spacing)
-        guard area.height > 40 else { return built }
+        guard area.height > 40, compressTallColumns else { return built }
         return built.compressingOverflowingColumns(maxHeight: area.height, game: game)
     }
 

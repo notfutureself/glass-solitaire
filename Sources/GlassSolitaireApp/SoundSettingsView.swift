@@ -99,6 +99,7 @@ struct GeneralSettingsTab: View {
                 CardsetPicker(model: model)
                 TablePicker(model: model)
                 CardSpacingPicker(model: model)
+                TallColumnBehaviorPicker(model: model)
                 FriscoDeckOptions(model: model)
             }
             Section(model.text("settings.performance")) {

@@ -254,6 +254,12 @@ final class CardMotionEngine {
         var settling = false
         /// Gliding with a sidebar toggle or window resize reflow (stays flat on the felt).
         var reflowing = false
+        /// Logical pile of this card in the previous scene, so a card that only slides
+        /// inside its own pile (tall-column compression changing spacing) is a reflow, not a flight.
+        var pile: Int? = nil
+        /// This card changed logical pile and has not come to rest since: it is a real flight
+        /// between piles, even though later frames of that flight keep the same (destination) pile.
+        var crossedPile = false
         var target = CardInstance()
         /// Running flight arc (initial deal, automatic flights, undo), if any.
         var arc: FlightArc?
@@ -468,7 +474,15 @@ final class CardMotionEngine {
         integrate(dt: dt, reduce: reduce || first, pendingFlightIDs: scene.pendingFlightCardIDs)
         updateCascade(scene: scene, dt: dt, reduce: reduce)
         lastScene = scene
-        return compose(scene: scene)
+        let composed = compose(scene: scene)
+        // Remember each card's pile for the next frame (same-pile slides are reflows).
+        for (id, pile) in scene.cardPiles {
+            guard var v = visuals[id] else { continue }
+            if let previous = v.pile, previous != pile { v.crossedPile = true }
+            v.pile = pile
+            visuals[id] = v
+        }
+        return composed
     }
 
     private static func isFaceDown(_ card: CardInstance) -> Bool {
@@ -629,7 +643,22 @@ final class CardMotionEngine {
             if rescaled || multiPileReflow {
                 isReflow = true
                 flightOrder.removeAll()
-            } else if !flightOrder.isEmpty {
+            }
+            // Tall-column compression (auto-fit) rescales the spacing of one column when a card
+            // leaves or joins it. The remaining cards slide inside the same pile: that is a reflow,
+            // never a flight, so they must not enter the moving pass and paint over the card that
+            // is really flying to another pile.
+            if !scene.cardPiles.isEmpty {
+                for card in scene.cards {
+                    let id = card.cardID
+                    guard id != CardInstance.noCardID, flightOrder[id] != nil,
+                          let v = visuals[id], let previous = v.pile,
+                          let current = scene.cardPiles[id], previous == current,
+                          v.dealLaunchOrder < 0, v.arc?.isDealFlight != true, !v.crossedPile else { continue }
+                    flightOrder.removeValue(forKey: id)
+                }
+            }
+            if !flightOrder.isEmpty {
                 let rapidBurst = (time - lastRetargetTime) < 0.15
                 lastRetargetTime = time
                 if rapidBurst {
@@ -728,9 +757,29 @@ final class CardMotionEngine {
                 if wasHeld && !held {
                     v.settling = true
                 }
+                let stayedInPile: Bool = {
+                    guard let previous = v.pile, let current = scene.cardPiles[id] else { return false }
+                    return previous == current
+                }()
+                // Pending (settleOffsets hold) also covers cards that only slid inside their pile,
+                // because the model holds every card whose rect changed. Those are still slides.
+                // Compression only moves cards vertically inside their column. A same-pile
+                // retarget that also moves sideways (cascade parents travelling across the
+                // table) stays a flight.
+                let verticalSlide = abs(card.center.x - v.target.center.x) < 0.5
+                    || scene.pendingFlightCardIDs.contains(id)
+                let samePileSlide = stayedInPile && !v.crossedPile && !held && v.dealLaunchOrder < 0
+                    && v.arc?.isDealFlight != true && verticalSlide
+                    && (simd_distance(v.target.center, card.center) > 0.5 || scene.pendingFlightCardIDs.contains(id))
                 if held {
                     v.settling = false
                     v.reflowing = false
+                    v.arc = nil
+                    v.holdPosition = nil
+                } else if samePileSlide {
+                    // Sliding inside its own pile (compression spacing change): glide flat in the
+                    // stationary pass, under any card that is flying between piles.
+                    v.reflowing = true
                     v.arc = nil
                     v.holdPosition = nil
                 } else if isReflow && simd_distance(v.target.center, card.center) > 0.5 {
@@ -1170,6 +1219,8 @@ final class CardMotionEngine {
                         v.settling = false
                     }
                     v.reflowing = false
+                    // A pre-flight hold keeps the card at its origin, which is not its destination yet.
+                    if !pendingFlightIDs.contains(id) { v.crossedPile = false }
                     if v.arc == nil { v.dealLaunchOrder = -1 }
                     if abs(v.elevation.value - v.target.elevation) < 0.01 { v.elevation.snap(to: v.target.elevation) }
                     if abs(v.tiltX.value) < CardMotionTuning.angleTolerance { v.tiltX.snap(to: 0) }
@@ -1524,7 +1575,12 @@ final class CardMotionEngine {
                 // has reached its slot and is not held or flipping, it is at rest.
                 // During a pre-flight settleOffsets hold, keep the card in the moving pass so
                 // it never flashes behind stationary piles before its spring launches.
+                // A pending hold keeps a real flight above the table, but a card that only slid
+                // inside its own pile (tall-column compression) is held the same way and must
+                // stay in the stationary pass.
+                let stayedInPile = v.pile != nil && scene.cardPiles[card.cardID] == v.pile
                 let isPendingFlight = scene.pendingFlightCardIDs.contains(card.cardID)
+                    && !(stayedInPile && !v.crossedPile && !v.held && v.dealLaunchOrder < 0)
                 inMotion = v.held || v.flipping || isPendingFlight || (!v.reflowing && travel > 0.05)
             }
             if v.flipping {

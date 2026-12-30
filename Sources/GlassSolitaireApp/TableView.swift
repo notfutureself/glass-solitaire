@@ -1684,6 +1684,32 @@ struct SoundPicker: View {
     }
 }
 
+struct TallColumnBehaviorPicker: View {
+    @Bindable var model: AppModel
+    var inSidebar: Bool = false
+
+    private var selection: Binding<TallColumnBehavior> {
+        Binding(
+            get: { model.profile.tallColumnBehavior },
+            set: { behavior in
+                MainActor.assumeIsolated {
+                    model.setTallColumnBehavior(behavior)
+                }
+            }
+        )
+    }
+
+    var body: some View {
+        Picker(model.text("settings.tallColumns"), selection: selection) {
+            ForEach(TallColumnBehavior.allCases, id: \.self) { behavior in
+                Text(model.tallColumnBehaviorTitle(behavior)).tag(behavior)
+            }
+        }
+        .help(model.text("settings.tallColumnsHelp"))
+        .modifier(SidebarMenuChrome(inSidebar: inSidebar, marker: "sidebar.tallColumns"))
+    }
+}
+
 struct CardSpacingPicker: View {
     @Bindable var model: AppModel
     var inSidebar: Bool = false

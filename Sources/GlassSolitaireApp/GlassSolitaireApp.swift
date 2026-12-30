@@ -412,6 +412,7 @@ struct GameCommands: Commands {
             CardsetPicker(model: model)
             TableMenuPicker(model: model)
             CardSpacingPicker(model: model)
+            TallColumnBehaviorPicker(model: model)
             FriscoMenuOptions(model: model)
             Divider()
             SoundPicker(model: model)
