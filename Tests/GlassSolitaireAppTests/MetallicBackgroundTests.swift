@@ -11,18 +11,19 @@ import GlassSolitaireEngine
 @MainActor
 @Suite struct MetallicBackgroundTests {
 
-    @Test func allEightTableCollectionsHaveDistinctPatternsAndValidSpecs() throws {
+    @Test func allNineTableCollectionsHaveDistinctPatternsAndValidSpecs() throws {
         let themes = FeltTheme.allCases
-        // Seven existing collections plus Sky.
-        #expect(themes.count == 8)
+        // Seven existing collections plus Sky and Sea Sky.
+        #expect(themes.count == 9)
         #expect(themes.contains(.sky))
+        #expect(themes.contains(.seaSky))
         let patterns = Set(themes.map { $0.spec.pattern })
-        #expect(patterns.count == 8)
+        #expect(patterns.count == 9)
         for theme in themes {
             let s = theme.spec
-            if theme == .sky {
-                // Sky is an open, non-metallic background, so it intentionally has no metallic finish.
-                #expect(s.pattern == .sky)
+            if theme == .sky || theme == .seaSky {
+                // Open, non-metallic backgrounds intentionally have no metallic finish.
+                #expect(s.pattern == (theme == .sky ? .sky : .seaSky))
                 #expect(s.brushStrength == 0)
                 #expect(s.flakeStrength == 0)
                 #expect(s.sheenStrength == 0)

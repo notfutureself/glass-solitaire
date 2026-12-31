@@ -174,5 +174,6 @@ Ray Tracing), AVFoundation, and CoreGraphics, following Apple Human Interface
 Guidelines.
 
 Table Background Color References:
-- Sky background palette references: Pantone Color Finder (11-4201 TCX Cloud Dancer, 20-0152 TPM Han Blue, 20-0171 TPM Space Cadet, 20-0185 TPM Tortuga Bay) — https://www.pantone.com/color-finder
+- Sky and Sea Sky background palette references: Pantone Color Finder (11-4201 TCX Cloud Dancer, 20-0152 TPM Han Blue, 20-0171 TPM Space Cadet, 20-0185 TPM Tortuga Bay) — https://www.pantone.com/color-finder
+- Sea Sky is original procedural artwork created for Glass Solitaire.
 - Cathédrale diamonds stained-glass palette references: Pantone Color Finder (20-0058 TPM Copper Skillet, 20-0056 TPM Coralessence) — https://www.pantone.com/color-finder/20-0058-tpm and https://www.pantone.com/color-finder/20-0056-tpm

@@ -222,6 +222,7 @@ enum InterfaceCopy {
         LocalizedLine(key: "felt.itanhaem", en: "Itanhaém", ptBR: "Itanhaém"),
         LocalizedLine(key: "felt.universe", en: "Universe", ptBR: "Universo"),
         LocalizedLine(key: "felt.sky", en: "Sky", ptBR: "Céu"),
+        LocalizedLine(key: "felt.seaSky", en: "Sea Sky", ptBR: "Mar e céu"),
         LocalizedLine(key: "toolbar.cardset", en: "Deck", ptBR: "Baralho"),
         LocalizedLine(key: "toolbar.table", en: "Table", ptBR: "Mesa"),
         LocalizedLine(key: "toolbar.sound", en: "Sound", ptBR: "Som"),
