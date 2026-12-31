@@ -27,6 +27,8 @@ A single suite or test:
 xcodebuild -project GlassSolitaire.xcodeproj -scheme GlassSolitaire -only-testing:GlassSolitaireAppTests/<Suite> test
 ```
 
+A free `@Test` function has no suite name. Pass the function name and parentheses, for example `-only-testing:GlassSolitaireAppTests/hintMessageIsMilkyLargeAndCentered()`. Which suites belong in a daily run, a visual check, or the full pre-release suite is in [test-schedule.md](test-schedule.md).
+
 Use a separate `-derivedDataPath` outside the repository when a build should not touch other builds.
 
 ## Headless behavior
@@ -43,9 +45,11 @@ Use a separate `-derivedDataPath` outside the repository when a build should not
 
 Keep new tests headless or offscreen. Open the app on screen only for a check that needs the real screen, such as real full-screen behavior.
 
+Wait for the state the assertion needs. `hintMessageIsMilkyLargeAndCentered()` waits until the `table.status` marker frame is stable, and `renderedPlate` waits until the window capture has plate pixels and two readings agree. `overlapAutoCompleteLeavesTheFoundationQueenVisibleUntilTheKingLands()` samples the lingering queen while the king is still in flight. The contrast, placement, and paper-color checks stay the same.
+
 ## Workflow
 
-The full suite is slow. For iterative work, build a Release build for a human visual check first, then run the full suite and the audits. See [../../AGENTS.md](../../AGENTS.md) and [release-pipeline.md](release-pipeline.md).
+The full suite is slow. For iterative work, build a Release build for a human visual check first, then run the full suite and the audits. Daily-fast, visual, and pre-release buckets are in [test-schedule.md](test-schedule.md). See [../../AGENTS.md](../../AGENTS.md) and [release-pipeline.md](release-pipeline.md).
 
 ## Coverage map
 

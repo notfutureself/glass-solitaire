@@ -37,6 +37,7 @@ PageIndex map of the technical notes. Each page describes the code as it is on t
 | Page | Summary |
 | --- | --- |
 | [testing.md](testing.md) | Test targets, commands, headless behavior, workflow, and the coverage map. |
+| [test-schedule.md](test-schedule.md) | Daily-fast, visual validation, and full pre-release buckets for every suite. |
 | [release-pipeline.md](release-pipeline.md) | Developer ID signing, Hardened Runtime, notarization, the DMG script and its `.dmg` volume icon, the DMG-only update check, and the pre-release audits. |
 
 ## Agent guides

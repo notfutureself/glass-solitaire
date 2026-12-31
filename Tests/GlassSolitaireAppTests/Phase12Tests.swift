@@ -71,18 +71,48 @@ import GlassSolitaireEngine
             sawFlight = true
             let covered = try #require(model.lingeringFrames().first)
             #expect(covered.pile == flying.pile)
-            try await Task.sleep(for: .milliseconds(160))
-            window.layoutIfNeeded()
-            window.displayIfNeeded()
+            // Sample while the king is still in flight, so the linger pixel is the queen paper.
+            // After landing, the king covers that marker.
+            var linger: MarkerSamplePhase12?
+            var diamond: MarkerSamplePhase12?
+            var flyingNow = flying
+            for _ in 0..<40 {
+                window.layoutIfNeeded()
+                window.displayIfNeeded()
+                flyingNow = try #require(model.layout(in: model.tableArea).cards.first { $0.cardID == flying.cardID })
+                let offset = hypot(
+                    model.presentationOffset(for: flyingNow).width,
+                    model.presentationOffset(for: flyingNow).height
+                )
+                let markers = cardMarkersPhase12(in: window)
+                linger = markers.first { $0.name == "card.linger.\(covered.cardID)" }
+                diamond = markers.first {
+                    $0.name.hasPrefix("card.")
+                        && $0.name.contains("linger") == false
+                        && diamondKingMarker(model, name: $0.name)
+                }
+                if linger != nil,
+                   diamond != nil,
+                   offset > 20,
+                   model.lingeringFrames().contains(where: { $0.cardID == covered.cardID }) {
+                    break
+                }
+                try await Task.sleep(for: .milliseconds(16))
+            }
+            let lingerMarker = try #require(linger)
+            let diamondMarker = try #require(diamond)
+            #expect(
+                hypot(
+                    model.presentationOffset(for: flyingNow).width,
+                    model.presentationOffset(for: flyingNow).height
+                ) > 20
+            )
             let image = try #require(windowListPhase12(window) ?? cachePhase12(window))
-            let markers = cardMarkersPhase12(in: window)
-            let linger = try #require(markers.first { $0.name == "card.linger.\(covered.cardID)" })
-            let paper = samplePaperPhase12(image, window: window, marker: linger, dx: 36, dy: 28)
-            #expect(paper.red > 0.90)
-            #expect(paper.green > 0.90)
-            #expect(paper.blue > 0.88)
-            let diamond = try #require(markers.first { $0.name.hasPrefix("card.") && $0.name.contains("linger") == false && diamondKingMarker(model, name: $0.name) })
-            let diamondPaper = samplePaperPhase12(image, window: window, marker: diamond, dx: 36, dy: 28)
+            let paper = samplePaperPhase12(image, window: window, marker: lingerMarker, dx: 36, dy: 28)
+            #expect(paper.red > 0.90, Comment(rawValue: "linger paper \(paper)"))
+            #expect(paper.green > 0.90, Comment(rawValue: "linger paper \(paper)"))
+            #expect(paper.blue > 0.88, Comment(rawValue: "linger paper \(paper)"))
+            let diamondPaper = samplePaperPhase12(image, window: window, marker: diamondMarker, dx: 36, dy: 28)
             #expect(diamondPaper.red > 0.90)
             #expect(diamondPaper.green > 0.90)
             #expect(diamondPaper.blue > 0.88)
