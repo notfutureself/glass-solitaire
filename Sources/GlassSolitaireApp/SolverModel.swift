@@ -109,6 +109,20 @@ extension AppModel {
         beginSolver(budget: AutomaticSolverPolicy.manualBudget, manual: true)
     }
 
+    /// Offered after a search that stopped on a budget. The longer search still ends at `miningBudget`.
+    var solverMiningOffered: Bool {
+        guard !solverRunning, !isReplaying, !game.state.won else { return false }
+        guard let verdict = solverVerdict, let stop = solverStop else { return false }
+        return AutomaticSolverPolicy.offersMining(verdict: verdict, stop: stop)
+    }
+
+    /// Player-started long search. Never starts on its own.
+    func startMiningSolver() {
+        guard solverMiningOffered else { return }
+        holdAutomatic = false
+        beginSolver(budget: AutomaticSolverPolicy.miningBudget, manual: true)
+    }
+
     /// Menu and sidebar hard stop. The search ends on the next position it checks.
     func stopSolver() {
         holdAutomatic = true
@@ -223,6 +237,7 @@ extension AppModel {
         solverManual = manual
         solverRunning = true
         solverVerdict = nil
+        solverStop = nil
         solverRoute = []
         solverNodes = 0
         let snapshot = game
@@ -258,6 +273,7 @@ extension AppModel {
         solverRunID += 1
         if solverRunning { solverRunning = false }
         if solverVerdict != nil { solverVerdict = nil }
+        if solverStop != nil { solverStop = nil }
         if !solverRoute.isEmpty { solverRoute = [] }
         if solverNodes != 0 { solverNodes = 0 }
     }
@@ -281,10 +297,12 @@ extension AppModel {
         solverNodes = result.nodes
         guard result.stop != .cancelled else {
             solverVerdict = nil
+            solverStop = nil
             solverRoute = []
             return
         }
         solverVerdict = result.verdict
+        solverStop = result.stop
         solverRoute = result.verdict == .winnable ? result.route : []
         if result.verdict == .winnable {
             recordSolvedDeal(routeLength: result.route.count, strategy: profile.solverStrategy)

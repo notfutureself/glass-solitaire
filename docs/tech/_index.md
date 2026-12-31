@@ -14,7 +14,7 @@ PageIndex map of the technical notes. Each page describes the code as it is on t
 | Page | Summary |
 | --- | --- |
 | [game-catalog.md](game-catalog.md) | The 220-game catalog, categories, rule families, `SolitaireGame` protocol, position model, and game search. |
-| [engine-and-solvers.md](engine-and-solvers.md) | The 220-game catalog, move engine, winnability solver, solver strategy choice, and numbered deals. |
+| [engine-and-solvers.md](engine-and-solvers.md) | The 220-game catalog, move engine, winnability solver, Keep Mining, the overnight benchmark for the remaining games, solver strategy choice, and numbered deals. |
 | [localization.md](localization.md) | English and pt-BR languages, string catalog, game translations, move phrases, and terminology rules. |
 
 ## App

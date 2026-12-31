@@ -439,6 +439,17 @@ private struct SolverPane: View {
                         .background(FrameMarker(name: "sidebar.solver.result"))
                         .accessibilityIdentifier("sidebar.solver.result")
                 }
+                if model.solverMiningOffered {
+                    Text(model.text("solver.mineNote"))
+                        .font(.caption)
+                        .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .background(FrameMarker(name: "sidebar.solver.mineNote"))
+                    TextCommand(title: model.text("solver.mine"), marker: "sidebar.solver.mine") {
+                        model.startMiningSolver()
+                    }
+                    .help(model.text("solver.mineHelp"))
+                }
                 if model.solverAsHintAvailable {
                     SettingsSwitchRow(
                         title: model.text("solver.asHint"),

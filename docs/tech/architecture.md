@@ -14,7 +14,7 @@ Glass Solitaire is a native macOS app: Swift 6, SwiftUI, AppKit, and Metal. Mini
 | `Tests/GlassSolitaireAppTests/` | App tests, including offscreen Metal renders and headless window checks. |
 | `Tests/GlassSolitaireEngineTests/` | Engine tests. |
 | `Resources/` | Icon, decks, sounds, bundled solvable deals, entitlements (direct-download and Mac App Store), privacy manifest, StoreKit configuration, localizations. |
-| `scripts/` | `build-app.sh`, `build-dmg.sh`, `build-mas.sh`, `make-dmg-volume-icon.swift`, DMG artwork helpers, and `validate-docs.swift`. |
+| `scripts/` | `build-app.sh`, `build-dmg.sh`, `build-mas.sh`, `make-dmg-volume-icon.swift`, DMG artwork helpers, `validate-docs.swift`, and `solver-overnight-benchmark.swift`. |
 | `docs/tech/` | PageIndex technical documentation. See [_index.md](_index.md). |
 | `AGENTS.md` | Entry point for coding agents, at the repository root. |
 

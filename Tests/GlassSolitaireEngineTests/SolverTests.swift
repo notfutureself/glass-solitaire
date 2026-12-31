@@ -166,6 +166,35 @@ import Testing
     #expect(!AutomaticSolverPolicy.isAvailable(gameID: "not-a-game"))
 }
 
+@Test func remainingBenchmarkGamesAreTheUnmeasuredCatalog() {
+    let remaining = AutomaticSolverPolicy.remainingBenchmarkGameIDs
+    #expect(remaining.count == 210)
+    #expect(Set(remaining).isDisjoint(with: Set(AutomaticSolverPolicy.measuredGameIDs)))
+    #expect(Set(remaining).union(AutomaticSolverPolicy.measuredGameIDs) == AutomaticSolverPolicy.availableGameIDs)
+    #expect(remaining.contains("forty-thieves"))
+    #expect(remaining.contains("double-russian-solitaire"))
+    if ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_BENCHMARK_LIST"] == "1" {
+        print("BEGIN_REMAINING_IDS")
+        for id in remaining {
+            print(id)
+        }
+        print("END_REMAINING_IDS")
+    }
+}
+
+@Test func keepMiningIsOfferedOnlyAfterABudgetStop() {
+    #expect(AutomaticSolverPolicy.offersMining(verdict: .undetermined, stop: .timeBudget))
+    #expect(AutomaticSolverPolicy.offersMining(verdict: .undetermined, stop: .nodeBudget))
+    #expect(AutomaticSolverPolicy.offersMining(verdict: .undetermined, stop: .memoryBudget))
+    #expect(!AutomaticSolverPolicy.offersMining(verdict: .undetermined, stop: .exhausted))
+    #expect(!AutomaticSolverPolicy.offersMining(verdict: .undetermined, stop: .cancelled))
+    #expect(!AutomaticSolverPolicy.offersMining(verdict: .winnable, stop: .solved))
+    #expect(!AutomaticSolverPolicy.offersMining(verdict: .unwinnable, stop: .exhausted))
+    #expect(AutomaticSolverPolicy.miningBudget.maxNodes > AutomaticSolverPolicy.manualBudget.maxNodes)
+    #expect(AutomaticSolverPolicy.miningBudget.maxSeconds > AutomaticSolverPolicy.manualBudget.maxSeconds)
+    #expect(AutomaticSolverPolicy.miningBudget.maxTableEntries > AutomaticSolverPolicy.manualBudget.maxTableEntries)
+}
+
 @Test func sampledDealsKeepTheProvedVerdicts() throws {
     let budget = SolverBudget(maxNodes: 200_000, maxSeconds: 5, maxTableEntries: 200_000)
     for deal in [1, 2] {
@@ -229,6 +258,49 @@ import Testing
     #expect(SolverPosition.key(of: game) != before)
     game.state.restore(checkpoint)
     #expect(SolverPosition.key(of: game) == before)
+}
+
+@Test func remainingCatalogSolveTimes() throws {
+    guard ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_SOLVER_BENCHMARK"] == "1" else { return }
+    let deals = [1, 2]
+    var budgets: [(String, SolverBudget)] = [
+        ("automatic", AutomaticSolverPolicy.automaticBudget)
+    ]
+    if ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_SOLVER_BENCHMARK_MANUAL"] == "1" {
+        budgets.append(("manual", AutomaticSolverPolicy.manualBudget))
+    }
+    var lines = ["game,deal,budget,verdict,stop,nodes,seconds"]
+    for id in AutomaticSolverPolicy.remainingBenchmarkGameIDs {
+        for deal in deals {
+            for (name, budget) in budgets {
+                let game = try #require(GameCatalog.make(id: id, dealNumber: deal))
+                let result = WinnabilitySolver.solve(
+                    game: game,
+                    strategy: SolverStrategy.automatic.resolved(for: id),
+                    budget: budget,
+                    control: SolverControl()
+                )
+                let line = "\(id),\(deal),\(name),\(result.verdict.rawValue),\(result.stop.rawValue),\(result.nodes),\(String(format: "%.3f", result.seconds))"
+                lines.append(line)
+                print(line)
+            }
+        }
+    }
+    let directory = ProcessInfo.processInfo.environment["GLASS_SOLITAIRE_BENCHMARK_DIR"]
+        ?? FileManager.default.temporaryDirectory.appendingPathComponent("glass-solitaire-solver-benchmark", isDirectory: true).path
+    let folder = URL(fileURLWithPath: directory, isDirectory: true).standardizedFileURL
+    let repoMarker = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+        .appendingPathComponent("docs/tech/_index.md")
+    if FileManager.default.fileExists(atPath: repoMarker.path) {
+        let repoRoot = repoMarker.deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().standardizedFileURL.path
+        if folder.path == repoRoot || folder.path.hasPrefix(repoRoot + "/") {
+            Issue.record("Benchmark logs must stay outside the repository.")
+            return
+        }
+    }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let url = folder.appendingPathComponent("remaining-catalog.csv")
+    try lines.joined(separator: "\n").write(to: url, atomically: true, encoding: .utf8)
 }
 
 @Test func favoriteSolveTimes() throws {
