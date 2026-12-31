@@ -784,11 +784,12 @@ static float3 renderSeaSkyBackground(float2 point, float2 pixel, float2 center, 
     float2 uv = point / max(u.viewportSize, float2(1.0));
     float2 auv = float2(uv.x * aspect, uv.y);
 
-    float horizonY = 0.48;
-    float waveAmp = 0.0045;
-    float mirror = 0.78;
-    float3 horizonWater = srgbToLinear3(float3(62.0 / 255.0, 138.0 / 255.0, 196.0 / 255.0));
-    float3 deepWater = srgbToLinear3(float3(22.0 / 255.0, 86.0 / 255.0, 142.0 / 255.0));
+    // Glass-still sea: higher horizon, stronger mirror, almost no ripple.
+    float horizonY = 0.54;
+    float waveAmp = 0.0012;
+    float mirror = 0.90;
+    float3 horizonWater = srgbToLinear3(float3(78.0 / 255.0, 150.0 / 255.0, 204.0 / 255.0));
+    float3 deepWater = srgbToLinear3(float3(34.0 / 255.0, 102.0 / 255.0, 158.0 / 255.0));
 
     float3 sky = renderSeaSkyAir(uv, auv, aspect, u);
 
