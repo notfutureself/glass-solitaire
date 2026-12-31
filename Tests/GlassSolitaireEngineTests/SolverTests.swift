@@ -151,11 +151,19 @@ import Testing
     }
 }
 
-@Test func automaticModeIsAvailableForTheFavoriteGames() {
+@Test func automaticModeIsAvailableForEveryCatalogGame() {
+    #expect(GameCatalog.allMetadata.count == 220)
+    #expect(AutomaticSolverPolicy.availableGameIDs.count == 220)
+    for meta in GameCatalog.allMetadata {
+        #expect(AutomaticSolverPolicy.isAvailable(gameID: meta.id), "\(meta.id) should offer automatic mode")
+    }
     for id in AutomaticSolverPolicy.measuredGameIDs {
+        #expect(AutomaticSolverPolicy.availableGameIDs.contains(id), "\(id) is a measured favorite")
+    }
+    for id in ["forty-thieves", "double-russian-solitaire", "double-russian-spider"] {
         #expect(AutomaticSolverPolicy.isAvailable(gameID: id), "\(id) should offer automatic mode")
     }
-    #expect(!AutomaticSolverPolicy.isAvailable(gameID: "forty-thieves"))
+    #expect(!AutomaticSolverPolicy.isAvailable(gameID: "not-a-game"))
 }
 
 @Test func sampledDealsKeepTheProvedVerdicts() throws {

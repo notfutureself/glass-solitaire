@@ -62,17 +62,35 @@ import GlassSolitaireEngine
 }
 
 @MainActor
-@Test func automaticSwitchStaysOffWhenTheGameIsNotAFavorite() throws {
+@Test func automaticSwitchRunsForFortyThieves() throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("GlassSolitaire-solver-auto-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let model = AppModel(storeDirectory: directory)
     model.selectGame("forty-thieves")
-    #expect(model.automaticSolverAvailable == false)
+    #expect(model.automaticSolverAvailable)
     model.setAutomaticSolver(true)
-    #expect(model.profile.automaticSolver == false)
-    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
+    #expect(model.solverRunning)
     model.stopSolver()
+    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
+}
+
+@MainActor
+@Test func automaticSwitchRunsForDoubleRussianSolitaire() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("GlassSolitaire-solver-double-russian-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = AppModel(storeDirectory: directory)
+    model.selectGame("double-russian-solitaire")
+    #expect(model.automaticSolverAvailable)
+    model.setAutomaticSolver(true)
+    #expect(model.profile.automaticSolver)
+    #expect(model.solverRunning)
+    model.stopSolver()
+    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
 }
 
 @MainActor

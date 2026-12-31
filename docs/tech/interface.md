@@ -81,7 +81,7 @@ Pickers shared by Settings and the Game menu live in `TableView.swift`: `Cardset
 | Window | Show Game (`⇧⌘0`), after the window arrangement group. |
 | Help | Glass Solitaire Help (`⌘?`), What's New in Glass Solitaire, Export Diagnostics…. |
 
-Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-Complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Use Solver as Hint and Automatic Solver follow their availability.
+Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-Complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Use Solver as Hint follows whether a stored route is available; Automatic Solver is enabled for every catalog game.
 
 Rules uses `⌥⌘R` because `⌘?` is the standard Help shortcut. `⌥⌘F` is free because `⌘F` is Find Game and `⌃⌘F` is full screen.
 

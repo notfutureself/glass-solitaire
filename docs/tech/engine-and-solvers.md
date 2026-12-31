@@ -42,7 +42,7 @@ A search that hits a budget returns `undetermined` rather than a guess.
 | Automatic, between moves | 40,000 | 0.35 | 40,000 |
 | Manual sidebar check | 2,000,000 | 40 | 500,000 |
 
-Automatic mode is available for the favorite ids listed in `AutomaticSolverPolicy.measuredGameIDs`, and stays off until the player turns it on.
+Automatic mode is available for every catalog game (`AutomaticSolverPolicy.availableGameIDs`, built from `GameCatalog.allMetadata`), and stays off until the player turns it on. `AutomaticSolverPolicy.measuredGameIDs` is the first set timed on the automatic budget; a later overnight pass can time the remaining games. A short check that hits the budget returns `undetermined`. A later optional long-search mode can give those games more time.
 
 ## Solvable deals
 
