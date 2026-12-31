@@ -176,13 +176,13 @@ import SwiftUI
     @Test func whatsNew200RowsMatchTheDistribution() {
         let features = WhatsNewSheet.featureItems.map(\.id)
         #if APP_STORE
-        #expect(features == ["columnchoice", "sky", "glass", "private"])
+        #expect(features == ["seasky", "solverauto", "keepmining", "private"])
         #else
-        #expect(features == ["columnchoice", "sky", "cathedrale", "motion"])
+        #expect(features == ["seasky", "solverauto", "keepmining", "sky"])
         #endif
         #expect(WhatsNewSheet.fixItems.map(\.id) == ["flyingcards", "tallcolumns", "playclock", "cascade"])
         #expect(Set(features).isDisjoint(with: WhatsNewSheet.fixItems.map(\.id)), "bug fixes belong on the Fixes tab only")
-        #expect(WhatsNewRelease.currentID == "2.1.3")
+        #expect(WhatsNewRelease.currentID == "2.1.4")
         for item in WhatsNewSheet.releaseItems {
             #expect(NSImage(systemSymbolName: item.symbol, accessibilityDescription: nil) != nil, "\(item.symbol) is not an SF Symbol")
         }

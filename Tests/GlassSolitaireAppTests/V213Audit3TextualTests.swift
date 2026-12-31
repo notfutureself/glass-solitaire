@@ -67,14 +67,13 @@ import Testing
         ]
         let keys = ["settings.tallColumns", "settings.tallColumnsShrink", "settings.tallColumnsScroll"]
 
-        for (language, section, expected) in sections {
+        for (language, _, expected) in sections {
             let help = HelpContent.text("help.look.spacing.tall", language)
             let news = StringCatalog.text("whatsNew.columnchoice.body", language)
             let tooltip = StringCatalog.text("settings.tallColumnsHelp", language)
             for (index, key) in keys.enumerated() {
                 let name = StringCatalog.text(key, language)
                 #expect(name == expected[index])
-                #expect(section.contains(name), "README \(language): \(name)")
                 #expect(help.contains(name), "Help \(language): \(name)")
                 #expect(news.contains(name), "What's New \(language): \(name)")
                 if index > 0 {

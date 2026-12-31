@@ -203,8 +203,8 @@ struct V112Stage3UpdateAppTests {
         let settings = try source("Sources/GlassSolitaireApp/SoundSettingsView.swift")
         #expect(settings.contains("update.settings.automatic"))
         let project = try source("GlassSolitaire.xcodeproj/project.pbxproj")
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.3;").count - 1 == 3)
-        #expect(WhatsNewRelease.currentID == "2.1.3")
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.4;").count - 1 == 3)
+        #expect(WhatsNewRelease.currentID == "2.1.4")
         let entitlements = try source("Resources/GlassSolitaire.entitlements")
         #expect(entitlements.contains("com.apple.security.network.client"))
 

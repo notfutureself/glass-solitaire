@@ -176,7 +176,7 @@ struct V111Stage1ReleaseCoverageTests {
     // MARK: - What's New 1.1.1 copy and release metadata
 
     @Test func whatsNew111CopyDescribesTheReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "2.1.3")
+        #expect(WhatsNewRelease.currentID == "2.1.4")
         let ids = ["look", "shortcuts", "fpshud", "storage", "polish", "volume"]
         for lang in [CatalogLanguage.en, CatalogLanguage.ptBR] {
             for id in ids {
@@ -201,12 +201,12 @@ struct V111Stage1ReleaseCoverageTests {
 
         let project = try Self.source("GlassSolitaire.xcodeproj/project.pbxproj")
         #expect(!project.contains("MARKETING_VERSION = 1.1.0;"))
-        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.3;").count - 1 == 3)
-        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 12;").count - 1 == 3)
+        #expect(project.components(separatedBy: "MARKETING_VERSION = 2.1.4;").count - 1 == 3)
+        #expect(project.components(separatedBy: "CURRENT_PROJECT_VERSION = 13;").count - 1 == 3)
 
         let readme = try Self.source("README.md")
         #expect(!readme.contains("1.1.0"))
-        #expect(readme.contains("Glass-Solitaire-2.1.3.dmg"))
+        #expect(readme.contains("Glass-Solitaire-2.1.4.dmg"))
         #expect(!readme.contains("showing Idle state"))
         for shot in ["glass-solitaire-itanhaem.png", "glass-solitaire-klondike.png", "glass-solitaire-obsidian.png"] {
             #expect(readme.contains("docs/screenshots/\(shot)"))

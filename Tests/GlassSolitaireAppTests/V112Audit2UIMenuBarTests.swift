@@ -18,14 +18,13 @@ import Testing
     @Test func whatsNewSymbolsMatchTheV200Topics() throws {
         let view = try Self.source("Sources/GlassSolitaireApp/WhatsNewView.swift")
         // 2.0.0: Features tab (store showcase in the Mac App Store edition, 2.0.0 highlights in direct downloads) and Fixes tab.
-        // 2.1.3: recent highlights only, so the sheet fits the window.
+        // 2.1.4: recent highlights only, so the sheet fits the window.
         let expected: [(String, String)] = [
-            ("columnchoice", "slider.horizontal.3"),
+            ("seasky", "water.waves"),
+            ("solverauto", "lightbulb"),
+            ("keepmining", "hammer"),
             ("sky", "cloud.sun"),
-            ("cathedrale", "building.columns"),
-            ("glass", "sparkles"),
             ("private", "hand.raised"),
-            ("motion", "wand.and.stars"),
             ("flyingcards", "rectangle.stack"),
             ("tallcolumns", "arrow.up.and.down"),
             ("playclock", "clock"),
@@ -39,7 +38,7 @@ import Testing
         for stale in ["externaldrive\", tint", "speedometer", "magnifyingglass", "opticaldisc", "bag", "heart"] {
             #expect(!view.contains("symbol: \"\(stale)"), "stale What's New symbol \(stale)")
         }
-        #expect(WhatsNewRelease.currentID == "2.1.3")
+        #expect(WhatsNewRelease.currentID == "2.1.4")
     }
 
     @Test func menuShortcutCatalogHasNoConflictsWithSystemShortcuts() {

@@ -145,14 +145,14 @@ import SwiftUI
     }
 
     @Test func whatsNewDescribesThe200ReleaseInBothLanguages() throws {
-        #expect(WhatsNewRelease.currentID == "2.1.3")
+        #expect(WhatsNewRelease.currentID == "2.1.4")
         #expect(StringCatalog.text("whatsNew.tab.features", .en) == "Features")
         #expect(StringCatalog.text("whatsNew.tab.features", .ptBR) == "Novidades")
         #expect(StringCatalog.text("whatsNew.tab.fixes", .en) == "Fixes")
         #expect(StringCatalog.text("whatsNew.tab.fixes", .ptBR) == "Correções")
         var features: [String]
         #if APP_STORE
-        features = ["columnchoice", "sky", "glass", "private"]
+        features = ["seasky", "solverauto", "keepmining", "private"]
         #expect(StringCatalog.text("whatsNew.games.title", .en).contains("220"))
         #expect(StringCatalog.text("whatsNew.tables.body", .en).contains("Itanhaém"))
         #expect(StringCatalog.text("whatsNew.tables.body", .ptBR).contains("Itanhaém"))
@@ -166,7 +166,7 @@ import SwiftUI
             }
         }
         #else
-        features = ["columnchoice", "sky", "cathedrale", "motion"]
+        features = ["seasky", "solverauto", "keepmining", "sky"]
         #expect(StringCatalog.text("whatsNew.privacytab.title", .en).contains("Privacy"))
         #expect(StringCatalog.text("whatsNew.privacytab.title", .ptBR).contains("Privacidade"))
         #endif

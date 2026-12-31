@@ -5,7 +5,7 @@ import GlassSolitaireEngine
 /// Which What's New release the user has already seen.
 enum WhatsNewRelease {
     /// Bump when a new release should show What's New once.
-    static let currentID = "2.1.3"
+    static let currentID = "2.1.4"
     static let defaultsKey = "GlassSolitaire.lastSeenWhatsNewVersion"
 
     /// Unit tests and UI probes must never be blocked by the automatic sheet.
@@ -50,17 +50,17 @@ struct WhatsNewSheet: View {
     static let featureItems: [WhatsNewItem] = {
         #if APP_STORE
         return [
-            WhatsNewItem(id: "columnchoice", symbol: "slider.horizontal.3", tint: .green),
-            WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
-            WhatsNewItem(id: "glass", symbol: "sparkles", tint: .purple),
+            WhatsNewItem(id: "seasky", symbol: "water.waves", tint: .blue),
+            WhatsNewItem(id: "solverauto", symbol: "lightbulb", tint: .yellow),
+            WhatsNewItem(id: "keepmining", symbol: "hammer", tint: .orange),
             WhatsNewItem(id: "private", symbol: "hand.raised", tint: .blue)
         ]
         #else
         return [
-            WhatsNewItem(id: "columnchoice", symbol: "slider.horizontal.3", tint: .green),
-            WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue),
-            WhatsNewItem(id: "cathedrale", symbol: "building.columns", tint: .indigo),
-            WhatsNewItem(id: "motion", symbol: "wand.and.stars", tint: .purple)
+            WhatsNewItem(id: "seasky", symbol: "water.waves", tint: .blue),
+            WhatsNewItem(id: "solverauto", symbol: "lightbulb", tint: .yellow),
+            WhatsNewItem(id: "keepmining", symbol: "hammer", tint: .orange),
+            WhatsNewItem(id: "sky", symbol: "cloud.sun", tint: .blue)
         ]
         #endif
     }()

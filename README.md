@@ -31,7 +31,7 @@
 
 Download the latest Developer ID–signed and Apple-notarized `.dmg` installer for Apple Silicon Macs from [**GitHub Releases**](https://github.com/notfutureself/glass-solitaire/releases/latest):
 
-1. Download `Glass-Solitaire-2.1.3.dmg`.
+1. Download `Glass-Solitaire-2.1.4.dmg`.
 2. Open the disk image and drag **Glass Solitaire.app** into **Applications**.
 3. Launch **Glass Solitaire** from Applications.
 
@@ -61,15 +61,17 @@ Download the latest Developer ID–signed and Apple-notarized `.dmg` installer f
 
 ---
 
-## What's New in 2.1.3
+## What's New in 2.1.4
 
-- **Flying cards stay above the columns:** A card flying to another pile, such as a double-clicked card going to a foundation, stays above the columns while they adjust their spacing.
-- **Tall Columns setting:** In Settings > Appearance or the Game menu, choose **Shrink to Fit** (default) or **Fixed Spacing, Scroll Table**.
+- **Sea Sky background:** A new table background, **Sea Sky**, shows an open sky over a glass-still sea that reflects the clouds, with no land. **Sky** stays in the picker. The default table remains Itanhaém.
+- **Automatic solver on every game:** Timed Automatic is available for all 220 games. It stays off until you turn it on.
+- **Keep Mining:** When a check stops at a limit of positions, time, or memory, **Keep Mining** searches the same position longer. The solver never guesses.
 
-### Novidades da 2.1.3
+### Novidades da 2.1.4
 
-- **Cartas em movimento ficam acima das colunas:** Uma carta que voa para outra pilha, como ao dar um clique duplo para mandá-la à fundação, fica acima das colunas enquanto elas ajustam o espaçamento.
-- **Colunas altas:** Em Ajustes > Aparência ou no menu Jogo, escolha **Encolher para caber** (padrão) ou **Espaçamento fixo e rolar a mesa**.
+- **Fundo Mar e céu:** Um novo fundo de mesa, **Mar e céu**, mostra um céu aberto sobre um mar parado que reflete as nuvens, sem terra. O **Céu** continua no seletor. A mesa padrão continua Itanhaém.
+- **Solucionador automático em todos os jogos:** O Automático com tempo está disponível nos 220 jogos. Ele fica desligado até você ligá-lo.
+- **Deixar minerando:** Quando uma verificação para num limite de posições, tempo ou memória, **Deixar minerando** busca a mesma posição por mais tempo. O solucionador nunca chuta.
 
 ---
 
@@ -102,12 +104,12 @@ NOTARY_KEYCHAIN_PROFILE="your-keychain-profile" \
 Build a drag-to-Applications `.dmg` installer:
 
 ```bash
-./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-2.1.3.dmg"
+./scripts/build-dmg.sh "Glass Solitaire.app" "Glass-Solitaire-2.1.4.dmg"
 ```
 
 ### Profile & Data
 
-**Glass Solitaire 2.1.3** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
+**Glass Solitaire 2.1.4** direct `.dmg` builds are signed with Developer ID, run with **Apple Hardened Runtime** and **macOS App Sandbox** (`io.glasssolitaire.mac`), and store their player profile under `io.glasssolitaire.mac` in Application Support. Backward-compatible JSON profile decoding is preserved if an existing profile is copied into the app's Application Support folder, and you can reset your profile, saved games, and preferences at any time via **Erase Local Data…** (*Apagar dados locais…*) on the **Data** tab of Settings (`⌘,`).
 
 ---
 
