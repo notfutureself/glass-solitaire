@@ -30,7 +30,7 @@ The Cathédrale Rose Window card back uses a midnight indigo-slate field (`backF
 
 ## Tables
 
-`FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, Itanhaém, and Universe (deep black starry cosmos with subtle indigo-violet nebula depth, `patternKind == 7` in `CardTableShaders.metal`, working in both Classic and Ray Tracing modes). `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.
+`FeltTheme` (`Theme.swift`): Lawn, Resonance, Waves, Forbidden Fruit, Obsidian, Itanhaém, Universe (deep black starry cosmos with subtle indigo-violet nebula depth, `patternKind == 7` in `CardTableShaders.metal`, working in both Classic and Ray Tracing modes), Sky, and Sea Sky. `AppearanceID.defaultTable` is `felt.itanhaem`. Table ids are `felt.<name>` for collections and `tile.<path>` for tiles discovered by `AssetLibrary`.
 
 A custom table background can be a HEIC or JPEG photo (`chooseCustomTableBackground()`). It is copied into the app's Application Support folder as `custom-table-background.heic`, `.jpg`, or `.jpeg` (`GameStore.customBackgroundFileNames`). Erase Local Data removes it.
 
@@ -50,4 +50,5 @@ Older builds saved the felt in `UserDefaults`. `LegacyThemeDefaults` copies that
 
 ### Sky background and Cathédrale two-color indices
 - `FeltTheme.sky` (`MetallicPatternKind.sky = 8`, localized as **Sky** / **Céu**) renders a procedural high-altitude sky in `renderSkyBackground` (`CardTableShaders.metal`): a bright, saturated clear blue lifted from the Han Blue 20-0152 TPM anchor (zenith #1E76D6, mid #3A96E8, horizon #96CCF4, each mixed with Han Blue at 0.10/0.22/0.30), a subtle upper-left sun glow, volumetric cumulus (`skyCumulusDensity`: flat-bottom envelope, billowing round tops, domain-warped fbm lobes, lit tops and cool shaded undersides) and a thin curved grass-only horizon at the bottom (no earth band). The vignette is disabled for Sky so the corners stay luminous.
+- `FeltTheme.seaSky` (`MetallicPatternKind.seaSky = 9`, localized as **Sea Sky** / **Mar e céu**) renders an open sky over a glass-still sea in `renderSeaSkyBackground`. The water mirrors the cumulus clouds with a strong Fresnel-weighted reflection and a faint horizon seam. There is no land or grass. Sky stays in the picker. The vignette and the metallic card sheen are off, matching Sky. `AppearanceID.defaultTable` remains `felt.itanhaem`.
 - `CathedraleDeck` in `.traditional` mode uses strict two-color red and black inks and suit pips (with a pale-ivory rim on the pips of all four suits), reserving cobalt/slate/copper/coral/gold hues for stained-glass background panes and borders. Diamonds glass uses a copper/coral mix of reference color 20-0058 TPM Copper Skillet (#B95118) and 20-0056 TPM Coralessence (#F3705F) to set it apart from the ruby of hearts; diamond pips and indices stay red.

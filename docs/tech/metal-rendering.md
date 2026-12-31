@@ -4,7 +4,7 @@
 
 - `Sources/GlassSolitaireApp/Metal/MetalTableView.swift`: `MetalTableNSView`, driven by `CAMetalDisplayLink`.
 - `Sources/GlassSolitaireApp/Metal/MetalTableRenderer.swift`: pipelines, samplers, and the offscreen rendering used by tests.
-- `Sources/GlassSolitaireApp/Shaders/CardTableShaders.metal`: felt, slots, cards, decorators, Dual Kawase blur, Liquid Glass cards, and the ray-traced table.
+- `Sources/GlassSolitaireApp/Shaders/CardTableShaders.metal`: felt, slots, cards, decorators, Dual Kawase blur, Liquid Glass cards, and the ray-traced table. Open backgrounds (`patternKind` 8 Sky and 9 Sea Sky) skip the metallic card sheen and the vignette.
 
 Card textures are a 2D array with mipmaps (`CardTextureAtlas`). The card sampler uses linear min, mag, and mip filtering.
 

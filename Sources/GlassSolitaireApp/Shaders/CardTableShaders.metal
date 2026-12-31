@@ -36,7 +36,7 @@ struct FeltUniforms {
     float gradientStart;
     float gradientEnd;
     uint tileMode;         // 0 none, 1 repeat, 2 stretch, 3 aspect-fill (cover)
-    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian, 6 itanhaem, 7 universe
+    uint patternKind;      // 0 radial fallback, 1 resonance, 2 waves, 3 lawn, 4 forbiddenFruit, 5 obsidian, 6 itanhaem, 7 universe, 8 sky, 9 seaSky
     float grainStrength;
     float vignetteStrength;
     float pixelsPerPoint;
@@ -729,6 +729,102 @@ static float3 renderSkyBackground(float2 point, float2 pixel, float2 center, con
     return linearToSrgb3(clamp(color, 0.0, 1.0));
 }
 
+// Open sky used by Sea Sky: same luminous blue and cumulus as Sky, with no land.
+static float3 renderSeaSkyAir(float2 uv, float2 auv, float aspect, constant FeltUniforms &u) {
+    float3 skyReference = srgbToLinear3(u.base.rgb);
+    float3 cloudCol   = srgbToLinear3(u.highlight.rgb);
+    float3 clearBlue = srgbToLinear3(float3(58.0 / 255.0, 150.0 / 255.0, 232.0 / 255.0));
+    float3 deepBlue  = srgbToLinear3(float3(30.0 / 255.0, 118.0 / 255.0, 214.0 / 255.0));
+    float3 paleBlue  = srgbToLinear3(float3(150.0 / 255.0, 204.0 / 255.0, 244.0 / 255.0));
+    float3 zenith = mix(deepBlue, skyReference, 0.10);
+    float3 midSky = mix(clearBlue, skyReference, 0.22);
+    float3 horizonSky = mix(paleBlue, skyReference, 0.30);
+    float3 sky = mix(zenith, midSky, smoothstep(0.0, 0.55, uv.y));
+    sky = mix(sky, horizonSky, smoothstep(0.55, 0.95, uv.y));
+
+    float sunGlow = exp(-dot((auv - float2(0.18 * aspect, 0.06)) * float2(0.9, 1.3),
+                             (auv - float2(0.18 * aspect, 0.06)) * float2(0.9, 1.3)) * 2.2);
+    sky = mix(sky, mix(sky, float3(1.0), 0.35), sunGlow * 0.16);
+
+    // Same cumulus sizes and lighting as Sky, lifted so the sea horizon stays clear.
+    float dA = skyCumulusDensity(auv, float2(0.30 * aspect, 0.26), float2(0.19 * aspect + 0.05, 0.17), 1.7);
+    float dB = skyCumulusDensity(auv, float2(0.74 * aspect, 0.18), float2(0.16 * aspect + 0.04, 0.15), 4.3);
+    float dC = skyCumulusDensity(auv, float2(0.54 * aspect, 0.34), float2(0.13 * aspect + 0.04, 0.13), 8.1);
+    float density = max(dA, max(dB, dC));
+
+    float dA2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.30 * aspect, 0.26), float2(0.20 * aspect + 0.06, 0.14), 1.7);
+    float dB2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.74 * aspect, 0.18), float2(0.17 * aspect + 0.05, 0.12), 4.3);
+    float dC2 = skyCumulusDensity(auv + float2(0.006, -0.022), float2(0.54 * aspect, 0.34), float2(0.14 * aspect + 0.04, 0.10), 8.1);
+    float above = max(dA2, max(dB2, dC2));
+
+    float body = smoothstep(0.02, 0.20, density);
+    float core = smoothstep(0.16, 0.46, density);
+    float lit = clamp(0.55 + (density - above) * 3.2 + core * 0.35, 0.0, 1.0);
+    float3 cloudShadow = mix(srgbToLinear3(float3(176.0 / 255.0, 200.0 / 255.0, 226.0 / 255.0)), sky, 0.25);
+    float3 cloudLight = mix(cloudCol, float3(1.0), 0.55);
+    float3 cloudShade = mix(cloudShadow, cloudLight, lit);
+    float edge = body * (1.0 - core);
+    cloudShade = mix(cloudShade, cloudLight, edge * 0.35);
+
+    float shadowBelow = smoothstep(0.02, 0.25, max(
+        skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.30 * aspect, 0.26), float2(0.20 * aspect + 0.06, 0.14), 1.7),
+        max(
+            skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.74 * aspect, 0.18), float2(0.17 * aspect + 0.05, 0.12), 4.3),
+            skyCumulusDensity(auv + float2(0.004, -0.035), float2(0.54 * aspect, 0.34), float2(0.14 * aspect + 0.04, 0.10), 8.1)
+        ))) * (1.0 - body);
+    float3 color = sky * (1.0 - shadowBelow * 0.06);
+    return mix(color, cloudShade, body * (0.55 + 0.45 * core));
+}
+
+// Sea Sky: open sky meeting a calm sea that mirrors the clouds. No grass or land.
+static float3 renderSeaSkyBackground(float2 point, float2 pixel, float2 center, constant FeltUniforms &u) {
+    (void)pixel;
+    (void)center;
+    float aspect = u.viewportSize.x / max(u.viewportSize.y, 1.0);
+    float2 uv = point / max(u.viewportSize, float2(1.0));
+    float2 auv = float2(uv.x * aspect, uv.y);
+
+    // Glass-still sea: higher horizon, stronger mirror, almost no ripple.
+    float horizonY = 0.54;
+    float waveAmp = 0.0012;
+    float mirror = 0.90;
+    float3 horizonWater = srgbToLinear3(float3(78.0 / 255.0, 150.0 / 255.0, 204.0 / 255.0));
+    float3 deepWater = srgbToLinear3(float3(34.0 / 255.0, 102.0 / 255.0, 158.0 / 255.0));
+
+    float3 sky = renderSeaSkyAir(uv, auv, aspect, u);
+
+    float depth = saturate((uv.y - horizonY) / max(1.0 - horizonY, 0.001));
+    // Ripples move slowly with depth so a column does not paint a vertical streak.
+    float rippleNoise = universeFbm(float2(uv.x * 2.4, depth * 1.6 + 1.7)) - 0.5;
+    float ripple = sin((uv.x * 14.0 + depth * 2.2 + rippleNoise * 1.6) * 6.2831853);
+    // Compress the mirror slightly so the far sky is not stretched across the whole sea.
+    float2 reflUV = float2(uv.x + ripple * waveAmp * (0.30 + depth * 0.50),
+                           horizonY - (uv.y - horizonY) * 0.82);
+    reflUV.x = clamp(reflUV.x, 0.0, 1.0);
+    reflUV.y = clamp(reflUV.y, 0.0, horizonY);
+    float2 reflAuv = float2(reflUV.x * aspect, reflUV.y);
+    float3 reflected = renderSeaSkyAir(reflUV, reflAuv, aspect, u);
+
+    float fresnel = pow(1.0 - depth, 1.55);
+    float3 waterBody = mix(horizonWater, deepWater, smoothstep(0.02, 0.92, depth));
+    float3 water = mix(waterBody, reflected, mix(0.28, mirror, fresnel));
+    // Soft sun glitter near the horizon, kept faint so cards stay readable.
+    float glitter = pow(saturate(1.0 - abs(uv.x - 0.22) * 3.4), 2.0) * exp(-depth * 8.0);
+    water = mix(water, mix(water, float3(1.0), 0.22), glitter * 0.14);
+    // Gentle horizontal sheen so the surface reads as water without busy texture.
+    float sheen = 0.5 + 0.5 * sin((uv.x * 7.0 + depth * 1.4) * 6.2831853);
+    water *= 0.97 + 0.03 * sheen;
+
+    float seaMask = smoothstep(horizonY - 0.004, horizonY + 0.010, uv.y);
+    float3 color = mix(sky, water, seaMask);
+
+    // Thin luminous seam where sky meets water.
+    float seam = exp(-pow((uv.y - horizonY) / 0.010, 2.0));
+    color = mix(color, mix(color, srgbToLinear3(u.highlight.rgb), 0.40), seam * 0.22);
+
+    return linearToSrgb3(clamp(color, 0.0, 1.0));
+}
+
 fragment float4 feltFragment(FeltVaryings in [[stage_in]],
                              constant FeltUniforms &u [[buffer(0)]],
                              texture2d<float> tile [[texture(0)]],
@@ -741,7 +837,9 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
     float2 center = u.viewportSize * 0.5;
 
     float3 color;
-    if (u.patternKind == 8u) {
+    if (u.patternKind == 9u) {
+        color = renderSeaSkyBackground(point, pixel, center, u);
+    } else if (u.patternKind == 8u) {
         color = renderSkyBackground(point, pixel, center, u);
     } else if (u.patternKind == 7u) {
         color = renderUniverseBackground(point, pixel, center, u);
@@ -783,15 +881,15 @@ fragment float4 feltFragment(FeltVaryings in [[stage_in]],
         }
     }
 
-    // Satin card sheen on the metallic surface (no-op for Sky or when cards are unbound).
-    if (u.patternKind != 8u) {
+    // Satin card sheen on the metallic surface (no-op for Sky, Sea Sky, or when cards are unbound).
+    if (u.patternKind != 8u && u.patternKind != 9u) {
         color = applyMetallicCardReflection(color, point, u, reflection, reflectionCards);
     }
 
-    // Soft vignette: clear in the middle, gently darker toward the corners (lighter for Sky).
+    // Soft vignette: clear in the middle, gently darker toward the corners (off for Sky and Sea Sky).
     float2 n = (point - center) / max(length(center), 1.0);
     float v = smoothstep(0.55, 1.25, length(n));
-    float vigScale = (u.patternKind == 8u) ? 0.0 : 1.0;
+    float vigScale = (u.patternKind == 8u || u.patternKind == 9u) ? 0.0 : 1.0;
     color *= 1.0 - (u.vignetteStrength * vigScale) * v;
 
     // Fine grain, fixed to pixels so it does not swim when the window resizes.

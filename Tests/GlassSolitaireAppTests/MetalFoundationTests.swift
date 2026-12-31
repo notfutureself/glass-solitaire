@@ -96,6 +96,15 @@ import Testing
                     #expect(sample.2 + 12 >= sample.0, "sky and clouds should be cool or white: \(sample)")
                     #expect(sample.0 + sample.1 + sample.2 > 300, "sky should stay luminous: \(sample)")
                 }
+            } else if theme == .seaSky {
+                // Sea Sky is an open sky over water, with no vignette and no grass.
+                #expect(corner.2 > corner.1 && corner.1 + 8 >= corner.0, "sea sky should be cool: \(corner)")
+                for sample in [center, corner] {
+                    #expect(sample.2 + 16 >= sample.0, "sea sky should stay cool or white: \(sample)")
+                    #expect(sample.0 + sample.1 + sample.2 > 180, "sea sky should stay readable: \(sample)")
+                }
+                let bottom = pixel(bytes, width: w, x: w / 2, y: h - 3)
+                #expect(bottom.1 < bottom.2 + 18, "sea sky bottom should be water, not grass: \(bottom)")
             } else if theme == .universe {
                 #expect(centerLuma < 120 && cornerLuma < 120, "universe should stay deep space dark: center=\(center), corner=\(corner)")
             } else {
