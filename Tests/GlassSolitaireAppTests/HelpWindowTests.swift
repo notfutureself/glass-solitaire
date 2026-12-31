@@ -41,6 +41,26 @@ private func helpModel(_ tag: String) throws -> (AppModel, URL) {
         #expect(HelpContent.text("help.menu", .en) == "Glass Solitaire Help")
     }
 
+    @Test func automaticSolverHelpCoversEveryGame() {
+        let english = HelpContent.text("help.hint.auto.p1", .en)
+        let portuguese = HelpContent.text("help.hint.auto.p1", .ptBR)
+        #expect(english.contains("for every game"))
+        #expect(portuguese.contains("em todos os jogos"))
+        #expect(!english.localizedCaseInsensitiveContains("favorite"))
+        #expect(!portuguese.localizedCaseInsensitiveContains("favorito"))
+    }
+
+    @Test func keepMiningHelpNamesTheLongerLimit() {
+        let english = HelpContent.text("help.hint.mine.p1", .en)
+        let portuguese = HelpContent.text("help.hint.mine.p1", .ptBR)
+        #expect(english.contains("Keep Mining"))
+        #expect(portuguese.contains("Deixar minerando"))
+        #expect(english.contains("Could not determine"))
+        #expect(portuguese.contains("Não consegui determinar"))
+        #expect(StringCatalog.text("solver.mine", .en) == "Keep Mining")
+        #expect(StringCatalog.text("solver.mine", .ptBR) == "Deixar minerando")
+    }
+
     @Test func searchFindsMathAndShortcutTopicsInBothLanguages() {
         #expect(HelpContent.topics(matching: "", language: .en) == HelpTopic.allCases)
         #expect(HelpContent.topics(matching: "52!", language: .en).contains(.math))

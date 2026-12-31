@@ -346,6 +346,9 @@ struct GameCommands: Commands {
                 Button(model.text("menu.stopSolver")) { model.stopSolver() }
                     .modifier(MenuKey(action: .stopSolver))
                     .disabled(!model.solverRunning)
+                Button(model.text("solver.mine")) { model.startMiningSolver() }
+                    .disabled(!model.solverMiningOffered)
+                    .help(model.text("solver.mineHelp"))
                 Divider()
                 Toggle(
                     model.text("solver.asHint"),

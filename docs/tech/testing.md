@@ -58,7 +58,7 @@ The full suite is slow. For iterative work, build a Release build for a human vi
 | Catalog, rules, families | `CatalogRegressionTests`, `TableauGameTests`, family test files, `LayoutIntegrityTests`, `PickupTests`, `GameplayEdgeCaseRegressionTests` |
 | Core | `CoreTests` |
 | Search | `GameSearchEngineTests`, `GameSearchIndexTests`, `MultilingualGameSearchTests` |
-| Solvers and solvable deals | `SolverTests`, `SolvableDealTests`, `SolvableDealAppTests`, `SolverHintTests`, `SolverInterruptTests`, `V112Stage2SolverAndSQLiteTests`, `V112Stage2SolverAppTests` |
+| Solvers and solvable deals | `SolverTests` (including Keep Mining offers and the remaining-catalog list; `--list` on `scripts/solver-overnight-benchmark.swift` prints those ids), `SolvableDealTests`, `SolvableDealAppTests`, `SolverHintTests`, `SolverInterruptTests`, `V112Stage2SolverAndSQLiteTests`, `V112Stage2SolverAppTests`. The overnight benchmark is `scripts/solver-overnight-benchmark.swift` and stays off unless that script is run. |
 | Persistence, SQLite, local data | `PersistenceTests`, `LegacyMigrationRegressionTests`, `LocalSyncGroundworkTests`, `LocalDataStage2AppTests`, `V112Audit1SQLiteTests` |
 | Update check | `V112Stage3UpdateCheckTests`, `V112Stage3UpdateAppTests` |
 | Localization and text | `LocalizationTests`, `PortugueseGameNameReviewTests`, `TextualConsistencyStage3Tests`, `BrandAndLocalizationRegressionTests`, `TextualConsistencyStage3AppTests`, `V112Audit3TextualTests`, `V213Audit3TextualTests` |

@@ -314,6 +314,8 @@ final class AppModel {
     var pendingDealConfirmation: PendingDealConfirmation?
     var confirmDealAction = false
     var solverVerdict: SolverVerdict?
+    /// Why the last finished search stopped. Used to offer Keep Mining after a budget stop.
+    var solverStop: SolverStop?
     var solverNodes = 0
     /// Winning moves for the position that was searched. Not offered as a rewind in this round.
     var solverRoute: [MoveAction] = []

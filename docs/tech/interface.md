@@ -37,7 +37,7 @@ Other messages use `CenteredAlert` (`Sources/GlassSolitaireApp/CenteredAlert.swi
 A segmented control switches between Actions and Solver (`CurrentSection`, `SolverModel.swift`).
 
 - Actions: Deal group (New Deal, New Solvable Deal when offered, Restart Deal, deal number field with previous and next buttons, Back), Play group (Undo, Redo, Hint, Auto-complete, Deal from Stock), Info group (Move History, Rules, Statistics).
-- Solver (`SolverPane`): warning and caveat, the solver strategy menu with its note, Check Deal or progress with Cancel, the verdict, Solver as Hint, Automatic Solver, and, for games in `SolvableDealGames`, Find Solvable Deals with the status line and `SolvableSearchIndicator`.
+- Solver (`SolverPane`): warning and caveat, the solver strategy menu with its note, Check Deal or progress with Cancel, the verdict, Keep Mining after a budget stop, Solver as Hint, Automatic Solver, and, for games in `SolvableDealGames`, Find Solvable Deals with the status line and `SolvableSearchIndicator`.
 
 Solver behavior is in [engine-and-solvers.md](engine-and-solvers.md).
 
@@ -77,11 +77,11 @@ Pickers shared by Settings and the Game menu live in `TableView.swift`: `Cardset
 | File (replaces New) | New Deal (`⌘N`), New Deal Immediately (`⌃⌘N`), New Solvable Deal (`⌥⌘N`, only when offered), Restart Deal (`⌘R`), Previous Deal (`⌥⌘[`), Next Deal (`⌥⌘]`), Surprise Me (`⇧⌘N`), Back (`⌘[`). |
 | Edit | Undo (`⌘Z`), Redo (`⇧⌘Z`); Find Game (`⌘F`) after the text editing group. |
 | View (replaces Sidebar) | Show/Hide Sidebar (`⌃⌘S`), Games (`⌘1`), Current Game (`⌘2`), FPS HUD (`⌥⌘F`). |
-| Game (`CommandMenu`) | Hint (`H`), Auto-Complete (`⇧⌘A`), Deal from Stock (`␣`); Deal Number; Solver submenu: Check This Deal (`⌥⌘C`), Stop Solver (`⌘.`), Use Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Tall Columns (`TallColumnBehaviorPicker`), Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
+| Game (`CommandMenu`) | Hint (`H`), Auto-Complete (`⇧⌘A`), Deal from Stock (`␣`); Deal Number; Solver submenu: Check This Deal (`⌥⌘C`), Stop Solver (`⌘.`), Keep Mining, Use Solver as Hint, Automatic Solver, Find Solvable Deals; Rules (`⌥⌘R`), Statistics; Favorites filter, Add/Remove Favorite; Games submenu by category; deck, table (`TableMenuPicker`), card spacing, Tall Columns (`TallColumnBehaviorPicker`), Frisco options (`FriscoMenuOptions`); sound and sound pack; automatic hints. |
 | Window | Show Game (`⇧⌘0`), after the window arrangement group. |
 | Help | Glass Solitaire Help (`⌘?`), What's New in Glass Solitaire, Export Diagnostics…. |
 
-Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-Complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Use Solver as Hint and Automatic Solver follow their availability.
+Disabled states follow the model: deal commands are disabled while `isReplaying`; Undo and Redo follow `canUndo` and `canRedo`; Previous and Next Deal follow `canStepToPreviousDeal` and `canStepToNextDeal`; Back follows `canReturnToPreviousGame`; Deal from Stock follows `canDealStock`; Hint and Auto-Complete are disabled while replaying or after a win; Stop Solver is disabled unless `solverRunning`; Keep Mining is enabled only after an undetermined budget stop; Use Solver as Hint follows whether a stored route is available; Automatic Solver is enabled for every catalog game.
 
 Rules uses `⌥⌘R` because `⌘?` is the standard Help shortcut. `⌥⌘F` is free because `⌘F` is Find Game and `⌃⌘F` is full screen.
 
