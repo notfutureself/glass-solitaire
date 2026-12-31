@@ -6,8 +6,8 @@ import GlassSolitaireEngine
 /// The test host never opens audible audio. Clips may still start at volume 0 so audio
 /// tests keep the same clip, duration and single-voice checks.
 @Suite(.serialized) @MainActor struct TestHostSoundMuteTests {
-    private func makeBoard(runningTests: Bool? = nil) -> SoundBoard {
-        let board = SoundBoard(runningTests: runningTests)
+    private func makeBoard() -> SoundBoard {
+        let board = SoundBoard()
         board.useDeck(DeckSounds.locate())
         board.useCasino(CasinoSounds.locate())
         board.useVictory(VictorySoundBank.locate())
@@ -106,13 +106,18 @@ import GlassSolitaireEngine
         #expect(board.lastStartedClip == nil)
     }
 
-    @Test func boardOutsideTheTestHostMayUseNormalVolume() throws {
-        let board = makeBoard(runningTests: false)
+    @Test func fullRequestedVolumeStillStaysAtZeroUnderTheTestHost() throws {
+        try #require(WhatsNewRelease.isRunningTests)
+        SoundBoard.resetAudibleVolumeViolationsUnderTest()
+        let board = makeBoard()
         defer { board.stopPlayback() }
-        board.settings.masterVolume = 0.5
+        board.settings.masterVolume = 1
         let clip = try #require(board.play("move"))
         #expect(board.lastStartedClip == clip)
-        #expect(abs(board.lastAppliedVolume - 0.5) < 0.0001)
+        #expect(board.lastAppliedVolume == 0)
+        #expect(board.currentPlayerVolume == 0)
+        #expect(board.audibleVolumeViolations == 0)
+        #expect(SoundBoard.audibleVolumeViolationsUnderTest == 0)
         board.stopPlayback()
     }
 }

@@ -83,17 +83,11 @@ struct PlayedClip: Equatable {
 @MainActor
 final class SoundBoard {
     var enabled = true
-    /// Fixed answer for whether tests are running. Nil asks `WhatsNewRelease.isRunningTests`.
-    private let runningTestsOverride: Bool?
-
-    /// Tests pass `runningTests` to check the behavior outside the test host.
-    init(runningTests: Bool? = nil) {
-        runningTestsOverride = runningTests
-    }
 
     /// True while this board must keep every player at volume 0.
+    /// The test host has no override and no audible exception.
     private var isRunningUnderTest: Bool {
-        runningTestsOverride ?? WhatsNewRelease.isRunningTests
+        WhatsNewRelease.isRunningTests
     }
 
     /// Volume last applied to a player. Under the test host this is always 0.
@@ -294,6 +288,7 @@ final class SoundBoard {
             stopPlayback()
             return nil
         }
+        silencePlayerIfTesting(next)
         next.prepareToPlay()
         lastDealAudioDuration = WAVFile.duration(wavData) ?? next.duration
         dealPlayCount += 1
@@ -381,6 +376,7 @@ final class SoundBoard {
         }
         reversedData[resolved.url] = reversed
         guard let created = try? AVAudioPlayer(data: reversed) else { return }
+        silencePlayerIfTesting(created)
         created.prepareToPlay()
         reversedPlayers[resolved.url] = created
         start(created, volume: volume)
@@ -415,9 +411,21 @@ final class SoundBoard {
             return cached
         }
         guard Self.isAcceptableSound(at: url), let created = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        silencePlayerIfTesting(created)
         created.prepareToPlay()
         cachedPlayers[url] = created
         return created
+    }
+
+    /// AVAudioPlayer defaults to volume 1. Under the test host, drop that to 0 as soon as
+    /// the player exists, before prepare or play.
+    private func silencePlayerIfTesting(_ target: AVAudioPlayer) {
+        guard isRunningUnderTest else { return }
+        target.volume = 0
+        if target.volume > 0 {
+            audibleVolumeViolations += 1
+            Self.audibleVolumeViolationsUnderTest += 1
+        }
     }
 
     /// Volume that may reach the hardware. Under the test host this is always 0, so every
@@ -448,13 +456,14 @@ final class SoundBoard {
         pendingStartTask = nil
         stopAllPlayers()
         next.currentTime = 0
+        applyVolume(volume, to: next)
         next.prepareToPlay()
         peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
-        applyVolume(volume, to: next)
         player = next
         if !next.play(), let fallbackURL, let data = rawData(for: fallbackURL), let fresh = try? AVAudioPlayer(data: data) {
-            fresh.prepareToPlay()
+            silencePlayerIfTesting(fresh)
             applyVolume(volume, to: fresh)
+            fresh.prepareToPlay()
             cachedPlayers[fallbackURL] = fresh
             player = fresh
             _ = fresh.play()
@@ -483,8 +492,8 @@ final class SoundBoard {
                 active.stop()
                 self.stopAllPlayers()
                 next.currentTime = 0
-                next.prepareToPlay()
                 self.applyVolume(volume, to: next)
+                next.prepareToPlay()
                 self.player = next
                 _ = next.play()
                 self.peakPlayingPlayerCount = max(self.peakPlayingPlayerCount, self.playingPlayerCount)
@@ -492,8 +501,8 @@ final class SoundBoard {
         } else {
             stopAllPlayers()
             next.currentTime = 0
-            next.prepareToPlay()
             applyVolume(volume, to: next)
+            next.prepareToPlay()
             player = next
             _ = next.play()
             peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
