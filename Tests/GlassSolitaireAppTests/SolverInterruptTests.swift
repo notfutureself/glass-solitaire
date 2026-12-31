@@ -62,17 +62,79 @@ import GlassSolitaireEngine
 }
 
 @MainActor
-@Test func automaticSwitchStaysOffWhenTheGameIsNotAFavorite() throws {
+@Test func automaticSwitchRunsForFortyThieves() throws {
     let directory = FileManager.default.temporaryDirectory
         .appendingPathComponent("GlassSolitaire-solver-auto-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: directory) }
     let model = AppModel(storeDirectory: directory)
     model.selectGame("forty-thieves")
-    #expect(model.automaticSolverAvailable == false)
+    #expect(model.automaticSolverAvailable)
     model.setAutomaticSolver(true)
-    #expect(model.profile.automaticSolver == false)
-    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
+    #expect(model.solverRunning)
     model.stopSolver()
+    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
+}
+
+@MainActor
+@Test func automaticSwitchRunsForDoubleRussianSolitaire() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("GlassSolitaire-solver-double-russian-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = AppModel(storeDirectory: directory)
+    model.selectGame("double-russian-solitaire")
+    #expect(model.automaticSolverAvailable)
+    model.setAutomaticSolver(true)
+    #expect(model.profile.automaticSolver)
+    #expect(model.solverRunning)
+    model.stopSolver()
+    #expect(model.solverRunning == false)
+    #expect(model.profile.automaticSolver)
+}
+
+@MainActor
+@Test func keepMiningStartsOnlyAfterABudgetStopAndCanBeCancelled() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("GlassSolitaire-solver-mine-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = AppModel(storeDirectory: directory)
+    model.selectGame("forty-thieves")
+    #expect(model.solverMiningOffered == false)
+    model.startMiningSolver()
+    #expect(model.solverRunning == false)
+
+    model.solverRunID += 1
+    model.solverRunning = true
+    model.finishSolver(
+        SolverResult.make(verdict: .undetermined, stop: .timeBudget, route: [], nodes: 40_000, seconds: 0.35),
+        run: model.solverRunID
+    )
+    #expect(model.solverVerdict == .undetermined)
+    #expect(model.solverMiningOffered)
+    model.startMiningSolver()
+    #expect(model.solverRunning)
+    model.stopSolver()
+    #expect(model.solverRunning == false)
+    #expect(model.solverMiningOffered == false)
+}
+
+@MainActor
+@Test func keepMiningIsNotOfferedAfterAProvenResult() throws {
+    let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("GlassSolitaire-solver-mine-proven-\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let model = AppModel(storeDirectory: directory)
+    model.selectGame("klondike")
+    model.solverRunID += 1
+    model.solverRunning = true
+    model.finishSolver(
+        SolverResult.make(verdict: .unwinnable, stop: .exhausted, route: [], nodes: 12, seconds: 0.01),
+        run: model.solverRunID
+    )
+    #expect(model.solverMiningOffered == false)
+    model.startMiningSolver()
+    #expect(model.solverRunning == false)
 }
 
 @MainActor

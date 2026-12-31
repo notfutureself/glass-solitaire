@@ -163,7 +163,7 @@ struct V213Audit2UIMenuBarTests {
             ("sidebar.current", .currentPage), ("toolbar.hint", .hint),
             ("toolbar.autoComplete", .autoComplete), ("menu.dealFromStock", .dealStock),
             ("menu.dealNumber", nil), ("solver.section", nil), ("solver.check", .checkDeal),
-            ("menu.stopSolver", .stopSolver), ("solver.asHint", nil),
+            ("menu.stopSolver", .stopSolver), ("solver.mine", nil), ("solver.asHint", nil),
             ("solver.automaticMenu", nil), ("toolbar.rules", .rules),
             ("toolbar.statistics", nil), ("browser.favorites", nil),
             ("toolbar.cardset", nil), ("toolbar.table", nil),

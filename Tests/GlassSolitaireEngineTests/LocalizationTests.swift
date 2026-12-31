@@ -9,6 +9,8 @@ import Testing
     #expect(StringCatalog.table(.ptBR)["about.menu"] == "Sobre o Glass Solitaire")
     #expect(StringCatalog.table(.en)["solver.asHint"] == "Use Solver as Hint")
     #expect(StringCatalog.table(.ptBR)["solver.asHint"] == "Usar o solucionador como dica")
+    #expect(StringCatalog.table(.en)["solver.mine"] == "Keep Mining")
+    #expect(StringCatalog.table(.ptBR)["solver.mine"] == "Deixar minerando")
     #expect(StringCatalog.table(.en)["about.cards"]?.contains("Byron Knoll") == true)
     #expect(StringCatalog.table(.en)["about.sounds"]?.contains("Kenney") == true)
     #expect(StringCatalog.table(.ptBR)["about.sounds"]?.contains("Kenney") == true)

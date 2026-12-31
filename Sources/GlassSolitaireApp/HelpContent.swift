@@ -245,6 +245,9 @@ enum HelpContent {
             .paragraph("help.hint.auto.p1"),
             .paragraph("help.hint.auto.p2")
         ]),
+        HelpSection(id: "hint.mine", titleKey: "help.hint.mine.title", blocks: [
+            .paragraph("help.hint.mine.p1")
+        ]),
         HelpSection(id: "hint.verdicts", titleKey: "help.hint.verdicts.title", blocks: [
             .bullets([
                 "help.hint.verdicts.winnable",
@@ -298,6 +301,7 @@ enum HelpContent {
             .bullets([
                 "help.math.limits.auto",
                 "help.math.limits.manual",
+                "help.math.limits.mine",
                 "help.math.limits.generation"
             ]),
             .paragraph("help.math.limits.p2")

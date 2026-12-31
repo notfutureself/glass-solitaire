@@ -41,8 +41,27 @@ A search that hits a budget returns `undetermined` rather than a guess.
 | --- | --- | --- | --- |
 | Automatic, between moves | 40,000 | 0.35 | 40,000 |
 | Manual sidebar check | 2,000,000 | 40 | 500,000 |
+| Keep Mining | 10,000,000 | 600 | 1,000,000 |
 
-Automatic mode is available for the favorite ids listed in `AutomaticSolverPolicy.measuredGameIDs`, and stays off until the player turns it on.
+Automatic mode is available for every catalog game (`AutomaticSolverPolicy.availableGameIDs`, built from `GameCatalog.allMetadata`), and stays off until the player turns it on. `AutomaticSolverPolicy.measuredGameIDs` is the first set timed on the automatic budget.
+
+When a search returns `undetermined` because it hit `nodeBudget`, `timeBudget`, or `memoryBudget`, the Solver sidebar and Game > Solver offer **Keep Mining** / **Deixar minerando** (`solver.mine`). That search uses `AutomaticSolverPolicy.miningBudget`. It starts only when the player asks, Stop Solver (`⌘.`) or Cancel ends it, and a later budget stop is still `undetermined`. `AutomaticSolverPolicy.offersMining(verdict:stop:)` is false after `solved`, `exhausted`, or `cancelled`.
+
+### Overnight benchmark for the remaining games
+
+`AutomaticSolverPolicy.remainingBenchmarkGameIDs` is the catalog minus `measuredGameIDs` (210 games). Do not write logs inside the repository.
+
+```bash
+swift scripts/solver-overnight-benchmark.swift --list
+GLASS_SOLITAIRE_BENCHMARK_DIR=<folder-outside-the-repo> \
+  swift scripts/solver-overnight-benchmark.swift
+GLASS_SOLITAIRE_BENCHMARK_DIR=<folder-outside-the-repo> \
+  swift scripts/solver-overnight-benchmark.swift --include-manual
+```
+
+`--list` prints the 210 remaining game ids and does not solve deals. The default run uses the automatic budget on deals 1 and 2. `--include-manual` also runs the 40-second manual budget and can take several hours. If `GLASS_SOLITAIRE_BENCHMARK_DIR` is unset, the script writes under the process temporary directory. The folder must be outside the repository.
+
+The run writes `remaining-catalog.csv` and `remaining-catalog.log`. Each CSV row records `game,deal,budget,verdict,stop,nodes,seconds`. A budget stop stays `undetermined`.
 
 ## Solvable deals
 
