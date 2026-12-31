@@ -380,13 +380,30 @@ private func switches(in window: NSWindow) -> [NSSwitch] {
         window.close()
     }
     window.appearance = NSAppearance(named: .darkAqua)
-    for _ in 0..<3 {
+    var controls: [ProbeControl] = []
+    var report = ""
+    var foundStatus: ProbeControl?
+    var lastStatusFrame = NSRect.zero
+    var stableStatusFrames = 0
+    for _ in 0..<40 {
         window.layoutIfNeeded()
         await nextMainTurn()
+        controls = probeControls(in: window)
+        report = describe(controls)
+        guard let found = marker("table.status", fallback: note, in: controls, window: window) else {
+            stableStatusFrames = 0
+            continue
+        }
+        if found.frame == lastStatusFrame {
+            stableStatusFrames += 1
+        } else {
+            lastStatusFrame = found.frame
+            stableStatusFrames = 0
+        }
+        foundStatus = found
+        if stableStatusFrames >= 2 { break }
     }
-    let controls = probeControls(in: window)
-    let report = describe(controls)
-    let status = try #require(marker("table.status", fallback: note, in: controls, window: window), Comment(rawValue: report))
+    let status = try #require(foundStatus, Comment(rawValue: report))
     let content = try #require(window.contentView)
     let bounds = content.convert(content.bounds, to: nil)
     let centerDistance = abs(status.frame.midY - bounds.midY)
@@ -1087,48 +1104,56 @@ private func renderedPlate(of text: String, appearance: NSAppearance.Name) async
     window.appearance = NSAppearance(named: appearance)
     window.contentView = host
     window.orderFrontRegardless()
-    for _ in 0..<4 {
+    // Liquid Glass is drawn by the compositor, so cacheDisplay leaves it empty.
+    // Wait until the window image has enough plate pixels, then until two readings agree.
+    var reading: PlateReading?
+    typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+    let capture: Capture? = {
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
+            return nil
+        }
+        return unsafeBitCast(symbol, to: Capture.self)
+    }()
+    for _ in 0..<30 {
         window.layoutIfNeeded()
         host.layoutSubtreeIfNeeded()
         await nextMainTurn()
-    }
-    let bounds = host.bounds
-    guard bounds.width > 1, let rep = host.bitmapImageRepForCachingDisplay(in: bounds) else {
-        window.contentView = nil
-        window.close()
-        return nil
-    }
-    // Liquid Glass is drawn by the compositor, so cacheDisplay leaves it empty.
-    // Read the window image instead.
-    var plateRep = rep
-    typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
-    if let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") {
-        let capture = unsafeBitCast(symbol, to: Capture.self)
-        if let image = capture(.null, 1 << 3, UInt32(window.windowNumber), 1 | 8)?.takeUnretainedValue() {
-            plateRep = NSBitmapImageRep(cgImage: image)
+        guard host.bounds.width > 1,
+              let capture,
+              let image = capture(.null, 1 << 3, UInt32(window.windowNumber), 1 | 8)?.takeUnretainedValue() else {
+            continue
         }
-    }
-    var light = 0
-    var dark = 0
-    var counted = 0
-    for y in stride(from: 0, to: plateRep.pixelsHigh, by: 2) {
-        for x in stride(from: 0, to: plateRep.pixelsWide, by: 2) {
-            guard let color = plateRep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
-            // Liquid Glass is translucent, so count pixels that are only partly opaque.
-            guard color.alphaComponent > 0.08 else { continue }
-            counted += 1
-            let luma = (color.redComponent + color.greenComponent + color.blueComponent) / 3
-            if luma > 0.75 { light += 1 }
-            if luma < 0.30 { dark += 1 }
+        let plateRep = NSBitmapImageRep(cgImage: image)
+        var light = 0
+        var dark = 0
+        var counted = 0
+        for y in stride(from: 0, to: plateRep.pixelsHigh, by: 2) {
+            for x in stride(from: 0, to: plateRep.pixelsWide, by: 2) {
+                guard let color = plateRep.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                // Liquid Glass is translucent, so count pixels that are only partly opaque.
+                guard color.alphaComponent > 0.08 else { continue }
+                counted += 1
+                let luma = (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                if luma > 0.75 { light += 1 }
+                if luma < 0.30 { dark += 1 }
+            }
         }
+        guard counted > 40 else { continue }
+        let next = PlateReading(
+            lightFraction: CGFloat(light) / CGFloat(counted),
+            darkFraction: CGFloat(dark) / CGFloat(counted)
+        )
+        if let previous = reading,
+           abs(previous.lightFraction - next.lightFraction) < 0.02,
+           abs(previous.darkFraction - next.darkFraction) < 0.02 {
+            reading = next
+            break
+        }
+        reading = next
     }
     window.contentView = nil
     window.close()
-    guard counted > 40 else { return nil }
-    return PlateReading(
-        lightFraction: CGFloat(light) / CGFloat(counted),
-        darkFraction: CGFloat(dark) / CGFloat(counted)
-    )
+    return reading
 }
 
 private func composite(
