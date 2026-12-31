@@ -83,6 +83,28 @@ struct PlayedClip: Equatable {
 @MainActor
 final class SoundBoard {
     var enabled = true
+
+    /// True while this board must keep every player at volume 0.
+    /// The test host has no override and no audible exception.
+    private var isRunningUnderTest: Bool {
+        WhatsNewRelease.isRunningTests
+    }
+
+    /// Volume last applied to a player. Under the test host this is always 0.
+    private(set) var lastAppliedVolume: Float = 0
+    /// Times a player was left with volume above 0 while under the test host. Must stay 0.
+    private(set) var audibleVolumeViolations = 0
+    /// Process-wide copy of `audibleVolumeViolations`, so a suite can catch any board.
+    private(set) static var audibleVolumeViolationsUnderTest = 0
+
+    /// Volume of the board's current player, if any. Tests read it.
+    var currentPlayerVolume: Float? { player?.volume }
+
+    /// Resets the process-wide audible-volume counter. Only tests call this.
+    static func resetAudibleVolumeViolationsUnderTest() {
+        audibleVolumeViolationsUnderTest = 0
+    }
+
     /// Kept for existing callers and tests: true when the Casino pack is selected.
     var usesCasino: Bool {
         get { pack == .casino }
@@ -266,6 +288,7 @@ final class SoundBoard {
             stopPlayback()
             return nil
         }
+        silencePlayerIfTesting(next)
         next.prepareToPlay()
         lastDealAudioDuration = WAVFile.duration(wavData) ?? next.duration
         dealPlayCount += 1
@@ -353,6 +376,7 @@ final class SoundBoard {
         }
         reversedData[resolved.url] = reversed
         guard let created = try? AVAudioPlayer(data: reversed) else { return }
+        silencePlayerIfTesting(created)
         created.prepareToPlay()
         reversedPlayers[resolved.url] = created
         start(created, volume: volume)
@@ -387,9 +411,40 @@ final class SoundBoard {
             return cached
         }
         guard Self.isAcceptableSound(at: url), let created = try? AVAudioPlayer(contentsOf: url) else { return nil }
+        silencePlayerIfTesting(created)
         created.prepareToPlay()
         cachedPlayers[url] = created
         return created
+    }
+
+    /// AVAudioPlayer defaults to volume 1. Under the test host, drop that to 0 as soon as
+    /// the player exists, before prepare or play.
+    private func silencePlayerIfTesting(_ target: AVAudioPlayer) {
+        guard isRunningUnderTest else { return }
+        target.volume = 0
+        if target.volume > 0 {
+            audibleVolumeViolations += 1
+            Self.audibleVolumeViolationsUnderTest += 1
+        }
+    }
+
+    /// Volume that may reach the hardware. Under the test host this is always 0, so every
+    /// clip path stays silent while audio tests still exercise start, clip choice and counters.
+    private func playbackVolume(for requested: Double) -> Float {
+        if isRunningUnderTest { return 0 }
+        return Float(SoundSettings.clampVolume(requested))
+    }
+
+    /// Sets a player's volume and records any audible start under the test host.
+    private func applyVolume(_ requested: Double, to target: AVAudioPlayer) {
+        let applied = playbackVolume(for: requested)
+        target.volume = applied
+        lastAppliedVolume = applied
+        // Catch a future change that writes a non-zero volume under the test host.
+        if isRunningUnderTest && target.volume > 0 {
+            audibleVolumeViolations += 1
+            Self.audibleVolumeViolationsUnderTest += 1
+        }
     }
 
     /// Single voice: only one clip is ever audible. Before a new clip starts, every player the
@@ -400,14 +455,14 @@ final class SoundBoard {
         pendingStartTask?.cancel()
         pendingStartTask = nil
         stopAllPlayers()
-        let clampedVolume = Float(SoundSettings.clampVolume(volume))
         next.currentTime = 0
+        applyVolume(volume, to: next)
         next.prepareToPlay()
         peakPlayingPlayerCount = max(peakPlayingPlayerCount, playingPlayerCount)
-        next.volume = clampedVolume
         player = next
         if !next.play(), let fallbackURL, let data = rawData(for: fallbackURL), let fresh = try? AVAudioPlayer(data: data) {
-            fresh.volume = clampedVolume
+            silencePlayerIfTesting(fresh)
+            applyVolume(volume, to: fresh)
             fresh.prepareToPlay()
             cachedPlayers[fallbackURL] = fresh
             player = fresh
@@ -424,7 +479,6 @@ final class SoundBoard {
         let gen = playbackGeneration
         pendingStartTask?.cancel()
         pendingStartTask = nil
-        let clampedVolume = Float(SoundSettings.clampVolume(volume))
 
         if let active = player, active.isPlaying {
             // Stop any other stray cached players immediately, then softly fade the active voice.
@@ -438,7 +492,7 @@ final class SoundBoard {
                 active.stop()
                 self.stopAllPlayers()
                 next.currentTime = 0
-                next.volume = clampedVolume
+                self.applyVolume(volume, to: next)
                 next.prepareToPlay()
                 self.player = next
                 _ = next.play()
@@ -447,7 +501,7 @@ final class SoundBoard {
         } else {
             stopAllPlayers()
             next.currentTime = 0
-            next.volume = clampedVolume
+            applyVolume(volume, to: next)
             next.prepareToPlay()
             player = next
             _ = next.play()

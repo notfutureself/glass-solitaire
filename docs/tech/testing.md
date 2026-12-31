@@ -33,6 +33,7 @@ Use a separate `-derivedDataPath` outside the repository when a build should not
 
 - While tests run, `WhatsNewRelease.isRunningTests` is true (XCTest environment variables or the `XCTestCase` class). `AppDelegate` then sets the accessory activation policy, so the test host does not appear in the Dock or take over the menu bar, and What's New never opens automatically.
 - The update check is skipped inside the test host unless a test injects a fetcher.
+- Sounds never play audibly inside the test host: every `SoundBoard` start forces volume 0, with no opt-in. Audio tests keep the same clip and counter checks. See [audio.md](audio.md).
 - Window tests create their own `NSWindow` and often set `alphaValue = 0` before ordering it, so layout runs without a visible window. Some older tests still order a window front.
 - Rendering tests draw offscreen (`MetalTableRenderer.renderOffscreen`) and compare pixels.
 - `AppKitTurnstile` (`Tests/GlassSolitaireAppTests/AppKitTurnstile.swift`) serializes tests that touch windows or the renderer, because an `await` on the main actor lets the next test in.
@@ -64,7 +65,7 @@ The full suite is slow. For iterative work, build a Release build for a human vi
 | Tall Columns and flying-card layers | `FlyingCardCompressionZOrderTests`, `TallColumnBehaviorSettingsTests`, `V213Audit1CoverageTests` (deterministic pre-flight holds, every card spacing, persistence in both directions, hosted table scrolling, Spider gather start), `FeedbackBatchDec29Tests`, `CascadeZOrderRegressionTests`, `MultiCardZOrderTests` |
 | Window chrome | `V112FocusChromeTests`, `WindowAndMotionTests` |
 | Metal, decks, tables | `MetalFoundationTests`, `MetalPhase2Tests`, `MetalPhase3Tests`, `MetalPhase4Tests`, `MetalDecoratorLayeringTests`, `MetalFreezeThawTests`, `MetallicBackgroundTests`, `MetallicCardReflectionTests`, `RayTracingLandingLightingTests`, `RenderingSafetyRegressionTests`, `FriscoDeckTests`, `FriscoMarginTests`, `FriscoRayTracingSettingsTests`, `AllVariantsVisualRegressionTests`, `AllVariantsBoundsAuditTests` |
-| Sound | `CC0SoundEngineTests`, `OpeningDealSoundAndReserveTests` |
+| Sound | `CC0SoundEngineTests`, `OpeningDealSoundAndReserveTests`, `TestHostSoundMuteTests` |
 | Diagnostics and FPS HUD | `DiagnosticsTests`, `FPSHUDTests` |
 | Mac App Store, privacy link, Tip Jar | `TipJarTests`, `V20Audit1CoverageTests` (About tabs hosted headless, StoreKit linkage), `V20Audit1TipJarStoreTests` (StoreKit Testing, compiled only with `GLASS_SOLITAIRE_TIP_JAR`, so it is not part of the default suites). `TipJarTests` checks that the Tip Jar sources are gated on `GLASS_SOLITAIRE_TIP_JAR` and that no build configuration defines it; `V20Audit1CoverageTests` checks that neither default build links StoreKit |
 | Release regression suites | `V111RegressionTests`, `V111CoverageAuditTests`, `V111Stage1ReleaseCoverageTests`, `V112Audit1CoverageTests`, `V112ReviewFixTests`, `V112ReviewFixAppTests` |
