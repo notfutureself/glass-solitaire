@@ -119,6 +119,19 @@ struct FeedbackBatchDec29Tests {
         #expect(abs(spec.highlight.x - 240.0 / 255.0) < 0.01)
     }
 
+    @Test("Sea Sky background keeps Sky, localization, and the Itanhaém default")
+    func seaSkyBackgroundMetadataAndDefault() {
+        #expect(FeltTheme.allCases.contains(.sky))
+        #expect(FeltTheme.allCases.contains(.seaSky))
+        #expect(FeltTheme.seaSky.label == "Sea Sky")
+        #expect(StringCatalog.text(FeltTheme.seaSky.localizationKey, .en) == "Sea Sky")
+        #expect(StringCatalog.text(FeltTheme.seaSky.localizationKey, .ptBR) == "Mar e céu")
+        #expect(FeltTheme.seaSky.spec.pattern == .seaSky)
+        #expect(FeltTheme.seaSky.spec.pattern.rawValue == 9)
+        #expect(AppearanceID.defaultTable == "felt.itanhaem")
+        #expect(FeltTheme.sky.spec.pattern == .sky)
+    }
+
     @Test("Item 6: RayTracingScene excludes cascade ghost trails and caps simultaneous moving instances")
     func rtSceneCapsCascadeInstances() {
         guard let device = MTLCreateSystemDefaultDevice(),

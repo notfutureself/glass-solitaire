@@ -20,6 +20,8 @@ enum MetallicPatternKind: UInt32, Sendable, Equatable {
     case universe = 7
     /// High-altitude sky with full cumulus clouds and a thin curved grass horizon at the bottom.
     case sky = 8
+    /// Open sky over a calm sea that reflects the clouds. No land or grass.
+    case seaSky = 9
 }
 
 /// Complete, data-driven specification for one procedural metallic table collection.
@@ -61,6 +63,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
     case itanhaem
     case universe
     case sky
+    case seaSky
 
     var id: String { rawValue }
 
@@ -90,6 +93,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .itanhaem: "Itanhaém"
         case .universe: "Universe"
         case .sky: "Sky"
+        case .seaSky: "Sea Sky"
         }
     }
 
@@ -103,6 +107,7 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
         case .itanhaem: "felt.itanhaem"
         case .universe: "felt.universe"
         case .sky: "felt.sky"
+        case .seaSky: "felt.seaSky"
         }
     }
 
@@ -207,6 +212,19 @@ enum FeltTheme: String, CaseIterable, Identifiable, Sendable {
                 sheenStrength: 0.0,
                 patternStrength: 0.40,
                 cardBack: SIMD3<Float>(0.08, 0.26, 0.44)
+            )
+        case .seaSky:
+            // Same sky palette family as Sky (see CREDITS.md), without the grass horizon.
+            return MetallicCollectionSpec(
+                shadow: MetallicCollectionSpec.srgb(0x97BBD8),
+                mid: MetallicCollectionSpec.srgb(0x0099A6),
+                highlight: MetallicCollectionSpec.srgb(0xF0EEE9),
+                pattern: .seaSky,
+                brushStrength: 0.0,
+                flakeStrength: 0.0,
+                sheenStrength: 0.0,
+                patternStrength: 0.40,
+                cardBack: SIMD3<Float>(0.06, 0.22, 0.40)
             )
         }
     }
