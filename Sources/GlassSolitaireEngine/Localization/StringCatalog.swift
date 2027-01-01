@@ -438,6 +438,8 @@ enum InterfaceCopy {
         LocalizedLine(key: "menu.showGame", en: "Show Game", ptBR: "Mostrar o jogo"),
         LocalizedLine(key: "win.title", en: "Won", ptBR: "Vitória"),
         LocalizedLine(key: "win.detail", en: "%1$@ · %2$@", ptBR: "%1$@ · %2$@"),
+        LocalizedLine(key: "status.solverHintSearching", en: "The solver is still looking for the next move on the solution path.", ptBR: "O solucionador ainda está procurando a próxima jogada do caminho da solução."),
+        LocalizedLine(key: "status.solverHintNoRoute", en: "The solver has no next move on the solution path for this position yet. It is checking again.", ptBR: "O solucionador ainda não tem a próxima jogada do caminho da solução para esta posição. Ele está verificando de novo."),
         LocalizedLine(key: "status.noMoves", en: "No moves.", ptBR: "Não há jogadas."),
         LocalizedLine(key: "status.nothingToFinish", en: "Nothing to finish automatically.", ptBR: "Nada para concluir automaticamente."),
         LocalizedLine(key: "status.dealFromStock", en: "Deal from the stock.", ptBR: "Compre do monte."),
