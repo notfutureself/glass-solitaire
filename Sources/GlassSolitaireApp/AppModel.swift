@@ -359,6 +359,9 @@ final class AppModel {
     @ObservationIgnored var solverRunID: UInt64 = 0
     @ObservationIgnored var solverTask: Task<Void, Never>?
     @ObservationIgnored var solverDebounceTask: Task<Void, Never>?
+    /// A decisive verdict (winnable or unwinnable) already proven for the current position.
+    /// A later, shorter search of the same position that stops at a limit does not erase it.
+    @ObservationIgnored var provenSolverResult: ProvenSolverResult?
     @ObservationIgnored private var persistDebounceTask: Task<Void, Never>?
     @ObservationIgnored private var persistGeneration: UInt64 = 0
     @ObservationIgnored private let persistenceGate = PersistenceGate()

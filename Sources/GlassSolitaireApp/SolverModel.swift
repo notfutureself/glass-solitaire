@@ -12,6 +12,15 @@ enum InterruptChoice {
     case cancel
 }
 
+/// A winnable or unwinnable verdict proven for one position of the current deal.
+struct ProvenSolverResult: Equatable, Sendable {
+    var verdict: SolverVerdict
+    var stop: SolverStop?
+    var route: [MoveAction]
+    var hintRoute: [MoveAction]
+    var hintRouteIndex: Int
+}
+
 enum DealChange: Equatable {
     case newDeal
     case restart
@@ -172,6 +181,7 @@ extension AppModel {
     }
 
     func noteSolverPositionChanged(played action: MoveAction? = nil, debounce: Bool = false) {
+        provenSolverResult = nil
         if !isReplaying {
             holdAutomatic = false
         }
@@ -219,9 +229,17 @@ extension AppModel {
         solverAsHint && hintRoute.isEmpty && solverVerdict != .unwinnable
     }
 
+    /// The current position already has a proven win and a stored route for the hint.
+    /// Searching it again in the background cannot add anything, and a shorter search
+    /// that stops at a limit would only hide the result already found.
+    var currentPositionAlreadySolved: Bool {
+        solverVerdict == .winnable && hintRoute.indices.contains(hintRouteIndex)
+    }
+
     func scheduleAutomaticSolver() {
         let automatic = profile.automaticSolver && automaticSolverAvailable
         guard automatic || solverHintsWantRoute, !holdAutomatic else { return }
+        guard !currentPositionAlreadySolved else { return }
         guard !solverRunning, !isReplaying, !game.state.won else { return }
         beginSolver(budget: automatic ? AutomaticSolverPolicy.automaticBudget : AutomaticSolverPolicy.manualBudget, manual: false)
     }
@@ -236,9 +254,16 @@ extension AppModel {
         let run = solverRunID
         solverManual = manual
         solverRunning = true
-        solverVerdict = nil
-        solverStop = nil
-        solverRoute = []
+        if let proven = provenSolverResult {
+            // Same position: keep showing the verdict already proven while the new search runs.
+            solverVerdict = proven.verdict
+            solverStop = proven.stop
+            solverRoute = proven.route
+        } else {
+            solverVerdict = nil
+            solverStop = nil
+            solverRoute = []
+        }
         solverNodes = 0
         let snapshot = game
         let strategy = profile.solverStrategy
@@ -301,6 +326,20 @@ extension AppModel {
             solverRoute = []
             return
         }
+        // The stored hint route still describes this position when the player has not moved
+        // off it: a diverging move, undo, or redo clears it in `noteHintRoute`.
+        let stillOnStoredRoute = hintRoute.indices.contains(hintRouteIndex)
+        if result.verdict == .undetermined, let proven = provenSolverResult {
+            // A shorter search of the same position hit a limit. The earlier proof stands.
+            solverVerdict = proven.verdict
+            solverStop = proven.stop
+            solverRoute = proven.route
+            if hintRoute.isEmpty, !proven.hintRoute.isEmpty {
+                hintRoute = proven.hintRoute
+                hintRouteIndex = proven.hintRouteIndex
+            }
+            return
+        }
         solverVerdict = result.verdict
         solverStop = result.stop
         solverRoute = result.verdict == .winnable ? result.route : []
@@ -311,7 +350,24 @@ extension AppModel {
         if result.verdict == .winnable, !result.route.isEmpty {
             hintRoute = result.route
             hintRouteIndex = 0
-        } else if result.verdict == .undetermined || result.verdict == .unwinnable {
+        }
+        if result.verdict == .winnable || result.verdict == .unwinnable {
+            provenSolverResult = ProvenSolverResult(
+                verdict: result.verdict,
+                stop: result.stop,
+                route: solverRoute,
+                hintRoute: hintRoute,
+                hintRouteIndex: hintRouteIndex
+            )
+        }
+        if result.verdict == .undetermined || result.verdict == .unwinnable {
+            // An inconclusive search of a position the player reached along the stored route,
+            // or never left, does not mean the player left the solution path. Keep the route
+            // and the hints on; the solver checks again after the next move.
+            let inconclusiveOnStoredRoute = result.verdict == .undetermined && stillOnStoredRoute
+            if inconclusiveOnStoredRoute {
+                return
+            }
             clearHintRoute()
             // An inconclusive short search at the start of a deal does not mean the player left
             // the solution path. Keep hints on; the solver checks again after the next move.
