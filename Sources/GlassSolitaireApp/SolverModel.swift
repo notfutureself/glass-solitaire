@@ -186,7 +186,23 @@ extension AppModel {
             holdAutomatic = false
         }
         noteHintRoute(played: action)
+        // A move that followed the stored route reaches another position on the same proven
+        // solution. The rest of that route still wins, so keep it and the Winnable verdict
+        // instead of searching again: a fresh route for the new position can begin by moving
+        // the same cards back, which sends the hint into a loop between identical cards.
+        let stayedOnProvenRoute = action != nil && hintRoute.indices.contains(hintRouteIndex)
         cancelSolverSearch()
+        if stayedOnProvenRoute {
+            solverVerdict = .winnable
+            solverRoute = Array(hintRoute[hintRouteIndex...])
+            provenSolverResult = ProvenSolverResult(
+                verdict: .winnable,
+                stop: nil,
+                route: solverRoute,
+                hintRoute: hintRoute,
+                hintRouteIndex: hintRouteIndex
+            )
+        }
         if !isReplaying {
             if debounce {
                 let delay = solverUndoDebounce
@@ -348,8 +364,12 @@ extension AppModel {
             lastPredictableUndoDepth = game.history.undoCount
         }
         if result.verdict == .winnable, !result.route.isEmpty {
-            hintRoute = result.route
-            hintRouteIndex = 0
+            // Keep a stored route the player is still following; a new route for the same
+            // position is also a win, but it may start by undoing the previous move.
+            if !hintRoute.indices.contains(hintRouteIndex) {
+                hintRoute = result.route
+                hintRouteIndex = 0
+            }
         }
         if result.verdict == .winnable || result.verdict == .unwinnable {
             provenSolverResult = ProvenSolverResult(

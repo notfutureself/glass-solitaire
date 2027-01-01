@@ -1914,10 +1914,23 @@ final class AppModel {
 
     func showHint() {
         guard !isReplaying, !game.state.won else { return }
-        if solverAsHint, let routed = solverHintMove() {
+        if solverAsHint {
             resetHintCycle()
-            hintMove = routed
-            showStatus(phrase(routed))
+            if let routed = solverHintMove() {
+                hintMove = routed
+                showStatus(phrase(routed))
+                return
+            }
+            // With the solver as hint on, H never falls back to the generic hint, which can
+            // suggest moving the same cards back and forth. Say what the solver is doing.
+            hintMove = nil
+            if solverRunning {
+                showStatus(text("status.solverHintSearching"))
+            } else {
+                showStatus(text("status.solverHintNoRoute"))
+                holdAutomatic = false
+                scheduleAutomaticSolver()
+            }
             return
         }
         showGenericHint()
@@ -1926,7 +1939,7 @@ final class AppModel {
     /// Destination outlines and any hint the table shows on its own stay on the generic hint.
     /// Each press of Hint / H moves to the next distinct ranked hint, wrapping after the last.
     private func showGenericHint() {
-        let hints = Self.distinctHints(game.hints())
+        let hints = Self.distinctHints(game.hints()).filter { !reversesLastMove($0.action) }
         if !hints.isEmpty {
             // Keep cycling only while the hint on screen is still the one from this cycle.
             let continuing = hintMove != nil && hints == hintCycle
@@ -1945,6 +1958,14 @@ final class AppModel {
             hintMove = nil
             showStatus(text("status.noMoves"))
         }
+    }
+
+    /// True when the action moves the same cards straight back to where the last move took them from.
+    func reversesLastMove(_ action: MoveAction) -> Bool {
+        guard let last = game.history.undoStack.last?.action,
+              case .transfer(let lastFrom, let lastTo, let lastCount) = last,
+              case .transfer(let from, let to, let count) = action else { return false }
+        return from == lastTo && to == lastFrom && count == lastCount
     }
 
     /// Ranked hints without repeats of the same action, keeping the best-ranked copy.
